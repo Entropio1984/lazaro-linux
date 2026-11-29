@@ -111,6 +111,8 @@ decidir() { # GENERACIONES OPTIMUS
 }
 
 de_este_equipo() {
+	command -v lazaro-graficas >/dev/null 2>&1 \
+		|| die "falta lazaro-graficas (solo está en la sesión live): pasa la generación, por ejemplo: lazaro-nvidia --rama moderna"
 	tmp="$(mktemp)"
 	LAZARO_GRAFICAS="$tmp" lazaro-graficas --sin-cargar >/dev/null 2>&1 || true
 	GENERACION="" GENERACIONES="" OPTIMUS=""
@@ -128,7 +130,7 @@ DATOS="${LAZARO_NVIDIA_DATOS:-$(cd "$(dirname "$0")/../share/lazaro/nvidia" 2>/d
 DESTINO="${LAZARO_DESTINO:-}"   # raíz del sistema (para las pruebas)
 RAIZ_NV="$DESTINO/opt/lazaro-nvidia/raiz"
 MODPROBE_NV="$DESTINO/etc/modprobe.d/lazaro-nvidia.conf"
-LIGHTDM_NV="$DESTINO/etc/lightdm/lightdm.conf.d/50-lazaro-nvidia.conf"
+LIGHTDM_NV="$DESTINO/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf"
 
 die() { echo "lazaro-nvidia: $*" >&2; exit 1; }
 
@@ -154,7 +156,14 @@ activar() {
 		rm -rf "$RAIZ_NV.nuevo"
 		mkdir -p "$RAIZ_NV.nuevo"
 		zstd -dc "$1" | tar -xpf - -C "$RAIZ_NV.nuevo" || { rm -rf "$RAIZ_NV.nuevo"; die "no se pudo descomprimir $1"; }
-		[ ! -d "$RAIZ_NV" ] || { "$DATOS/nvidia-raiz" desmontar 2>/dev/null || true; rm -rf "$RAIZ_NV"; }
+		if [ -d "$RAIZ_NV" ]; then
+			LAZARO_NVIDIA_RAIZ="$RAIZ_NV" "$DATOS/nvidia-raiz" desmontar 2>/dev/null || true
+			# rm -rf con /dev, /run o /tmp/.X11-unix todavía montados dentro
+			# borraría los del sistema.
+			! grep -qF " $RAIZ_NV/" "${LAZARO_PROC:-/proc}/mounts" 2>/dev/null \
+				|| { rm -rf "$RAIZ_NV.nuevo"; die "siguen montadas carpetas dentro de $RAIZ_NV (cierra LightDM y nvidia-persistenced, o reinicia, y vuelve a intentarlo)"; }
+			rm -rf "$RAIZ_NV"
+		fi
 		mv "$RAIZ_NV.nuevo" "$RAIZ_NV"
 	fi
 	[ -x "$RAIZ_NV/usr/bin/Xorg" ] || die "no hay sysroot en $RAIZ_NV: pasa el archivo .tar.zst"
@@ -169,7 +178,8 @@ activar() {
 	install -Dm755 "$DATOS/lazaro-nvidia.initd" "$DESTINO/etc/init.d/lazaro-nvidia"
 	install -Dm755 "$DATOS/nvidia-persistenced.initd" "$DESTINO/etc/init.d/nvidia-persistenced"
 	install -Dm644 "$DATOS/60-lazaro-nvidia.rules" "$DESTINO/etc/udev/rules.d/60-lazaro-nvidia.rules"
-	install -Dm644 "$DATOS/50-lazaro-nvidia.conf" "$LIGHTDM_NV"
+	install -Dm644 "$DATOS/60-lazaro-nvidia.conf" "$LIGHTDM_NV"
+	rm -f "${LIGHTDM_NV%/*}/50-lazaro-nvidia.conf"
 	mkdir -p "$(dirname "$MODPROBE_NV")"
 	cat > "$MODPROBE_NV" <<-EOF2
 	# Lázaro Linux: controlador propietario de NVIDIA ($v_raiz), activado
@@ -191,7 +201,8 @@ desactivar() {
 	for s in nvidia-persistenced lazaro-nvidia; do
 		rm -f "$DESTINO/etc/runlevels/default/$s"
 	done
-	rm -f "$LIGHTDM_NV" "$MODPROBE_NV"
+	# 50-lazaro-nvidia.conf: el nombre que tenía antes.
+	rm -f "$LIGHTDM_NV" "${LIGHTDM_NV%/*}/50-lazaro-nvidia.conf" "$MODPROBE_NV"
 	rehacer_initramfs
 	echo "Vuelve nouveau en el próximo arranque. El sysroot ($RAIZ_NV) y el módulo siguen instalados."
 }

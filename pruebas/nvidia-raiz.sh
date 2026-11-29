@@ -57,6 +57,53 @@ caso "una tarjeta, sin nvidia-uvm" "nvidia0 195 0;nvidiactl 195 255;nvidia-modes
 caso "una tarjeta con nvidia-uvm" "nvidia0 195 0;nvidiactl 195 255;nvidia-modeset 195 254;nvidia-uvm 509 0;nvidia-uvm-tools 509 1;" 1 509
 caso "dos tarjetas" "nvidia0 195 0;nvidia1 195 1;nvidiactl 195 255;nvidia-modeset 195 254;" 2 ""
 
+# udev y el servicio a la vez: otro crea el nodo entre la revisión y
+# mknod (este mknod lo crea y falla como "File exists"). No es un error.
+cat > "$TMP/mknod-carrera" <<'EOT'
+#!/bin/sh
+: > "$3"
+echo "mknod: $3: File exists" >&2
+exit 1
+EOT
+chmod +x "$TMP/mknod-carrera"
+p="$TMP/carrera/proc" d="$TMP/carrera/dev"
+mkdir -p "$p/driver/nvidia/gpus/0000:01:00.0" "$d"
+printf 'Character devices:\n195 nvidia\n' > "$p/devices"
+n=$((n + 1))
+if LAZARO_PROC="$p" LAZARO_DEV="$d" LAZARO_MKNOD="$TMP/mknod-carrera" sh "$PROG" dispositivos 2>/dev/null \
+	&& [ -e "$d/nvidiactl" ]; then
+	echo "ok   $n nodo creado por otro a la vez: sigue"
+else
+	echo "FALLO $n nodo creado por otro a la vez: falló" >&2; fallos=$((fallos + 1))
+fi
+# Si mknod falla de verdad (el nodo no queda), sí es un error.
+printf '#!/bin/sh\nexit 1\n' > "$TMP/mknod-roto"; chmod +x "$TMP/mknod-roto"
+rm -f "$d"/*
+n=$((n + 1))
+if LAZARO_PROC="$p" LAZARO_DEV="$d" LAZARO_MKNOD="$TMP/mknod-roto" sh "$PROG" dispositivos 2>/dev/null; then
+	echo "FALLO $n mknod roto: no falla" >&2; fallos=$((fallos + 1))
+else
+	echo "ok   $n mknod roto: falla"
+fi
+
+# listo: borra la cuenta de intentos y corre el script de pantalla-inicio.
+: > "$TMP/intentos"
+printf '#!/bin/sh\n: > "%s/aplicado"\n' "$TMP" > "$TMP/aplicar"; chmod +x "$TMP/aplicar"
+n=$((n + 1))
+if LAZARO_NVIDIA_ESTADO="$TMP/intentos" LAZARO_PANTALLA_APLICAR="$TMP/aplicar" sh "$PROG" listo \
+	&& [ ! -e "$TMP/intentos" ] && [ -e "$TMP/aplicado" ]; then
+	echo "ok   $n listo: borra los intentos y aplica la resolución"
+else
+	echo "FALLO $n listo" >&2; fallos=$((fallos + 1))
+fi
+: > "$TMP/intentos"
+n=$((n + 1))
+if LAZARO_NVIDIA_ESTADO="$TMP/intentos" LAZARO_PANTALLA_APLICAR="$TMP/no-existe" sh "$PROG" listo && [ ! -e "$TMP/intentos" ]; then
+	echo "ok   $n listo sin pantalla-inicio"
+else
+	echo "FALLO $n listo sin pantalla-inicio" >&2; fallos=$((fallos + 1))
+fi
+
 # El uso sin argumentos devuelve 2.
 n=$((n + 1))
 if sh "$PROG" >/dev/null 2>&1; then echo "FALLO $n sin argumentos no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n sin argumentos: uso"; fi

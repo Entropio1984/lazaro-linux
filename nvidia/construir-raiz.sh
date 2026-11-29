@@ -82,6 +82,20 @@ msg "Espacio de usuario de NVIDIA $NVIDIA_VERSION"
 url="https://us.download.nvidia.com/XFree86/Linux-x86_64/$NVIDIA_VERSION/NVIDIA-Linux-x86_64-$NVIDIA_VERSION.run"
 wget -q -c --timeout=30 --tries=10 --waitretry=5 -O "$TRABAJO/nvidia.run" "$url" \
 	|| die "no se pudo descargar $url"
+# La suma SHA-512 fijada en paquetes/nvidia-open/APKBUILD (la misma
+# descarga que usa el módulo): el .run se ejecuta como root.
+APKBUILD_NV="$DIR/paquetes/nvidia-open/APKBUILD"
+suma=""
+if [ "$(sed -n 's/^pkgver=//p' "$APKBUILD_NV" 2>/dev/null)" = "$NVIDIA_VERSION" ]; then
+	suma="$(awk -v f="NVIDIA-Linux-x86_64-$NVIDIA_VERSION.run" '$2 == f { print $1 }' "$APKBUILD_NV")"
+fi
+if [ -n "$suma" ]; then
+	echo "$suma  $TRABAJO/nvidia.run" | sha512sum -c - >/dev/null \
+		|| die "la suma SHA-512 de $url no es la de $APKBUILD_NV"
+	echo "Suma SHA-512 comprobada."
+else
+	echo "AVISO: paquetes/nvidia-open/APKBUILD no tiene la suma de la $NVIDIA_VERSION; el .run no se comprueba." >&2
+fi
 cp "$TRABAJO/nvidia.run" "$RAIZ/root/nvidia.run"
 for d in dev dev/pts proc sys; do
 	mkdir -p "$RAIZ/$d"

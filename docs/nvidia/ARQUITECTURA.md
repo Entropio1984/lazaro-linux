@@ -39,7 +39,7 @@ con el `gcc` y `make` de Alpine sin cambios.
 
 Un sistema glibc mínimo en `/opt/lazaro-nvidia/raiz` con Xorg y el
 espacio de usuario de NVIDIA. LightDM (musl, del sistema) arranca ese Xorg
-en lugar del suyo. El escritorio (XFCE, MATE, LXQt, IceWM), Firefox y el
+en lugar del suyo. El escritorio (XFCE, MATE, IceWM), Firefox y el
 resto siguen siendo los programas musl de Alpine, que se conectan a Xorg
 por el socket `/tmp/.X11-unix`, como siempre. El protocolo X no sabe de
 libc.
@@ -121,11 +121,14 @@ salvo la GT 540M, que no lo soporta.
   - Instalarlo **no activa NVIDIA**: deja los módulos en la lista negra y
     `nouveau` sigue mandando. Sin el espacio de usuario del sysroot, el
     escritorio musl se quedaría sin aceleración (sección 6).
-- La activación (paso 4) cambia eso: `nouveau` a la lista negra, los
-  módulos de NVIDIA fuera de ella, `nvidia-drm modeset=1 fbdev=1`, y los
-  módulos en el initramfs (`mkinitfs`) para que la consola use la
-  resolución nativa desde el arranque. No hace falta tocar la línea del
-  kernel en Limine ni en GRUB: todo va por `modprobe.d`.
+- La activación (paso 4) pone `nouveau` en la lista negra y
+  `nvidia-drm modeset=1 fbdev=1` (`/etc/modprobe.d/lazaro-nvidia.conf`), y
+  rehace el initramfs para que `nouveau` no cargue ni en el arranque
+  temprano. Los módulos de NVIDIA siguen en la lista negra de
+  `nvidia-open.conf` (no cargan solos) y no van en el initramfs: los carga
+  `lazaro-nvidia.initd` con `modprobe`, que es lo que permite volver a
+  `nouveau` en el mismo arranque si algo falla. No hace falta tocar la
+  línea del kernel en Limine ni en GRUB: todo va por `modprobe.d`.
 - `lazaro-nvidia --rama` aplica la tabla de la sección 3 a la tarjeta del
   equipo (la generación la decide `lazaro-graficas`). Solo la combinación
   de las Turing y posteriores con la 620.73.04 está probada, y solo en la
@@ -234,16 +237,29 @@ Con el paquete `nvidia-open-src` ya instalado (4.1) y `akms status` en
   «Sysroot de NVIDIA»).
 - `lazaro-instalar` (`paso_nvidia`, al terminar el escritorio) lo instala
   solo si `lazaro-nvidia --rama` dice `propietario` con `nvidia-open-src`
-  y el escritorio es XFCE, MATE, LXQt o IceWM. Compila el módulo para cada
-  kernel instalado (como `broadcom-wl`: akms no puede dentro del chroot),
+  y el escritorio es XFCE, MATE o IceWM (los que usan LightDM; LXQt usa
+  SDDM, que todavía no arranca el Xorg del sysroot). No lo hace si la live
+  arrancó en modo gráfico seguro (`nomodeset` o `lazaro.nvidia=seguro`).
+  Compila el módulo para cada kernel instalado (como `broadcom-wl`: akms
+  no puede dentro del chroot; hasta 4 trabajos de `make`) y deja
+  instalados `build-base` y las cabeceras del kernel, que akms necesita
+  para recompilarlo con cada kernel nuevo,
   descomprime el sysroot, copia `lazaro-nvidia` y sus archivos a
   `/usr/local`, ejecuta `lazaro-nvidia --activar` y rehace el initramfs.
   Si algo falla, queda nouveau.
 - Vuelta atrás automática (`lazaro-nvidia.initd`): vuelve a nouveau en el
-  mismo arranque si el módulo no carga, si falta el sysroot o si el Xorg
-  del sysroot no avisa en 2 minutos que arrancó (`display-setup-script` de
-  LightDM llama a `nvidia-raiz listo`); en ese caso reinicia LightDM con
-  el Xorg de Lázaro. Queda escrito en `/var/log/lazaro-nvidia.log`.
+  mismo arranque si el módulo no carga, si no es de la misma versión que
+  el sysroot, si falta el sysroot o si el Xorg del sysroot no avisa en 2
+  minutos que arrancó (`display-setup-script` de LightDM llama a
+  `nvidia-raiz listo`). En ese último caso para LightDM y
+  `nvidia-persistenced`, quita los módulos y vuelve a arrancar LightDM
+  con el Xorg de Lázaro; si los módulos siguen en uso, `nouveau` entra en
+  el arranque siguiente. Queda escrito en `/var/log/lazaro-nvidia.log`.
+- `60-lazaro-nvidia.conf` va con 60 para leerse después de
+  `50-pantalla-inicio.conf` de `desktop-postinstall.sh`: en LightDM gana
+  la última clave repetida y las dos ponen `display-setup-script`.
+  `nvidia-raiz listo` corre después el de pantalla-inicio, así la
+  resolución guardada se sigue aplicando.
 - Prueba en el CI: `instalar uefi xfce sin-red nvidia` simula una NVIDIA
   (`lazaro.nvidia-propietario=forzar`), compila el módulo e instala el
   sysroot sin internet. Al arrancar el sistema en QEMU, sin la tarjeta, el

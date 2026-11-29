@@ -602,6 +602,14 @@ paso_nvidia() { # RAIZ ESCRITORIO
 		log "Prueba: se simula una NVIDIA Turing o posterior."
 		nv_tabla="$(LAZARO_ARCH=x86_64 lazaro-nvidia --rama moderna 2>/dev/null)" || return 0
 	else
+		# Si al arrancar la live se eligió el modo gráfico seguro
+		# (nomodeset) o lazaro.nvidia=seguro, la tarjeta dio problemas:
+		# no se activa el propietario.
+		if grep -qwE 'nomodeset|lazaro\.nvidia=seguro' /proc/cmdline 2>/dev/null; then
+			log "NVIDIA: se arrancó en modo gráfico seguro; queda nouveau."
+			echo "LAZARO-NVIDIA-NOUVEAU modo-seguro"
+			return 0
+		fi
 		nv_tabla="$(lazaro-nvidia --rama 2>/dev/null)" || return 0
 	fi
 	nv_ctl=$(printf '%s\n' "$nv_tabla" | sed -n 's/^CONTROLADOR=//p')
@@ -614,10 +622,12 @@ paso_nvidia() { # RAIZ ESCRITORIO
 		echo "LAZARO-NVIDIA-NOUVEAU $nv_motivo"
 		return 0
 	fi
+	# Solo los escritorios con LightDM: LXQt usa SDDM, que todavía no
+	# arranca el Xorg del sysroot.
 	case "$2" in
-		xfce|mate|lxqt|icewm) ;;
+		xfce|mate|icewm) ;;
 		*)
-			log "NVIDIA: el controlador propietario funciona con XFCE, MATE, LXQt o IceWM; con '$2' queda nouveau."
+			log "NVIDIA: el controlador propietario funciona con XFCE, MATE o IceWM; con '$2' queda nouveau."
 			echo "LAZARO-NVIDIA-NOUVEAU escritorio-$2"
 			return 0 ;;
 	esac
@@ -643,15 +653,22 @@ paso_nvidia() { # RAIZ ESCRITORIO
 			[ -f "$nv_f" ] || continue
 			nv_dev="$nv_dev linux-$(basename "$(dirname "$nv_f")")-dev"
 		done
+		# Quedan instalados (no en un paquete virtual que se borra
+		# después): akms los necesita para recompilar el módulo con cada
+		# kernel nuevo. Sin ellos, la primera actualización del kernel
+		# dejaría el equipo en nouveau.
 		# shellcheck disable=SC2086
-		en_destino "$1" apk add --no-progress -t .lazaro-nvidia-compilar build-base $nv_dev </dev/null >>"$LOG" 2>&1 || nv_rc=$?
+		en_destino "$1" apk add --no-progress build-base $nv_dev </dev/null >>"$LOG" 2>&1 || nv_rc=$?
 	fi
 	if [ "$nv_rc" = 0 ]; then
+		# Hasta 4 trabajos, como el AKMBUILD: cada uno puede pasar de 1 GB
+		# y en la live todo está en memoria.
+		nv_jobs=$(nproc 2>/dev/null || echo 1); [ "$nv_jobs" -le 4 ] || nv_jobs=4
 		for nv_k in "$1"/lib/modules/*; do
 			[ -d "$nv_k/build" ] || [ -L "$nv_k/build" ] || continue
 			nv_kv="${nv_k##*/}"
 			nv_c=0
-			en_destino "$1" sh -c "rm -rf /tmp/lazaro-nv && cp -a '$nv_src' /tmp/lazaro-nv && cd /tmp/lazaro-nv && make -j\$(nproc) SYSSRC='/lib/modules/$nv_kv/build' modules && mkdir -p '/lib/modules/$nv_kv/extra/nvidia' && install -m 644 nvidia.ko nvidia-modeset.ko nvidia-drm.ko nvidia-uvm.ko '/lib/modules/$nv_kv/extra/nvidia/' && depmod -a '$nv_kv'" </dev/null >>"$LOG" 2>&1 || nv_c=$?
+			en_destino "$1" sh -c "rm -rf /tmp/lazaro-nv && cp -a '$nv_src' /tmp/lazaro-nv && cd /tmp/lazaro-nv && make -j$nv_jobs SYSSRC='/lib/modules/$nv_kv/build' modules && mkdir -p '/lib/modules/$nv_kv/extra/nvidia' && install -m 644 nvidia.ko nvidia-modeset.ko nvidia-drm.ko nvidia-uvm.ko '/lib/modules/$nv_kv/extra/nvidia/' && depmod -a '$nv_kv'" </dev/null >>"$LOG" 2>&1 || nv_c=$?
 			rm -rf "$1/tmp/lazaro-nv"
 			if [ "$nv_c" = 0 ] && [ -f "$nv_k/extra/nvidia/nvidia.ko" ]; then
 				nv_ok="$nv_ok $nv_kv"
@@ -659,7 +676,6 @@ paso_nvidia() { # RAIZ ESCRITORIO
 				log "Aviso: falló la compilación del módulo de NVIDIA para el kernel $nv_kv (código $nv_c)."
 			fi
 		done
-		en_destino "$1" apk del --no-progress .lazaro-nvidia-compilar </dev/null >>"$LOG" 2>&1 || true
 	fi
 	# El sysroot: se descomprime dentro del sistema nuevo (con su zstd).
 	if [ -n "$nv_ok" ]; then

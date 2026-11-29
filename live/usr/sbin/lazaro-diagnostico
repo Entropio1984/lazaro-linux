@@ -322,6 +322,31 @@ _ 'Reuniendo información... (suele tardar menos de un minuto)'; echo
 		[ -r "$x" ] && { echo "--- $x"; grep -E '\((EE|WW)\)|Loading|driver' "$x" | tail -n 40; }
 	done
 
+	# Controlador propietario de NVIDIA (sysroot glibc, lazaro-nvidia).
+	if [ -d /opt/lazaro-nvidia ] || [ -e /var/log/lazaro-nvidia.log ]; then
+		seccion "NVIDIA propietario"
+		archivo /opt/lazaro-nvidia/raiz/etc/lazaro-nvidia
+		echo "módulo cargado: $(cat /sys/module/nvidia/version 2>/dev/null || echo no)"
+		corre modinfo -F version nvidia
+		lsmod | grep -E '^nvidia' || echo "(ningún módulo de NVIDIA cargado)"
+		ls -l /dev/nvidia* 2>&1
+		archivo /etc/modprobe.d/lazaro-nvidia.conf
+		archivo /etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf
+		for s in lazaro-nvidia nvidia-persistenced; do
+			[ -e "/etc/runlevels/default/$s" ] && echo "en el arranque: $s" || echo "no está en el arranque: $s"
+		done
+		corre rc-service lazaro-nvidia status
+		corre rc-service nvidia-persistenced status
+		corre akms status
+		archivo /var/log/lazaro-nvidia.log 40
+		archivo /var/lib/lazaro-nvidia/intentos-xorg
+		if [ -x /usr/libexec/lazaro/nvidia-raiz ] && [ -e /proc/driver/nvidia/version ]; then
+			timeout 30 /usr/libexec/lazaro/nvidia-raiz ejecutar nvidia-smi 2>&1 | head -n 30
+		fi
+		x=/opt/lazaro-nvidia/raiz/var/log/Xorg.0.log
+		[ -r "$x" ] && { echo "--- $x"; grep -E '\((EE|WW)\)|NVIDIA|Loading|driver' "$x" | tail -n 60; }
+	fi
+
 	seccion "Red"
 	# Sin la columna CONNECTION: dice el nombre de la red wifi en uso.
 	corre nmcli -f DEVICE,TYPE,STATE device status
