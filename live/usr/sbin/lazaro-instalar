@@ -680,7 +680,14 @@ paso_nvidia() { # RAIZ ESCRITORIO
 	# El sysroot: se descomprime dentro del sistema nuevo (con su zstd).
 	if [ -n "$nv_ok" ]; then
 		nv_c=0
-		cp "$nv_tar" "$1/tmp/lazaro-nvidia-raiz.tar.zst" || nv_c=$?
+		cp "$nv_tar" "$1/tmp/lazaro-nvidia-raiz.tar.zst" 2>>"$LOG" || {
+			nv_c=$?
+			# Casi siempre es el USB: un error de lectura en el archivo más
+			# grande que se copia (446 MB). Lo que siga desde el USB
+			# probablemente también falle.
+			log "Aviso: error al leer $nv_tar del USB (código $nv_c). Revisa el USB (dmesg) o vuelve a grabar la ISO."
+			dmesg 2>/dev/null | grep -iE 'i/o error|blk_update_request|usb .*reset|critical medium|buffer i/o' | tail -n 10 >>"$LOG" 2>&1 || true
+		}
 		[ "$nv_c" != 0 ] || en_destino "$1" sh -c 'rm -rf /opt/lazaro-nvidia/raiz && mkdir -p /opt/lazaro-nvidia/raiz && zstd -dc /tmp/lazaro-nvidia-raiz.tar.zst | tar -xpf - -C /opt/lazaro-nvidia/raiz' </dev/null >>"$LOG" 2>&1 || nv_c=$?
 		rm -f "$1/tmp/lazaro-nvidia-raiz.tar.zst"
 		[ "$nv_c" = 0 ] || { nv_ok=""; log "Aviso: no se pudo copiar el sysroot de NVIDIA (código $nv_c)."; }
