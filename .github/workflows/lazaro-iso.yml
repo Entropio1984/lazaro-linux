@@ -661,6 +661,9 @@ jobs:
   # el script ni la versión del controlador.
   nvidia-raiz:
     name: Sysroot de NVIDIA
+    # Como las ISO: solo hace falta para la Completa, que no se arma en los
+    # PR que vienen de forks.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

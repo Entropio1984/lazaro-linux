@@ -12,3 +12,11 @@ command_args="ejecutar /usr/bin/nvidia-persistenced --foreground"
 depend() {
 	need lazaro-nvidia
 }
+
+start_pre() {
+	# Si lazaro-nvidia volvió a nouveau en este arranque, no hay módulo.
+	if [ ! -e /proc/driver/nvidia/version ]; then
+		ewarn "No está cargado el módulo de NVIDIA (se volvió a nouveau)."
+		return 1
+	fi
+}

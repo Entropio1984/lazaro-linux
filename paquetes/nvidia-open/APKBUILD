@@ -20,7 +20,7 @@
 # el escritorio musl se queda sin aceleración (ver ARQUITECTURA.md, 6).
 pkgname=nvidia-open
 pkgver=620.73.04
-pkgrel=1
+pkgrel=2
 pkgdesc="Módulos abiertos del kernel de NVIDIA (Turing y posteriores)"
 url="https://github.com/NVIDIA/open-gpu-kernel-modules"
 arch="x86_64"
@@ -79,6 +79,8 @@ _src() {
 
 _firmware() {
 	pkgdesc="Firmware GSP de NVIDIA para los módulos $pkgver"
+	# El firmware no es MIT ni GPL como el módulo: es de NVIDIA.
+	license="custom:NVIDIA"
 	# Va con la versión en la ruta: cada versión del módulo pide la suya.
 	install -Dm644 -t "$subpkgdir"/lib/firmware/nvidia/$pkgver \
 		"$srcdir"/nv/firmware/gsp_*.bin

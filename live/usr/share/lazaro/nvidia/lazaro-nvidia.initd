@@ -6,7 +6,8 @@
 # Vuelta atrás automática a nouveau (lazaro-nvidia --desactivar), en el
 # mismo arranque, si:
 #   - el módulo de NVIDIA no carga (por ejemplo, un kernel nuevo para el
-#     que akms no pudo compilarlo) o falta el sysroot;
+#     que akms no pudo compilarlo), no es de la misma versión que el
+#     sysroot, o falta el sysroot;
 #   - el Xorg del sysroot no avisó que arrancó (nvidia-raiz listo, desde
 #     display-setup-script de LightDM) en los 2 minutos siguientes: se
 #     desactiva y se reinicia LightDM con el Xorg de Lázaro;
@@ -22,8 +23,16 @@ ESPERA_XORG=120
 
 depend() {
 	need localmount
-	after udev-trigger udev-settle modules
+	# Después de cerrar Plymouth: que no tenga abierta la pantalla del
+	# firmware cuando nvidia-drm (fbdev=1) la reemplaza.
+	after udev-trigger udev-settle modules plymouth-salir
 	before lightdm display-manager nvidia-persistenced
+}
+
+# OpenRC desde el vigía (un proceso suelto del servicio): sin las
+# variables RC_* de lazaro-nvidia, como en lazaro-primer-arranque.initd.
+rc_limpio() {
+	env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin rc-service "$@" >> "$REGISTRO" 2>&1
 }
 
 anotar() {
@@ -56,6 +65,7 @@ volver_a_nouveau() { # MOTIVO
 
 start() {
 	ebegin "Cargando el controlador de NVIDIA"
+	v_raiz=$(sed -n 's/^VERSION=//p' /opt/lazaro-nvidia/raiz/etc/lazaro-nvidia 2>/dev/null || true)
 	if [ ! -x /opt/lazaro-nvidia/raiz/usr/bin/Xorg ]; then
 		eend 0
 		volver_a_nouveau "no está el sysroot en /opt/lazaro-nvidia/raiz"
@@ -64,6 +74,15 @@ start() {
 	if ! { modprobe nvidia && modprobe nvidia-modeset && modprobe nvidia-drm; } 2>> "$REGISTRO"; then
 		eend 0
 		volver_a_nouveau "el módulo no cargó con el kernel $(uname -r)"
+		return 0
+	fi
+	# Módulo y sysroot tienen que ser la misma versión (por ejemplo, si el
+	# sysroot se actualizó y el módulo todavía no): se ve ya, sin esperar
+	# los 2 minutos del vigía.
+	v_mod=$(cat /sys/module/nvidia/version 2>/dev/null || true)
+	if [ -n "$v_raiz" ] && [ -n "$v_mod" ] && [ "$v_mod" != "$v_raiz" ]; then
+		eend 0
+		volver_a_nouveau "el módulo es la $v_mod y el sysroot la $v_raiz"
 		return 0
 	fi
 	# nvidia-uvm solo hace falta para CUDA: si no carga, se sigue.
@@ -90,14 +109,23 @@ start() {
 
 	# Vigía: si el Xorg del sysroot no avisa a tiempo, vuelta atrás en
 	# este mismo arranque y LightDM otra vez, con el Xorg de Lázaro.
+	# Primero se paran LightDM (y su Xorg) y nvidia-persistenced: mientras
+	# tengan abierto /dev/nvidia*, los módulos no se pueden quitar ni
+	# nouveau tomar la tarjeta. Si aun así no se quitan (nvidia-drm con
+	# fbdev=1 puede quedar en uso), el siguiente arranque ya entra limpio
+	# con nouveau: --desactivar quitó la configuración y rehízo el
+	# initramfs.
 	marca="$(cat "$ESTADO")-$$"
 	echo "$marca" > "$ESTADO.vigia"
 	(
 		sleep "$ESPERA_XORG"
 		[ -f "$ESTADO" ] && [ "$(cat "$ESTADO.vigia" 2>/dev/null)" = "$marca" ] || exit 0
-		volver_a_nouveau "el Xorg de NVIDIA no arrancó en $ESPERA_XORG s"
 		rm -f "$ESTADO.vigia"
-		rc-service lightdm restart >> "$REGISTRO" 2>&1 || true
+		rc_limpio lightdm stop || true
+		rc_limpio nvidia-persistenced stop || true
+		volver_a_nouveau "el Xorg de NVIDIA no arrancó en $ESPERA_XORG s"
+		lsmod 2>/dev/null | grep -q '^nvidia ' && anotar "los módulos de NVIDIA siguen en uso: nouveau entra en el próximo arranque"
+		rc_limpio lightdm start || true
 	) < /dev/null > /dev/null 2>&1 &
 }
 

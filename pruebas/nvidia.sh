@@ -90,17 +90,44 @@ else
 fi
 comprobar "activar: servicio en el arranque" [ -L "$dest/etc/runlevels/default/lazaro-nvidia" ]
 comprobar "activar: nvidia-raiz instalado" [ -x "$dest/usr/libexec/lazaro/nvidia-raiz" ]
-comprobar "activar: LightDM usa el Xorg del sysroot" grep -q 'xserver-command=/usr/libexec/lazaro/nvidia-raiz xorg' "$dest/etc/lightdm/lightdm.conf.d/50-lazaro-nvidia.conf"
+comprobar "activar: LightDM usa el Xorg del sysroot" grep -q 'xserver-command=/usr/libexec/lazaro/nvidia-raiz xorg' "$dest/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf"
 comprobar "activar: nouveau en la lista negra" grep -qx 'blacklist nouveau' "$dest/etc/modprobe.d/lazaro-nvidia.conf"
 comprobar "activar: regla de udev" [ -f "$dest/etc/udev/rules.d/60-lazaro-nvidia.rules" ]
 LAZARO_DESTINO="$dest" sh "$PROG" --desactivar >/dev/null
 sin_rastro() {
 	[ ! -e "$dest/etc/runlevels/default/lazaro-nvidia" ] &&
-		[ ! -e "$dest/etc/lightdm/lightdm.conf.d/50-lazaro-nvidia.conf" ] &&
+		[ ! -e "$dest/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf" ] &&
 		[ ! -e "$dest/etc/modprobe.d/lazaro-nvidia.conf" ]
 }
 comprobar "desactivar: sin servicio ni LightDM ni lista negra" sin_rastro
 comprobar "desactivar: el sysroot sigue" [ -x "$dest/opt/lazaro-nvidia/raiz/usr/bin/Xorg" ]
+# El nombre anterior del archivo de LightDM (50-) no queda: perdería
+# contra 50-pantalla-inicio.conf.
+mkdir -p "$dest/etc/lightdm/lightdm.conf.d"
+: > "$dest/etc/lightdm/lightdm.conf.d/50-lazaro-nvidia.conf"
+LAZARO_DESTINO="$dest" sh "$PROG" --activar >/dev/null
+comprobar "activar: quita 50-lazaro-nvidia.conf" [ ! -e "$dest/etc/lightdm/lightdm.conf.d/50-lazaro-nvidia.conf" ]
+comprobar "activar: 60-lazaro-nvidia.conf avisa con nvidia-raiz listo" grep -qx 'display-setup-script=/usr/libexec/lazaro/nvidia-raiz listo' "$dest/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf"
+LAZARO_DESTINO="$dest" sh "$PROG" --desactivar >/dev/null
+# Con carpetas todavía montadas dentro del sysroot, no lo borra para
+# poner el nuevo (rm -rf borraría /dev o /run del sistema).
+if command -v zstd >/dev/null 2>&1; then
+	mkdir -p "$TMP/proc"
+	echo "/dev/sda1 $dest/opt/lazaro-nvidia/raiz/run ext4 rw 0 0" > "$TMP/proc/mounts"
+	: > "$dest/opt/lazaro-nvidia/raiz/testigo"
+	n=$((n + 1))
+	if LAZARO_PROC="$TMP/proc" LAZARO_DESTINO="$dest" sh "$PROG" --activar "$TMP/raiz.tar.zst" >/dev/null 2>&1; then
+		echo "FALLO $n activar con montajes dentro del sysroot no falla" >&2; fallos=$((fallos + 1))
+	else
+		echo "ok   $n activar con montajes dentro del sysroot: falla"
+	fi
+	comprobar "activar con montajes: el sysroot anterior sigue" [ -e "$dest/opt/lazaro-nvidia/raiz/testigo" ]
+	comprobar "activar con montajes: no deja la copia nueva" [ ! -e "$dest/opt/lazaro-nvidia/raiz.nuevo" ]
+fi
+# Sin lazaro-graficas (sistema instalado) --rama sin generación falla en
+# vez de decir que no hay NVIDIA.
+n=$((n + 1))
+if PATH=/usr/bin:/bin sh "$PROG" --rama >/dev/null 2>&1; then echo "FALLO $n --rama sin lazaro-graficas no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n --rama sin lazaro-graficas: falla"; fi
 n=$((n + 1))
 if LAZARO_DESTINO="$TMP/vacio" sh "$PROG" --activar >/dev/null 2>&1; then echo "FALLO $n activar sin sysroot no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n activar sin sysroot: falla"; fi
 

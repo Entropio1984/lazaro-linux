@@ -179,7 +179,7 @@ idioma_sesion() {
 	# sysroot queda instalado.
 	if [ -f /var/log/lazaro-nvidia.log ]; then
 		if grep -q 'vuelta atrás' /var/log/lazaro-nvidia.log \
-			&& [ ! -e /etc/lightdm/lightdm.conf.d/50-lazaro-nvidia.conf ] \
+			&& [ ! -e /etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf ] \
 			&& [ ! -e /etc/modprobe.d/lazaro-nvidia.conf ] \
 			&& [ ! -e /etc/runlevels/default/lazaro-nvidia ] \
 			&& [ -x /opt/lazaro-nvidia/raiz/usr/bin/Xorg ]; then

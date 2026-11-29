@@ -8,7 +8,11 @@
 # tarjeta NVIDIA: el instalador de NVIDIA se ejecuta sin el módulo del
 # kernel, que va aparte (paquetes/nvidia-open).
 #
-#   sudo sh nvidia/construir-raiz.sh [--version V] [--salida DIR]
+#   sudo sh nvidia/construir-raiz.sh [--version V [--sha512 SUMA]] [--salida DIR]
+#
+# El .run se ejecuta como root: antes se comprueba su SHA-512 con la de
+# paquetes/nvidia-open/APKBUILD. Para otra versión hay que pasar su suma
+# con --sha512; sin una suma conocida no se arma.
 #
 # Deja en DIR (por defecto salida/):
 #   lazaro-nvidia-raiz-V.tar.zst    el sysroot, para /opt/lazaro-nvidia/raiz
@@ -23,11 +27,13 @@ NVIDIA_VERSION="$(sed -n 's/^VERSION_ACTUAL=//p' "$DIR/live/usr/sbin/lazaro-nvid
 DEBIAN_SUITE="${DEBIAN_SUITE:-trixie}"
 DEBIAN_MIRROR="${DEBIAN_MIRROR:-http://deb.debian.org/debian}"
 SALIDA="$DIR/salida"
+SUMA_DADA=""
 
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--version) NVIDIA_VERSION="$2"; shift 2 ;;
 		--salida) SALIDA="$2"; shift 2 ;;
+		--sha512) SUMA_DADA="$2"; shift 2 ;;
 		-h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 		*) echo "opción desconocida: $1" >&2; exit 2 ;;
 	esac
@@ -82,6 +88,17 @@ msg "Espacio de usuario de NVIDIA $NVIDIA_VERSION"
 url="https://us.download.nvidia.com/XFree86/Linux-x86_64/$NVIDIA_VERSION/NVIDIA-Linux-x86_64-$NVIDIA_VERSION.run"
 wget -q -c --timeout=30 --tries=10 --waitretry=5 -O "$TRABAJO/nvidia.run" "$url" \
 	|| die "no se pudo descargar $url"
+# La suma SHA-512 fijada en paquetes/nvidia-open/APKBUILD (la misma
+# descarga que usa el módulo): el .run se ejecuta como root.
+APKBUILD_NV="$DIR/paquetes/nvidia-open/APKBUILD"
+suma="$SUMA_DADA"
+if [ -z "$suma" ] && [ "$(sed -n 's/^pkgver=//p' "$APKBUILD_NV" 2>/dev/null)" = "$NVIDIA_VERSION" ]; then
+	suma="$(awk -v f="NVIDIA-Linux-x86_64-$NVIDIA_VERSION.run" '$2 == f { print $1 }' "$APKBUILD_NV")"
+fi
+[ -n "$suma" ] || die "no hay suma SHA-512 conocida para la $NVIDIA_VERSION (ni en $APKBUILD_NV ni con --sha512): no se ejecuta el .run"
+echo "$suma  $TRABAJO/nvidia.run" | sha512sum -c - >/dev/null \
+	|| die "la suma SHA-512 de $url no es la esperada"
+echo "Suma SHA-512 comprobada."
 cp "$TRABAJO/nvidia.run" "$RAIZ/root/nvidia.run"
 for d in dev dev/pts proc sys; do
 	mkdir -p "$RAIZ/$d"
