@@ -217,7 +217,10 @@ fi
 if [ "$ALPINE_ARCH" != x86 ] && [ "$LAZARO_EDICION" = completa ]; then
 	NV_VER=$(sed -n 's/^pkgver=//p' "$LAZARO_DIR/paquetes/nvidia-open/APKBUILD")
 	NV_REL=$(sed -n 's/^pkgrel=//p' "$LAZARO_DIR/paquetes/nvidia-open/APKBUILD")
-	if ls "$REPO_PROPIO/paquetes/$ALPINE_ARCH/nvidia-open-src-$NV_VER-r$NV_REL.apk" >/dev/null 2>&1; then
+	# Caché solo si están los dos subpaquetes de esta versión: un abuild
+	# cortado a medias no debe dejar la ISO sin el firmware.
+	if [ -f "$REPO_PROPIO/paquetes/$ALPINE_ARCH/nvidia-open-src-$NV_VER-r$NV_REL.apk" ] &&
+		[ -f "$REPO_PROPIO/paquetes/$ALPINE_ARCH/nvidia-open-firmware-$NV_VER-r$NV_REL.apk" ]; then
 		msg "nvidia-open $NV_VER ya está empaquetado (caché)"
 	else
 		msg "Empaquetando nvidia-open $NV_VER"
