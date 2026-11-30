@@ -118,6 +118,9 @@ start() {
 	marca="$(cat "$ESTADO")-$$"
 	echo "$marca" > "$ESTADO.vigia"
 	(
+		# Sin los descriptores que pudiera heredar de openrc-run: el vigía
+		# vive 2 minutos y no debe retener nada del servicio.
+		for fd in 3 4 5 6 7 8 9; do eval "exec $fd>&-"; done
 		sleep "$ESPERA_XORG"
 		[ -f "$ESTADO" ] && [ "$(cat "$ESTADO.vigia" 2>/dev/null)" = "$marca" ] || exit 0
 		rm -f "$ESTADO.vigia"
