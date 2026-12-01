@@ -115,7 +115,7 @@ salvo la GT 540M, que no lo soporta.
     lo compila para cada kernel instalado (`linux-lts` y `linux-lazaro`)
     y lo vuelve a compilar solo cuando el kernel se actualiza.
     Es el paquete que se instala: trae el firmware como dependencia.
-  - `nvidia-open-firmware`: el firmware GSP (`gsp_*.bin`) en
+  - `nvidia-open-firmware`: el firmware GSP (`gsp_*.bin`) y, para las Ampere y posteriores, `ucodes_*.bin`, en
     `/lib/firmware/nvidia/<versión>/`. No es el de
     `linux-firmware-nvidia`, que es el de `nouveau`.
   - Instalarlo **no activa NVIDIA**: deja los módulos en la lista negra y
