@@ -186,7 +186,7 @@ Los archivos están en `live/usr/share/lazaro/nvidia/` y los instala
 |---|---|---|
 | `nvidia-raiz` | `/usr/libexec/lazaro/` | monta lo que el sysroot necesita, crea `/dev/nvidia*` y ejecuta programas del sysroot |
 | `lazaro-nvidia.initd` | `/etc/init.d/lazaro-nvidia` | antes de LightDM: carga los módulos, crea los dispositivos y monta |
-| `nvidia-persistenced.initd` | `/etc/init.d/nvidia-persistenced` | el demonio de persistencia del sysroot, con `supervise-daemon` |
+| `nvidia-persistenced.initd` | `/etc/init.d/nvidia-persistenced` | el demonio de persistencia del sysroot (se separa solo; se para por su archivo de PID) |
 | `60-lazaro-nvidia.rules` | `/etc/udev/rules.d/` | crea `/dev/nvidia*` al cargar los módulos (lo que haría `nvidia-modprobe`, que es glibc) |
 | `60-lazaro-nvidia.conf` | `/etc/lightdm/lightdm.conf.d/` | `xserver-command=/usr/libexec/lazaro/nvidia-raiz xorg` y `display-setup-script=... listo` |
 

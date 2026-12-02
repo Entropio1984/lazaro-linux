@@ -2,21 +2,44 @@
 # nvidia-persistenced del sysroot: mantiene inicializada la tarjeta entre
 # un programa y otro (sin él, nvidia-smi y CUDA tardan en arrancar y la
 # tarjeta pierde su estado al quedar sin clientes).
+#
+# nvidia-persistenced no tiene modo "en primer plano": siempre se separa
+# de la terminal y deja su PID en /var/run/nvidia-persistenced/. Por eso
+# no va con supervise-daemon (que esperaba --foreground, una opción que
+# no existe: el demonio salía con error y se reintentaba hasta rendirse).
+# Dentro del sysroot, /var/run es /run, que es el /run del sistema
+# montado ahí: el archivo del PID se ve desde fuera en la ruta de abajo.
 
 description="Demonio de persistencia de NVIDIA"
 
-supervisor=supervise-daemon
-command=/usr/libexec/lazaro/nvidia-raiz
-command_args="ejecutar /usr/bin/nvidia-persistenced --foreground"
+pidfile=/run/nvidia-persistenced/nvidia-persistenced.pid
 
 depend() {
 	need lazaro-nvidia
 }
 
-start_pre() {
+start() {
 	# Si lazaro-nvidia volvió a nouveau en este arranque, no hay módulo.
 	if [ ! -e /proc/driver/nvidia/version ]; then
 		ewarn "No está cargado el módulo de NVIDIA (se volvió a nouveau)."
 		return 1
 	fi
+	ebegin "Arrancando nvidia-persistenced"
+	rm -f "$pidfile"
+	/usr/libexec/lazaro/nvidia-raiz ejecutar /usr/bin/nvidia-persistenced --verbose
+	r=$?
+	# El demonio escribe su PID un instante después de separarse.
+	i=0
+	while [ "$r" -eq 0 ] && [ ! -s "$pidfile" ] && [ "$i" -lt 20 ]; do
+		sleep 0.1
+		i=$((i + 1))
+	done
+	[ "$r" -eq 0 ] && [ -s "$pidfile" ]
+	eend $? "nvidia-persistenced no arrancó (ver /var/log/messages)"
+}
+
+stop() {
+	ebegin "Parando nvidia-persistenced"
+	start-stop-daemon --stop --pidfile "$pidfile" --retry TERM/10/KILL/5
+	eend $?
 }
