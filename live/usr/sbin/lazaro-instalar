@@ -1334,13 +1334,19 @@ paso_ajustes() {
 	# NVIDIA: "optimus" es el modo automático del script (decide según la
 	# tarjeta, con las mismas reglas que lazaro-graficas en la live). Si
 	# al arrancar la live se eligió lazaro.nvidia=activa o =seguro, se
-	# respeta esa elección.
+	# respeta esa elección. Si se arrancó en modo gráfico seguro
+	# (nomodeset) o nouveau no cargó, la tarjeta ya dio problemas en este
+	# equipo: el sistema instalado queda también en modo seguro. Antes
+	# pasaba "optimus", que en una Kepler deja nouveau activo, y una
+	# GT 740 instalada desde el modo seguro arrancaba sin escritorio.
 	nvidia=optimus
 	if [ -r /run/lazaro/graficas ]; then
 		nv_decision=$(sed -n 's/^DECISION=//p' /run/lazaro/graficas)
-		if grep -qx 'MOTIVO=elegido' /run/lazaro/graficas; then
-			nvidia="$nv_decision"
-		fi
+		nv_motivo=$(sed -n 's/^MOTIVO=//p' /run/lazaro/graficas)
+		case "$nv_motivo" in
+			elegido) nvidia="$nv_decision" ;;
+			nomodeset|fallo-carga) nvidia=seguro ;;
+		esac
 	fi
 	args="--minimo --usuario $usuario --idioma $idioma --nvidia $nvidia --teclado $opt_teclado --con $con"
 	mkdir -p "$raiz/etc/lazaro"
