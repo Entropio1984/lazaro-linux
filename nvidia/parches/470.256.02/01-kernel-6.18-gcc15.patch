@@ -56,6 +56,18 @@ diff -ruN base/nvidia/nv.c work/nvidia/nv.c
  }
  
  void NV_API_CALL nv_flush_snapshot_timer(void)
+diff -ruN base/nvidia/nvidia.Kbuild work/nvidia/nvidia.Kbuild
+--- base/nvidia/nvidia.Kbuild	2024-05-02 15:16:35.000000000 +0000
++++ work/nvidia/nvidia.Kbuild	2026-12-03 23:51:42.684898797 +0000
+@@ -41,7 +41,7 @@
+ NVIDIA_BINARY_OBJECT_O := nvidia/nv-kernel.o
+ 
+ quiet_cmd_symlink = SYMLINK $@
+- cmd_symlink = ln -sf $< $@
++ cmd_symlink = ln -sf $(abspath $<) $@
+ 
+ targets += $(NVIDIA_BINARY_OBJECT_O)
+ 
 diff -ruN base/nvidia/os-mlock.c work/nvidia/os-mlock.c
 --- base/nvidia/os-mlock.c	2024-05-02 15:16:35.000000000 +0000
 +++ work/nvidia/os-mlock.c	2026-12-03 22:48:46.957730189 +0000
@@ -93,4 +105,16 @@ diff -ruN base/nvidia-modeset/nvidia-modeset-linux.c work/nvidia-modeset/nvidia-
 +            if (timer_delete_sync(&timer->kernel_timer) == 1) {
                  /*  We've deactivated timer so we need to clean after it */
                  list_del(&timer->timers_list);
+ 
+diff -ruN base/nvidia-modeset/nvidia-modeset.Kbuild work/nvidia-modeset/nvidia-modeset.Kbuild
+--- base/nvidia-modeset/nvidia-modeset.Kbuild	2024-05-02 14:28:12.000000000 +0000
++++ work/nvidia-modeset/nvidia-modeset.Kbuild	2026-12-03 23:51:42.690019591 +0000
+@@ -41,7 +41,7 @@
+ NVIDIA_MODESET_BINARY_OBJECT_O := nvidia-modeset/nv-modeset-kernel.o
+ 
+ quiet_cmd_symlink = SYMLINK $@
+-cmd_symlink = ln -sf $< $@
++ cmd_symlink = ln -sf $(abspath $<) $@
+ 
+ targets += $(NVIDIA_MODESET_BINARY_OBJECT_O)
  
