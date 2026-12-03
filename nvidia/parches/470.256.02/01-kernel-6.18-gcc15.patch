@@ -12,6 +12,33 @@ diff -ruN base/Kbuild work/Kbuild
 +# por defecto y trata como error las declaraciones implícitas, lo que invierte
 +# el resultado de las pruebas de funciones. Restauramos el comportamiento antiguo.
 +NV_CONFTEST_CFLAGS += -std=gnu11 -fpermissive
+diff -ruN base/common/inc/nv-mm.h work/common/inc/nv-mm.h
+--- base/common/inc/nv-mm.h	2024-05-02 15:16:36.000000000 +0000
++++ work/common/inc/nv-mm.h	2026-12-03 23:55:29.424508728 +0000
+@@ -246,14 +246,21 @@
+ }
+ 
+ #if defined(NV_VM_AREA_STRUCT_HAS_CONST_VM_FLAGS)
++/*
++ * Lázaro: vm_flags_set()/vm_flags_clear() llaman a vma_start_write(), que usa
++ * el símbolo solo-GPL __vma_start_write y este módulo no es GPL. Solo se usan
++ * dentro del manejador mmap(), cuando el VMA aún no es visible para nadie más,
++ * así que no hace falta el bloqueo: escribimos los indicadores directamente
++ * (lo mismo que hacen los controladores 535 cuando no pueden usar ese símbolo).
++ */
+ static inline void nv_vm_flags_set(struct vm_area_struct *vma, vm_flags_t flags)
+ {
+-    vm_flags_set(vma, flags);
++    ACCESS_PRIVATE(vma, __vm_flags) |= flags;
+ }
+ 
+ static inline void nv_vm_flags_clear(struct vm_area_struct *vma, vm_flags_t flags)
+ {
+-    vm_flags_clear(vma, flags);
++    ACCESS_PRIVATE(vma, __vm_flags) &= ~flags;
+ }
+ #else
+ static inline void nv_vm_flags_set(struct vm_area_struct *vma, unsigned long flags)
 diff -ruN base/conftest.sh work/conftest.sh
 --- base/conftest.sh	2024-05-02 14:25:33.000000000 +0000
 +++ work/conftest.sh	2026-12-03 22:49:12.542557387 +0000
