@@ -582,9 +582,10 @@ paso_broadcom() { # RAIZ
 # y con los
 # escritorios que usan LightDM y Xorg: los demás
 # (GNOME, Plasma, Sway, XFCE Wayland) componen con la GPU desde un
-# proceso musl y siguen con nouveau. Si algo falla, queda nouveau; en el
-# sistema instalado, lazaro-nvidia.initd vuelve solo a nouveau si el
-# controlador no arranca.
+# proceso musl y siguen con nouveau. Si algo falla, queda nouveau (o el
+# modo gráfico seguro, si nouveau está en la lista negra, como en las
+# Kepler); en el sistema instalado, lazaro-nvidia.initd hace lo mismo si
+# el controlador no arranca.
 nvidia_raiz_iso() { # el .tar.zst del sysroot en la ISO, o nada
 	nr_iso="$(repo_iso)"
 	[ -n "$nr_iso" ] || return 1
@@ -753,7 +754,12 @@ paso_nvidia() { # RAIZ ESCRITORIO
 		echo "LAZARO-NVIDIA-NO"
 		return 0
 	fi
-	log "NVIDIA $nv_ver listo (kernel:$nv_ok). Si no arranca el escritorio, el sistema vuelve solo a nouveau."
+	if [ "${nv_ver%%.*}" = 470 ]; then
+		nv_atras="al modo gráfico seguro"
+	else
+		nv_atras="a nouveau"
+	fi
+	log "NVIDIA $nv_ver listo (kernel:$nv_ok). Si no arranca el escritorio, el sistema vuelve solo $nv_atras."
 	echo "LAZARO-NVIDIA-OK $nv_ver$nv_ok"
 }
 
