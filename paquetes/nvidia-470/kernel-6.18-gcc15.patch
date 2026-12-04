@@ -1,0 +1,163 @@
+Lázaro Linux: el módulo cerrado 470.256.02 en Linux 6.18 con gcc 15 (musl).
+Probado en una GT 740 (GK107) con linux-lts 6.18.66 de Alpine (2026-12-03).
+
+- Kbuild: kbuild 6.15+ ya no añade EXTRA_CFLAGS a ccflags-y.
+- Kbuild: las pruebas (conftest) con -std=gnu11 -fpermissive. Con gcc 14/15
+  las declaraciones implícitas son error y las pruebas de "functions", que
+  están invertidas, daban por presentes funciones que ya no existen.
+- conftest.sh: wait_on_bit_lock() está en <linux/wait_bit.h>.
+- nvidia.Kbuild, nvidia-modeset.Kbuild: desde 6.10 $(src) es relativo y el
+  enlace a nv-kernel.o_binary quedaba roto.
+- del_timer_sync() -> timer_delete_sync() (se quitó en 6.15).
+- os-mlock.c: follow_pfn() se quitó en 6.10; su sustituto es solo GPL.
+- nv-mm.h: vm_flags_set() arrastra __vma_start_write, que es solo GPL.
+
+Solo cubre nvidia.ko y nvidia-modeset.ko (lo que usa Xorg).
+
+diff -ruN a/Kbuild b/Kbuild
+--- a/Kbuild
++++ b/Kbuild
+@@ -283,3 +283,10 @@
+ # Perform all sanity checks before generating the conftest headers
+ 
+ $(NV_CONFTEST_HEADERS): | $(BUILD_SANITY_CHECKS)
++
++# Lázaro: kbuild 6.15+ ya no añade EXTRA_CFLAGS a ccflags-y.
++ccflags-y += $(EXTRA_CFLAGS)
++# Lázaro: las pruebas (conftest) se escribieron para gcc <= 13. gcc 15 usa C23
++# por defecto y trata como error las declaraciones implícitas, lo que invierte
++# el resultado de las pruebas de funciones. Restauramos el comportamiento antiguo.
++NV_CONFTEST_CFLAGS += -std=gnu11 -fpermissive
+diff -ruN a/common/inc/nv-mm.h b/common/inc/nv-mm.h
+--- a/common/inc/nv-mm.h
++++ b/common/inc/nv-mm.h
+@@ -246,14 +246,21 @@
+ }
+ 
+ #if defined(NV_VM_AREA_STRUCT_HAS_CONST_VM_FLAGS)
++/*
++ * Lázaro: vm_flags_set()/vm_flags_clear() llaman a vma_start_write(), que usa
++ * el símbolo solo-GPL __vma_start_write y este módulo no es GPL. Solo se usan
++ * dentro del manejador mmap(), cuando el VMA aún no es visible para nadie más,
++ * así que no hace falta el bloqueo: escribimos los indicadores directamente
++ * (lo mismo que hacen los controladores 535 cuando no pueden usar ese símbolo).
++ */
+ static inline void nv_vm_flags_set(struct vm_area_struct *vma, vm_flags_t flags)
+ {
+-    vm_flags_set(vma, flags);
++    ACCESS_PRIVATE(vma, __vm_flags) |= flags;
+ }
+ 
+ static inline void nv_vm_flags_clear(struct vm_area_struct *vma, vm_flags_t flags)
+ {
+-    vm_flags_clear(vma, flags);
++    ACCESS_PRIVATE(vma, __vm_flags) &= ~flags;
+ }
+ #else
+ static inline void nv_vm_flags_set(struct vm_area_struct *vma, unsigned long flags)
+diff -ruN a/conftest.sh b/conftest.sh
+--- a/conftest.sh
++++ b/conftest.sh
+@@ -2367,6 +2367,9 @@
+             #
+             echo "$CONFTEST_PREAMBLE
+             #include <linux/wait.h>
++            #if __has_include(<linux/wait_bit.h>)
++            #include <linux/wait_bit.h>
++            #endif
+             void conftest_wait_on_bit_lock(void) {
+                 wait_on_bit_lock(NULL, 0, 0);
+             }" > conftest$$.c
+@@ -2382,6 +2385,9 @@
+ 
+             echo "$CONFTEST_PREAMBLE
+             #include <linux/wait.h>
++            #if __has_include(<linux/wait_bit.h>)
++            #include <linux/wait_bit.h>
++            #endif
+             void conftest_wait_on_bit_lock(void) {
+                 wait_on_bit_lock(NULL, 0, NULL, 0);
+             }" > conftest$$.c
+diff -ruN a/nvidia/nv.c b/nvidia/nv.c
+--- a/nvidia/nv.c
++++ b/nvidia/nv.c
+@@ -3838,7 +3838,7 @@
+ 
+     nv_printf(NV_DBG_INFO, "NVRM: stopping rc timer\n");
+     nv->rc_timer_enabled = 0;
+-    del_timer_sync(&nvl->rc_timer.kernel_timer);
++    timer_delete_sync(&nvl->rc_timer.kernel_timer);
+     nv_printf(NV_DBG_INFO, "NVRM: rc timer stopped\n");
+ 
+     return 0;
+@@ -3882,7 +3882,7 @@
+     NV_SPIN_UNLOCK_IRQRESTORE(&nvl->snapshot_timer_lock, flags);
+ 
+     if (timer_active)
+-        del_timer_sync(&nvl->snapshot_timer.kernel_timer);
++        timer_delete_sync(&nvl->snapshot_timer.kernel_timer);
+ }
+ 
+ void NV_API_CALL nv_flush_snapshot_timer(void)
+diff -ruN a/nvidia/nvidia.Kbuild b/nvidia/nvidia.Kbuild
+--- a/nvidia/nvidia.Kbuild
++++ b/nvidia/nvidia.Kbuild
+@@ -41,7 +41,7 @@
+ NVIDIA_BINARY_OBJECT_O := nvidia/nv-kernel.o
+ 
+ quiet_cmd_symlink = SYMLINK $@
+- cmd_symlink = ln -sf $< $@
++ cmd_symlink = ln -sf $(abspath $<) $@
+ 
+ targets += $(NVIDIA_BINARY_OBJECT_O)
+ 
+diff -ruN a/nvidia/os-mlock.c b/nvidia/os-mlock.c
+--- a/nvidia/os-mlock.c
++++ b/nvidia/os-mlock.c
+@@ -19,6 +19,13 @@
+ {
+ #if defined(NV_UNSAFE_FOLLOW_PFN_PRESENT)
+     return unsafe_follow_pfn(vma, address, pfn);
++#elif LINUX_VERSION_CODE >= KERNEL_VERSION(6, 10, 0)
++    /*
++     * Lázaro: follow_pfn() se eliminó en Linux 6.10 y su sustituto
++     * (follow_pfnmap_start) es solo GPL. Igual que los controladores 550,
++     * fallamos limpio: solo afecta a mapear memoria de E/S de otro dispositivo.
++     */
++    return -1;
+ #else
+     return follow_pfn(vma, address, pfn);
+ #endif
+diff -ruN a/nvidia-modeset/nvidia-modeset-linux.c b/nvidia-modeset/nvidia-modeset-linux.c
+--- a/nvidia-modeset/nvidia-modeset-linux.c
++++ b/nvidia-modeset/nvidia-modeset-linux.c
+@@ -718,7 +718,7 @@
+      * pending timers and than waiting for workqueue callbacks.
+      */
+     if (timer->kernel_timer_created) {
+-        del_timer_sync(&timer->kernel_timer);
++        timer_delete_sync(&timer->kernel_timer);
+     }
+ 
+     /*
+@@ -1740,7 +1740,7 @@
+              * completion, and we wait for queue completion with
+              * nv_kthread_q_stop below.
+              */
+-            if (del_timer_sync(&timer->kernel_timer) == 1) {
++            if (timer_delete_sync(&timer->kernel_timer) == 1) {
+                 /*  We've deactivated timer so we need to clean after it */
+                 list_del(&timer->timers_list);
+ 
+diff -ruN a/nvidia-modeset/nvidia-modeset.Kbuild b/nvidia-modeset/nvidia-modeset.Kbuild
+--- a/nvidia-modeset/nvidia-modeset.Kbuild
++++ b/nvidia-modeset/nvidia-modeset.Kbuild
+@@ -41,7 +41,7 @@
+ NVIDIA_MODESET_BINARY_OBJECT_O := nvidia-modeset/nv-modeset-kernel.o
+ 
+ quiet_cmd_symlink = SYMLINK $@
+-cmd_symlink = ln -sf $< $@
++ cmd_symlink = ln -sf $(abspath $<) $@
+ 
+ targets += $(NVIDIA_MODESET_BINARY_OBJECT_O)
+ 

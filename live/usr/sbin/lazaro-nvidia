@@ -14,6 +14,11 @@
 #        (paquete nvidia-open-src). Se nota después de reiniciar.
 #   lazaro-nvidia --desactivar                  (como root)
 #        vuelve a nouveau; el sysroot y el módulo quedan instalados.
+#   lazaro-nvidia --espacio-usuario VERSION [ARCHIVO.run]   (como root)
+#        cambia el espacio de usuario de NVIDIA del sysroot por el de otra
+#        versión (la 470 de las Kepler: el sysroot de la ISO trae la
+#        actual). Sin ARCHIVO.run lo descarga de NVIDIA; siempre comprueba
+#        su suma SHA-512 antes de ejecutarlo.
 #
 # Uso:
 #   lazaro-nvidia --rama                 la tarjeta de este equipo
@@ -32,20 +37,46 @@
 #   MODULO=abierto|cerrado|        (solo con propietario)
 #   RAMA=actual|580|470|           (solo con propietario)
 #   VERSION=x.y.z|                 versión del .run, si ya se sabe
-#   PAQUETE=nvidia-open-src|...|   paquete que hay que instalar (trae el
-#                                  firmware como dependencia), si ya existe
+#   PAQUETE=nvidia-open-src|nvidia-470-src|
+#                                  paquete del módulo que hay que instalar,
+#                                  si ya existe
 #   ESTADO=probada|sin-probar|     si esa rama y versión ya se probaron en
-#                                  al menos una tarjeta (moderna: RTX 3060)
+#                                  al menos una tarjeta (moderna: RTX 3060;
+#                                  470: GT 740)
 #   MOTIVO=texto corto
 
 set -eu
 
-# Versiones: la única probada de verdad es la de las Turing y posteriores
-# (RTX 3060, kernel 6.18, 2026-11-27). Las demás hay que elegirlas y
-# probarlas con nvidia/prueba-viabilidad.sh antes de activarlas.
+# Versiones probadas: la actual en una RTX 3060 (kernel 6.18, 2026-11-27)
+# y la 470 en una GT 740 (kernel 6.18 con los parches de
+# paquetes/nvidia-470, 2026-12-03). La 580 falta elegirla y probarla con
+# nvidia/prueba-viabilidad.sh antes de activarla.
 VERSION_ACTUAL=620.73.04
 VERSION_580=""          # la 580.95.05 no compila en el 6.18; falta una 580 más nueva
-VERSION_470=470.256.02  # la última de la 470; necesita parches para kernels nuevos
+VERSION_470=470.256.02  # la última de la 470; lleva parches de Lázaro
+
+# SHA-512 de cada .run que se puede ejecutar (como root) en el sysroot.
+# La de la actual es la de paquetes/nvidia-open/APKBUILD y la de la 470 la
+# de paquetes/nvidia-470/APKBUILD (pruebas/nvidia.sh comprueba que
+# coincidan).
+suma_run() {
+	case "$1" in
+		620.73.04) echo 9c960eea40ec043874852fd81002fbed8f64c467842387c99f0a40a0de7cf9d9ce891ae03d34c0f9983031e268a764ed01e8370457d2067c4d7d228e15ae2569 ;;
+		470.256.02) echo a837946dd24d7945c1962a695f1f31965f3ceb6927f52cd08fd51b8db138b7a888bbeab69243f5c8468a7bd7ccd47f5dbdb48a1ca81264866c1ebb7d88628f88 ;;
+		*) return 1 ;;
+	esac
+}
+
+# El módulo 470 es un binario sin las marcas de IBT (Indirect Branch
+# Tracking): en una CPU con IBT activo (Intel 11.ª gen. o posterior, AMD
+# Zen 3 o posterior) el kernel lo pararía. Con ibt=off en la línea del
+# kernel, IBT queda apagado y la 470 vuelve a valer.
+CPUINFO="${LAZARO_CPUINFO:-/proc/cpuinfo}"
+CMDLINE="${LAZARO_CMDLINE:-/proc/cmdline}"
+cpu_con_ibt() {
+	grep -qw 'ibt=off' "$CMDLINE" 2>/dev/null && return 1
+	grep -m 1 '^flags' "$CPUINFO" 2>/dev/null | grep -qw ibt
+}
 
 ARCH="${LAZARO_ARCH:-$(uname -m)}"
 
@@ -68,9 +99,13 @@ decidir_una() { # GENERACION OPTIMUS
 				VERSION=$VERSION_580 ESTADO=sin-probar
 				MOTIVO=ultima-rama-580 ;;
 			kepler)
-				CONTROLADOR=propietario MODULO=cerrado RAMA=470
-				VERSION=$VERSION_470 ESTADO=sin-probar
-				MOTIVO=legacy-470-solo-xorg ;;
+				if cpu_con_ibt; then
+					MOTIVO=470-cpu-con-ibt
+				else
+					CONTROLADOR=propietario MODULO=cerrado RAMA=470
+					VERSION=$VERSION_470 PAQUETE=nvidia-470-src ESTADO=probada
+					MOTIVO=legacy-470-solo-xorg
+				fi ;;
 			fermi|tesla|anterior)
 				# La 390 y anteriores: sin soporte, sin Vulkan y sin PRIME.
 				MOTIVO=sin-rama-utilizable ;;
@@ -170,7 +205,7 @@ activar() {
 	v_raiz=$(sed -n 's/^VERSION=//p' "$RAIZ_NV/etc/lazaro-nvidia" 2>/dev/null)
 	if [ -z "$DESTINO" ]; then
 		v_mod=$(version_modulo)
-		[ -n "$v_mod" ] || die "no está el módulo de NVIDIA para $(uname -r) (instala nvidia-open-src y revisa akms status)"
+		[ -n "$v_mod" ] || die "no está el módulo de NVIDIA para $(uname -r) (instala nvidia-open-src o nvidia-470-src y revisa akms status)"
 		[ "$v_mod" = "$v_raiz" ] || die "el módulo es la $v_mod y el sysroot la $v_raiz: tienen que ser la misma versión"
 	fi
 
@@ -207,10 +242,68 @@ desactivar() {
 	echo "Vuelve nouveau en el próximo arranque. El sysroot ($RAIZ_NV) y el módulo siguen instalados."
 }
 
+# --- Espacio de usuario de otra versión -----------------------------------
+
+montado() { grep -q " $1 " "${LAZARO_PROC:-/proc}/mounts" 2>/dev/null; }
+
+espacio_usuario() { # VERSION [ARCHIVO.run]
+	ver="${1:-}"
+	[ -n "$ver" ] || die "falta la versión (por ejemplo: --espacio-usuario $VERSION_470)"
+	[ -n "$DESTINO" ] || [ "$(id -u)" -eq 0 ] || die "hay que ejecutarlo como root"
+	[ -x "$RAIZ_NV/usr/bin/Xorg" ] || die "no hay sysroot en $RAIZ_NV"
+	suma=$(suma_run "$ver") || die "no hay suma SHA-512 conocida para la $ver: no se ejecuta"
+	run="$RAIZ_NV/root/nvidia-$ver.run"
+	if [ -n "${2:-}" ]; then
+		cp "$2" "$run" || die "no se puede leer $2"
+	else
+		url="https://us.download.nvidia.com/XFree86/Linux-x86_64/$ver/NVIDIA-Linux-x86_64-$ver.run"
+		echo "Descargando el controlador $ver de NVIDIA (unos 270 MB)..."
+		wget -q -c -T 30 -O "$run" "$url" || { rm -f "$run"; die "no se pudo descargar $url"; }
+	fi
+	echo "$suma  $run" | sha512sum -c - >/dev/null 2>&1 \
+		|| { rm -f "$run"; die "la suma SHA-512 del controlador $ver no es la esperada"; }
+
+	# Lo justo para el instalador de NVIDIA: no se toca /run ni las
+	# carpetas de X del sistema.
+	puesto=""
+	for d in dev dev/pts proc sys; do
+		mkdir -p "$RAIZ_NV/$d"
+		if ! montado "$RAIZ_NV/$d"; then
+			mount -o bind "/$d" "$RAIZ_NV/$d" || { rm -f "$run"; die "no se pudo montar /$d en el sysroot"; }
+			puesto="$d $puesto"
+		fi
+	done
+	en_raiz_nv() { chroot "$RAIZ_NV" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root "$@"; }
+	# Primero se quita el que hay (el instalador lo haría solo, pero así
+	# no depende de su pregunta).
+	if [ -x "$RAIZ_NV/usr/bin/nvidia-uninstall" ]; then
+		en_raiz_nv /usr/bin/nvidia-uninstall --ui=none --no-questions >/dev/null 2>&1 || true
+	fi
+	r=0
+	en_raiz_nv /bin/sh "/root/nvidia-$ver.run" --accept-license --ui=none --no-questions \
+		--no-kernel-module --no-install-libglvnd --no-x-check --no-nouveau-check \
+		--no-distro-scripts --no-systemd --no-rpms --no-backup \
+		--no-check-for-alternate-installs \
+		--glvnd-egl-config-path=/usr/share/glvnd/egl_vendor.d || r=$?
+	for d in $puesto; do umount "$RAIZ_NV/$d" 2>/dev/null || umount -l "$RAIZ_NV/$d" 2>/dev/null || true; done
+	rm -f "$run"
+	[ "$r" = 0 ] || die "falló el instalador de NVIDIA $ver (ver $RAIZ_NV/var/log/nvidia-installer.log)"
+	for f in usr/lib/xorg/modules/drivers/nvidia_drv.so usr/bin/nvidia-smi; do
+		[ -e "$RAIZ_NV/$f" ] || die "el instalador de NVIDIA $ver no dejó /$f"
+	done
+	if [ -f "$RAIZ_NV/etc/lazaro-nvidia" ]; then
+		sed -i "s/^VERSION=.*/VERSION=$ver/" "$RAIZ_NV/etc/lazaro-nvidia"
+	else
+		echo "VERSION=$ver" > "$RAIZ_NV/etc/lazaro-nvidia"
+	fi
+	echo "Espacio de usuario de NVIDIA $ver instalado en $RAIZ_NV."
+}
+
 case "${1:-}" in
 	--rama)
 		if [ $# -ge 2 ]; then decidir "$2" "${3:-no}"; else de_este_equipo; fi ;;
 	--activar) activar "${2:-}" ;;
 	--desactivar) desactivar ;;
-	*) echo "uso: $0 --rama [GENERACION [OPTIMUS]] | --activar [SYSROOT.tar.zst] | --desactivar" >&2; exit 2 ;;
+	--espacio-usuario) espacio_usuario "${2:-}" "${3:-}" ;;
+	*) echo "uso: $0 --rama [GENERACION [OPTIMUS]] | --activar [SYSROOT.tar.zst] | --desactivar | --espacio-usuario VERSION [ARCHIVO.run]" >&2; exit 2 ;;
 esac

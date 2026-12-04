@@ -93,7 +93,7 @@ Basado en las generaciones que ya reconoce `lazaro-graficas`:
 |---|---|---|---|---|---|
 | Turing, Ampere, Ada, Blackwell | RTX 3060 | abierto (`kernel-open`) | actual | sí (GBM) | propietario |
 | Maxwell, Pascal, Volta | GTX 970, 1060 | cerrado | 580 (la última para ellas) | sí | propietario |
-| Kepler | GT 740 | cerrado | 470 (sin soporte, con parches) | no en la práctica | propietario legacy, solo Xorg |
+| Kepler | GT 740 | cerrado (`paquetes/nvidia-470`) | 470 (sin soporte, con parches de Lázaro) | no en la práctica | propietario legacy, solo Xorg; `nouveau` si la CPU tiene IBT activo |
 | Fermi y anteriores | GT 540M | ninguno | 390 (sin soporte, sin Vulkan) | no | `nouveau` |
 | Portátiles Optimus | | sigue en `nouveau` hasta probar PRIME offload | | | `nouveau` |
 
@@ -134,9 +134,26 @@ salvo la GT 540M, que no lo soporta.
   de las Turing y posteriores con la 620.73.04 está probada, y solo en la
   RTX 3060. Si el equipo tiene varias NVIDIA a las que no les toca la
   misma rama, o no es x86_64 (la ISO de 32 bits), queda `nouveau`.
+- Paquete `paquetes/nvidia-470` (Kepler): `nvidia-470-src`, el módulo
+  cerrado de la 470.256.02 con `kernel-6.18-gcc15.patch`, para akms. Solo
+  `nvidia.ko` y `nvidia-modeset.ko`: `nvidia-drm` y `nvidia-uvm` (CUDA) no
+  están adaptados y Xorg no los necesita. Lo que arregla el parche:
+  - kbuild 6.15+ ya no añade `EXTRA_CFLAGS`; desde 6.10 `$(src)` es
+    relativo y el enlace a `nv-kernel.o_binary` quedaba roto.
+  - **gcc 14/15 invertía las pruebas (`conftest`)**: las de funciones
+    esperan que una llamada a una función inexistente compile (declaración
+    implícita) y con gcc 14+ eso es un error, así que todas daban la
+    función por presente. Se compilan con `-std=gnu11 -fpermissive`.
+  - `del_timer_sync` → `timer_delete_sync`; `follow_pfn()` ya no existe
+    (su sustituto es solo GPL: falla limpio, como la 550); y
+    `vm_flags_set()` arrastra `__vma_start_write`, solo GPL (los
+    indicadores se escriben directo, solo dentro de `mmap()`).
+  - El módulo es un binario sin marcas IBT: en una CPU con IBT activo
+    (Intel 11.ª gen. o posterior) el kernel lo pararía. `lazaro-nvidia`
+    deja esas Kepler en `nouveau` (`MOTIVO=470-cpu-con-ibt`) salvo que el
+    kernel arranque con `ibt=off`.
 - Pendiente: los módulos cerrados de la 580 (Maxwell, Pascal y Volta), con
-  una versión de la 580 que compile en el 6.18, y la 470 (Kepler) con sus
-  parches.
+  una versión de la 580 que compile en el 6.18.
 
 #### Probar el paquete en el equipo
 
@@ -172,8 +189,12 @@ kernel en uso, y `/lib/modules/$(uname -r)` tiene que tener `nvidia.ko`.
   3060, armarlo con `debootstrap` tardó 67 minutos.
 - La ISO Completa (64 bits) trae ese archivo y el módulo de la rama actual
   (decisión del 27-11-2026): Turing y posteriores se instalan sin
-  internet. Las ramas 580 y 470 se descargarán al instalar, cuando estén
-  probadas.
+  internet. Para las Kepler trae además el `.run` de la 470 (272 MB) en
+  la misma carpeta `nvidia/`: también se instalan sin internet (decisión
+  del 03-12-2026). `lazaro-nvidia --espacio-usuario 470.256.02 [ARCHIVO.run]`
+  cambia el espacio de usuario del sysroot por el de la 470 (lo
+  descarga de NVIDIA si no se le da el archivo) y comprueba siempre su
+  SHA-512, que es la de `paquetes/nvidia-470/APKBUILD`.
 - `/etc/lazaro-nvidia` dentro del sysroot guarda su versión: activarlo
   exige que el módulo del kernel sea la misma.
 
@@ -231,15 +252,20 @@ Con el paquete `nvidia-open-src` ya instalado (4.1) y `akms status` en
 
 ### 4.5 Instalación desde la ISO Completa (paso 4)
 
-- La Completa de 64 bits trae `nvidia-open-src`, `nvidia-open-firmware` y
-  `zstd` en su repositorio, y el sysroot en la carpeta `nvidia/` de la ISO
+- La Completa de 64 bits trae `nvidia-open-src`, `nvidia-open-firmware`,
+  `nvidia-470-src` y `zstd` en su repositorio, y el sysroot y el `.run` de
+  la 470 en la carpeta `nvidia/` de la ISO
   (`LAZARO_NVIDIA_RAIZ` de `build.sh`, que en el CI sale del trabajo
   «Sysroot de NVIDIA»).
 - `lazaro-instalar` (`paso_nvidia`, al terminar el escritorio) lo instala
   solo si `lazaro-nvidia --rama` dice `propietario` con `nvidia-open-src`
-  y el escritorio es XFCE, MATE o IceWM (los que usan LightDM; LXQt usa
-  SDDM, que todavía no arranca el Xorg del sysroot). No lo hace si la live
-  arrancó en modo gráfico seguro (`nomodeset` o `lazaro.nvidia=seguro`).
+  o `nvidia-470-src` y el escritorio es XFCE, MATE o IceWM (los que usan
+  LightDM; LXQt usa SDDM, que todavía no arranca el Xorg del sysroot). No
+  lo hace si la live arrancó en modo gráfico seguro (`nomodeset` o
+  `lazaro.nvidia=seguro`), salvo con la 470: las Kepler casi siempre
+  necesitan ese modo en la live (nouveau las cuelga), y el controlador
+  de NVIDIA no tiene ese problema. Con la 470, después de descomprimir el
+  sysroot cambia su espacio de usuario por el del `.run` de la ISO.
   Compila el módulo para cada kernel instalado (como `broadcom-wl`: akms
   no puede dentro del chroot; hasta 4 trabajos de `make`) y deja
   instalados `build-base` y las cabeceras del kernel, que akms necesita
@@ -254,7 +280,10 @@ Con el paquete `nvidia-open-src` ya instalado (4.1) y `akms status` en
   `nvidia-raiz listo`). En ese último caso para LightDM y
   `nvidia-persistenced`, quita los módulos y vuelve a arrancar LightDM
   con el Xorg de Lázaro; si los módulos siguen en uso, `nouveau` entra en
-  el arranque siguiente. Queda escrito en `/var/log/lazaro-nvidia.log`.
+  el arranque siguiente. Si `nouveau` sigue en la lista negra por otro
+  lado (el modo gráfico seguro de `desktop-postinstall.sh`, el de las
+  Kepler), la vuelta atrás es a ese modo seguro y no a `nouveau`. Queda
+  escrito en `/var/log/lazaro-nvidia.log`.
 - `60-lazaro-nvidia.conf` va con 60 para leerse después de
   `50-pantalla-inicio.conf` de `desktop-postinstall.sh`: en LightDM gana
   la última clave repetida y las dos ponen `display-setup-script`.
@@ -326,6 +355,23 @@ el 4 o el 5, se pasa a la opción C.
   atrás automática a `nouveau` (paso 4 del plan) es obligatoria.
 
 ## 7. Resultados
+
+### GT 740 (GK107, Kepler), i7 870, Alpine v3.24, kernel 6.18.66-0-lts
+
+Con la 470.256.02 y `kernel-6.18-gcc15.patch` (03-12-2026):
+
+| Criterio | Resultado |
+|---|---|
+| 1. Módulo cerrado compila y carga | **Pasa** (`nvidia.ko` y `nvidia-modeset.ko`, gcc 15.2.0 y musl). Solo avisos de objtool por IBT (`!ENDBR`), sin efecto en una CPU sin IBT. |
+| 3. Xorg del sysroot con `nvidia_drv.so` | **Pasa** (Debian trixie, Xorg 21.1) |
+| 4. OpenGL y Vulkan en el sysroot | **Pasan**: OpenGL 4.6.0 NVIDIA 470.256.02 y Vulkan en la GT 740 |
+| 5. Cliente musl en ese Xorg | **Pasa** |
+
+Rendimiento (`glxgears` sin vsync, `nvidia/rendimiento-glxgears.sh`):
+unos 18.460 FPS en ventana y 5.170 FPS a pantalla completa con la 470,
+contra unos 800 FPS del modo gráfico seguro (VESA a 640x480 con
+`llvmpipe`): unas 23 veces más, con la resolución nativa del monitor y
+Vulkan. `nouveau` no es opción en esta tarjeta: cuelga el equipo.
 
 ### RTX 3060 (GA106, Ampere), Alpine v3.24, kernel 6.18.65-0-lts
 

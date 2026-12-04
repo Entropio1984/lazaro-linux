@@ -12,6 +12,8 @@
 #     display-setup-script de LightDM) en los 2 minutos siguientes: se
 #     desactiva y se reinicia LightDM con el Xorg de Lázaro;
 #   - ya falló así en los dos arranques anteriores.
+# Si el equipo se instaló en modo gráfico seguro (nouveau en la lista
+# negra, como con las Kepler), la vuelta atrás es a ese modo seguro.
 # Lo que pasó queda en /var/log/lazaro-nvidia.log.
 
 description="Controlador propietario de NVIDIA (sysroot glibc)"
@@ -60,7 +62,14 @@ volver_a_nouveau() { # MOTIVO
 	rm -f "$ESTADO"
 	"$RAIZ_NV" desmontar 2>/dev/null || true
 	modprobe -r nvidia_drm nvidia_modeset nvidia_uvm nvidia 2>/dev/null || true
-	modprobe nouveau 2>/dev/null || true
+	# Si nouveau sigue en la lista negra por otro lado (el modo gráfico
+	# seguro, típico de las Kepler, donde nouveau cuelga la tarjeta), se
+	# vuelve a ese modo seguro y no a nouveau.
+	if grep -qsx 'blacklist nouveau' /etc/modprobe.d/*.conf; then
+		anotar "nouveau sigue en la lista negra: queda el modo gráfico seguro"
+	else
+		modprobe nouveau 2>/dev/null || true
+	fi
 }
 
 start() {
@@ -71,7 +80,10 @@ start() {
 		volver_a_nouveau "no está el sysroot en /opt/lazaro-nvidia/raiz"
 		return 0
 	fi
-	if ! { modprobe nvidia && modprobe nvidia-modeset && modprobe nvidia-drm; } 2>> "$REGISTRO"; then
+	# nvidia-drm solo si está instalado: el módulo 470 (Kepler) no lo
+	# trae, y Xorg no lo necesita.
+	if ! { modprobe nvidia && modprobe nvidia-modeset &&
+		{ ! modinfo nvidia-drm >/dev/null 2>&1 || modprobe nvidia-drm; }; } 2>> "$REGISTRO"; then
 		eend 0
 		volver_a_nouveau "el módulo no cargó con el kernel $(uname -r)"
 		return 0

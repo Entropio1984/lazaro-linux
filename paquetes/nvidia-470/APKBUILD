@@ -1,0 +1,81 @@
+# Maintainer: Julián <173747797+Entropio1984@users.noreply.github.com>
+#
+# nvidia-470: el módulo cerrado del kernel de NVIDIA, rama 470 (la última
+# para las Kepler: GT 640/710/730/740, GTX 650-780, Titan). Es una rama ya
+# sin soporte de NVIDIA, así que lleva parches de Lázaro para los kernels
+# nuevos (kernel-6.18-gcc15.patch).
+#
+# Probado a mano: compila con gcc 15.2 y musl contra linux-lts 6.18.66 de
+# Alpine y funciona en una GT 740 con Xorg, OpenGL 4.6 y Vulkan del sysroot
+# (2026-12-03). Solo nvidia.ko y nvidia-modeset.ko: nvidia-drm y
+# nvidia-uvm (CUDA) no están adaptados al 6.18 y Xorg no los necesita.
+#
+# Como nvidia-open: va como código y lo compila akms en el equipo (y otra
+# vez con cada kernel nuevo). Instalar este paquete NO activa NVIDIA (los
+# módulos quedan en la lista negra); lo activa lazaro-nvidia --activar,
+# con el espacio de usuario 470 en el sysroot (lazaro-nvidia
+# --espacio-usuario 470.256.02). Ver docs/nvidia/ARQUITECTURA.md.
+pkgname=nvidia-470
+pkgver=470.256.02
+pkgrel=0
+pkgdesc="Módulo cerrado del kernel de NVIDIA, rama 470 (Kepler)"
+url="https://www.nvidia.com/en-us/drivers/unix/"
+arch="x86_64"
+license="custom:NVIDIA"
+makedepends="xz zstd tar"
+options="!check !strip !tracedeps"
+subpackages="$pkgname-src:_src"
+_run="NVIDIA-Linux-x86_64-$pkgver.run"
+source="$_run::https://us.download.nvidia.com/XFree86/Linux-x86_64/$pkgver/$_run
+	kernel-6.18-gcc15.patch
+	$pkgname-src.modprobe
+	"
+builddir="$srcdir/nv/kernel"
+
+unpack() {
+	# abuild deja la descarga como enlace simbólico; makeself necesita
+	# leerse a sí mismo, así que se ejecuta desde la ruta real.
+	sh "$(readlink -f "$srcdir/$_run")" --extract-only --target "$srcdir/nv" >/dev/null
+}
+
+prepare() {
+	# Aplica kernel-6.18-gcc15.patch en $builddir (el directorio kernel).
+	default_prepare
+	[ -f "$builddir/Makefile" ]
+	[ -f "$builddir/nvidia/nv-kernel.o_binary" ]
+	[ -f "$builddir/nvidia-modeset/nv-modeset-kernel.o_binary" ]
+	[ -f "$srcdir/nv/LICENSE" ]
+}
+
+package() {
+	mkdir -p "$pkgdir"
+}
+
+_src() {
+	pkgdesc="$pkgdesc (código para akms)"
+	depends="akms"
+	local destdir="$subpkgdir/usr/src/$pkgname-$pkgver"
+	mkdir -p "$destdir"
+	cp -a "$builddir"/. "$destdir"/
+	cat > "$destdir"/AKMBUILD <<-EOT
+	modname=$pkgname
+	modver=$pkgver-r$pkgrel
+	built_modules='nvidia.ko nvidia-modeset.ko'
+
+	build() {
+		jobs=\$(nproc); [ "\$jobs" -le 4 ] || jobs=4
+		make -j"\$jobs" SYSSRC="\$kernel_srcdir" NV_KERNEL_MODULES="nvidia nvidia-modeset" modules
+	}
+	EOT
+	install -Dm644 "$srcdir"/$pkgname-src.modprobe \
+		"$subpkgdir"/etc/modprobe.d/nvidia-470.conf
+	# La licencia de NVIDIA permite redistribuir el controlador; va con él.
+	install -Dm644 "$srcdir"/nv/LICENSE \
+		"$subpkgdir"/usr/share/licenses/$pkgname/LICENSE
+}
+
+sha512sums="
+a837946dd24d7945c1962a695f1f31965f3ceb6927f52cd08fd51b8db138b7a888bbeab69243f5c8468a7bd7ccd47f5dbdb48a1ca81264866c1ebb7d88628f88  NVIDIA-Linux-x86_64-470.256.02.run
+c0fb35da06ea17e06e1eca4e2051f2738324d18b45dfd7c3122d5f79dc7a0aa014bae0e9c2e9458424fb1bb68725ce1b97b990717d0c95c5ec750229ea0bf852  kernel-6.18-gcc15.patch
+4319ebfbd992caeec6a2ba5deac476bded53aeb3883014d2aae3a40fe55409ba28b9d129d3015c4c09b381195c2bb13549083c373f9d8f59d50f5444f90d6e13  nvidia-470-src.modprobe
+"
