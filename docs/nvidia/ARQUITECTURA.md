@@ -373,6 +373,13 @@ contra unos 800 FPS del modo gráfico seguro (VESA a 640x480 con
 `llvmpipe`): unas 23 veces más, con la resolución nativa del monitor y
 Vulkan. `nouveau` no es opción en esta tarjeta: cuelga el equipo.
 
+Instalación limpia desde la Completa (04-12-2026), live en modo seguro,
+XFCE, sin internet: el instalador compiló `nvidia-470` (unos 5 minutos;
+akms falla dentro del instalador como se espera y el instalador compila
+por su cuenta) y puso el espacio de usuario 470 del `.run` de la ISO en el
+sysroot. Tras reiniciar, sin pasos a mano: módulo 470.256.02 cargado,
+escritorio a 2560x1440 y sin vuelta atrás en `/var/log/lazaro-nvidia.log`.
+
 ### RTX 3060 (GA106, Ampere), Alpine v3.24, kernel 6.18.65-0-lts
 
 | Criterio | Resultado |
