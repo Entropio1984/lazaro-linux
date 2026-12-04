@@ -12,6 +12,14 @@ PROG="$DIR/live/usr/sbin/lazaro-nvidia"
 fallos=0
 n=0
 
+# Una CPU sin IBT, para que la tabla no dependa del equipo que corre la
+# prueba (la 470 no vale con IBT activo).
+CPU_SIN_IBT="$(mktemp)"
+CPU_CON_IBT="$(mktemp)"
+echo "flags		: fpu vme sse sse2 ssse3" > "$CPU_SIN_IBT"
+echo "flags		: fpu vme sse sse2 ssse3 ibt user_shstk" > "$CPU_CON_IBT"
+export LAZARO_CPUINFO="$CPU_SIN_IBT"
+
 # caso NOMBRE "ESPERADO" GENERACION [OPTIMUS]
 #   ESPERADO: CONTROLADOR/MODULO/RAMA/PAQUETE
 caso() {
@@ -34,7 +42,7 @@ caso "Turing/Ada/Blackwell igual" "propietario/abierto/actual/nvidia-open-src" m
 caso "GTX 1060 (Pascal)"          "propietario/cerrado/580/"               pascal
 caso "GTX 970 (Maxwell)"          "propietario/cerrado/580/"               maxwell
 caso "Titan V (Volta)"            "propietario/cerrado/580/"               volta
-caso "GT 740 (Kepler)"            "propietario/cerrado/470/"               kepler
+caso "GT 740 (Kepler)"            "propietario/cerrado/470/nvidia-470-src" kepler
 caso "GT 540M (Fermi)"            "nouveau///"                             fermi
 caso "GeForce 8 (Tesla)"          "nouveau///"                             tesla
 caso "anteriores a las GeForce 8" "nouveau///"                             anterior
@@ -57,18 +65,38 @@ n=$((n + 1))
 if [ "$ESTADO" = probada ] && [ -n "$VERSION" ]; then echo "ok   $n moderna: probada y con versión"; else echo "FALLO $n moderna: ESTADO=$ESTADO VERSION=$VERSION" >&2; fallos=$((fallos + 1)); fi
 eval "$(LAZARO_ARCH=x86_64 sh "$PROG" --rama kepler)"
 n=$((n + 1))
-if [ "$ESTADO" = sin-probar ]; then echo "ok   $n kepler: sin probar"; else echo "FALLO $n kepler: ESTADO=$ESTADO" >&2; fallos=$((fallos + 1)); fi
+if [ "$ESTADO" = probada ] && [ -n "$VERSION" ]; then echo "ok   $n kepler: probada y con versión"; else echo "FALLO $n kepler: ESTADO=$ESTADO VERSION=$VERSION" >&2; fallos=$((fallos + 1)); fi
+eval "$(LAZARO_CPUINFO="$CPU_CON_IBT" LAZARO_ARCH=x86_64 sh "$PROG" --rama kepler)"
+n=$((n + 1))
+if [ "$CONTROLADOR/$MOTIVO" = nouveau/470-cpu-con-ibt ]; then echo "ok   $n kepler con IBT: nouveau"; else echo "FALLO $n kepler con IBT: $CONTROLADOR/$MOTIVO" >&2; fallos=$((fallos + 1)); fi
+eval "$(LAZARO_CPUINFO="$CPU_CON_IBT" LAZARO_ARCH=x86_64 sh "$PROG" --rama moderna)"
+n=$((n + 1))
+if [ "$CONTROLADOR" = propietario ]; then echo "ok   $n moderna con IBT: propietario (el abierto sí lo soporta)"; else echo "FALLO $n moderna con IBT: $CONTROLADOR" >&2; fallos=$((fallos + 1)); fi
 
 # La versión del paquete nvidia-open es la misma que la tabla.
 eval "$(LAZARO_ARCH=x86_64 sh "$PROG" --rama moderna)"
 pkgver=$(sed -n 's/^pkgver=//p' "$DIR/paquetes/nvidia-open/APKBUILD")
 n=$((n + 1))
 if [ "$pkgver" = "$VERSION" ]; then echo "ok   $n APKBUILD y tabla con la misma versión ($pkgver)"; else echo "FALLO $n APKBUILD $pkgver y tabla $VERSION" >&2; fallos=$((fallos + 1)); fi
+eval "$(LAZARO_ARCH=x86_64 sh "$PROG" --rama kepler)"
+pkgver=$(sed -n 's/^pkgver=//p' "$DIR/paquetes/nvidia-470/APKBUILD")
+n=$((n + 1))
+if [ "$pkgver" = "$VERSION" ]; then echo "ok   $n APKBUILD de la 470 y tabla con la misma versión ($pkgver)"; else echo "FALLO $n APKBUILD 470 $pkgver y tabla $VERSION" >&2; fallos=$((fallos + 1)); fi
+# Las sumas de los .run que --espacio-usuario acepta son las de los APKBUILD.
+for pq in nvidia-open nvidia-470; do
+	v=$(sed -n 's/^pkgver=//p' "$DIR/paquetes/$pq/APKBUILD")
+	en_apkbuild=$(awk -v f="NVIDIA-Linux-x86_64-$v.run" '$2 == f { print $1 }' "$DIR/paquetes/$pq/APKBUILD")
+	en_tabla=$(sed -n "s/^[[:space:]]*$v) echo \([0-9a-f]*\) ;;/\1/p" "$PROG")
+	n=$((n + 1))
+	if [ -n "$en_tabla" ] && [ "$en_tabla" = "$en_apkbuild" ]; then echo "ok   $n suma del .run $v igual en lazaro-nvidia y $pq"; else echo "FALLO $n suma del .run $v distinta en lazaro-nvidia y $pq" >&2; fallos=$((fallos + 1)); fi
+done
+n=$((n + 1))
+if sh "$PROG" --espacio-usuario 1.2.3 >/dev/null 2>&1; then echo "FALLO $n espacio-usuario con versión sin suma no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n espacio-usuario con versión sin suma: falla"; fi
 
 # --activar y --desactivar en una raíz falsa (LAZARO_DESTINO): qué archivos
 # deja y que desactivar vuelva a nouveau sin borrar el sysroot.
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+trap 'rm -rf "$TMP" "$CPU_SIN_IBT" "$CPU_CON_IBT"' EXIT
 dest="$TMP/sistema"
 mkdir -p "$TMP/raiz/usr/bin" "$TMP/raiz/etc"
 : > "$TMP/raiz/usr/bin/Xorg"; chmod +x "$TMP/raiz/usr/bin/Xorg"

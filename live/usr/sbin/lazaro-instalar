@@ -575,9 +575,12 @@ paso_broadcom() { # RAIZ
 
 # --- NVIDIA con el controlador propietario -------------------------------
 # docs/nvidia/ARQUITECTURA.md: solo en la Completa de 64 bits, que trae el
-# sysroot glibc (carpeta nvidia/ de la ISO) y el paquete nvidia-open-src.
-# Solo con la rama que lazaro-nvidia marca como lista (Turing y
-# posteriores) y con los escritorios que usan LightDM y Xorg: los demás
+# sysroot glibc (carpeta nvidia/ de la ISO) y los paquetes nvidia-open-src
+# y nvidia-470-src. Solo con las ramas que lazaro-nvidia marca como listas
+# (Turing y posteriores con el módulo abierto; Kepler con la 470, cuyo
+# espacio de usuario es el .run de NVIDIA de la carpeta nvidia/ de la ISO)
+# y con los
+# escritorios que usan LightDM y Xorg: los demás
 # (GNOME, Plasma, Sway, XFCE Wayland) componen con la GPU desde un
 # proceso musl y siguen con nouveau. Si algo falla, queda nouveau; en el
 # sistema instalado, lazaro-nvidia.initd vuelve solo a nouveau si el
@@ -591,6 +594,13 @@ nvidia_raiz_iso() { # el .tar.zst del sysroot en la ISO, o nada
 	return 1
 }
 
+nvidia_run_iso() { # VERSION: el .run de NVIDIA de esa versión en la ISO, o nada
+	nr_iso="$(repo_iso)"
+	[ -n "$nr_iso" ] || return 1
+	nr_f="${nr_iso%/apks}/nvidia/NVIDIA-Linux-x86_64-$1.run"
+	[ -f "$nr_f" ] && echo "$nr_f"
+}
+
 paso_nvidia() { # RAIZ ESCRITORIO
 	[ "$BITS32" = no ] || return 0
 	[ "$LAZARO_EDICION" = completa ] || return 0
@@ -602,22 +612,28 @@ paso_nvidia() { # RAIZ ESCRITORIO
 		log "Prueba: se simula una NVIDIA Turing o posterior."
 		nv_tabla="$(LAZARO_ARCH=x86_64 lazaro-nvidia --rama moderna 2>/dev/null)" || return 0
 	else
+		nv_tabla="$(lazaro-nvidia --rama 2>/dev/null)" || return 0
 		# Si al arrancar la live se eligió el modo gráfico seguro
 		# (nomodeset) o lazaro.nvidia=seguro, la tarjeta dio problemas:
-		# no se activa el propietario.
-		if grep -qwE 'nomodeset|lazaro\.nvidia=seguro' /proc/cmdline 2>/dev/null; then
+		# no se activa el propietario. Salvo con la 470: las Kepler
+		# casi siempre necesitan el modo seguro en la live (nouveau las
+		# cuelga) y el controlador de NVIDIA no tiene ese problema. Si
+		# falla, el sistema vuelve solo a ese modo seguro.
+		if grep -qwE 'nomodeset|lazaro\.nvidia=seguro' /proc/cmdline 2>/dev/null &&
+			[ "$(printf '%s\n' "$nv_tabla" | sed -n 's/^RAMA=//p')" != 470 ]; then
 			log "NVIDIA: se arrancó en modo gráfico seguro; queda nouveau."
 			echo "LAZARO-NVIDIA-NOUVEAU modo-seguro"
 			return 0
 		fi
-		nv_tabla="$(lazaro-nvidia --rama 2>/dev/null)" || return 0
 	fi
 	nv_ctl=$(printf '%s\n' "$nv_tabla" | sed -n 's/^CONTROLADOR=//p')
 	nv_paq=$(printf '%s\n' "$nv_tabla" | sed -n 's/^PAQUETE=//p')
 	nv_ver=$(printf '%s\n' "$nv_tabla" | sed -n 's/^VERSION=//p')
 	nv_motivo=$(printf '%s\n' "$nv_tabla" | sed -n 's/^MOTIVO=//p')
+	nv_rama=$(printf '%s\n' "$nv_tabla" | sed -n 's/^RAMA=//p')
 	[ "$nv_ctl" != ninguno ] || return 0
-	if [ "$nv_ctl" != propietario ] || [ "$nv_paq" != nvidia-open-src ]; then
+	case "$nv_paq" in nvidia-open-src|nvidia-470-src) ;; *) nv_paq="" ;; esac
+	if [ "$nv_ctl" != propietario ] || [ -z "$nv_paq" ]; then
 		log "NVIDIA: queda nouveau ($nv_motivo)."
 		echo "LAZARO-NVIDIA-NOUVEAU $nv_motivo"
 		return 0
@@ -636,12 +652,24 @@ paso_nvidia() { # RAIZ ESCRITORIO
 		echo "LAZARO-NVIDIA-NOUVEAU sin-sysroot"
 		return 0
 	}
-	log "NVIDIA: se instala el controlador propietario $nv_ver (se compila el módulo y se copia el sysroot, tarda unos minutos)..."
+	if [ "$nv_rama" = 470 ]; then
+		log "NVIDIA: se instala el controlador propietario $nv_ver para Kepler (se compila el módulo y se prepara el sysroot, tarda unos minutos)..."
+	else
+		log "NVIDIA: se instala el controlador propietario $nv_ver (se compila el módulo y se copia el sysroot, tarda unos minutos)..."
+	fi
 	avance_iniciar "el controlador de NVIDIA" "$1"
 	repos_solo_usb "$1" || true
 	nv_rc=0
-	en_destino "$1" apk add --no-progress nvidia-open-src zstd </dev/null >>"$LOG" 2>&1 || nv_rc=$?
-	nv_src=/usr/src/nvidia-open-$nv_ver
+	en_destino "$1" apk add --no-progress "$nv_paq" zstd </dev/null >>"$LOG" 2>&1 || nv_rc=$?
+	nv_src=/usr/src/${nv_paq%-src}-$nv_ver
+	# El módulo 470 no trae nvidia-drm ni nvidia-uvm (no están adaptados a
+	# los kernels nuevos; Xorg no los necesita).
+	if [ "$nv_rama" = 470 ]; then
+		nv_mods="nvidia nvidia-modeset"
+	else
+		nv_mods="nvidia nvidia-modeset nvidia-drm nvidia-uvm"
+	fi
+	nv_kos=$(for m in $nv_mods; do printf '%s.ko ' "$m"; done)
 	[ "$nv_rc" != 0 ] || [ -f "$1$nv_src/Makefile" ] || nv_rc=1
 	# El módulo se compila aquí directo, como broadcom-wl (akms no puede
 	# dentro del chroot del instalador); akms lo recompila solo con cada
@@ -668,7 +696,7 @@ paso_nvidia() { # RAIZ ESCRITORIO
 			[ -d "$nv_k/build" ] || [ -L "$nv_k/build" ] || continue
 			nv_kv="${nv_k##*/}"
 			nv_c=0
-			en_destino "$1" sh -c "rm -rf /tmp/lazaro-nv && cp -a '$nv_src' /tmp/lazaro-nv && cd /tmp/lazaro-nv && make -j$nv_jobs SYSSRC='/lib/modules/$nv_kv/build' modules && mkdir -p '/lib/modules/$nv_kv/extra/nvidia' && install -m 644 nvidia.ko nvidia-modeset.ko nvidia-drm.ko nvidia-uvm.ko '/lib/modules/$nv_kv/extra/nvidia/' && depmod -a '$nv_kv'" </dev/null >>"$LOG" 2>&1 || nv_c=$?
+			en_destino "$1" sh -c "rm -rf /tmp/lazaro-nv && cp -a '$nv_src' /tmp/lazaro-nv && cd /tmp/lazaro-nv && make -j$nv_jobs SYSSRC='/lib/modules/$nv_kv/build' NV_KERNEL_MODULES='$nv_mods' modules && mkdir -p '/lib/modules/$nv_kv/extra/nvidia' && install -m 644 $nv_kos '/lib/modules/$nv_kv/extra/nvidia/' && depmod -a '$nv_kv'" </dev/null >>"$LOG" 2>&1 || nv_c=$?
 			rm -rf "$1/tmp/lazaro-nv"
 			if [ "$nv_c" = 0 ] && [ -f "$nv_k/extra/nvidia/nvidia.ko" ]; then
 				nv_ok="$nv_ok $nv_kv"
@@ -691,6 +719,18 @@ paso_nvidia() { # RAIZ ESCRITORIO
 		[ "$nv_c" != 0 ] || en_destino "$1" sh -c 'rm -rf /opt/lazaro-nvidia/raiz && mkdir -p /opt/lazaro-nvidia/raiz && zstd -dc /tmp/lazaro-nvidia-raiz.tar.zst | tar -xpf - -C /opt/lazaro-nvidia/raiz' </dev/null >>"$LOG" 2>&1 || nv_c=$?
 		rm -f "$1/tmp/lazaro-nvidia-raiz.tar.zst"
 		[ "$nv_c" = 0 ] || { nv_ok=""; log "Aviso: no se pudo copiar el sysroot de NVIDIA (código $nv_c)."; }
+	fi
+	# La 470: su espacio de usuario reemplaza al del sysroot de la ISO (el
+	# de la rama actual). El .run va en la ISO; si faltara, se descarga de
+	# NVIDIA. En los dos casos se comprueba su suma.
+	if [ -n "$nv_ok" ] && [ "$nv_rama" = 470 ]; then
+		nv_run="$(nvidia_run_iso "$nv_ver")" || nv_run=""
+		[ -n "$nv_run" ] || log "NVIDIA: la ISO no trae el .run de la $nv_ver; se descarga de NVIDIA (unos 270 MB)."
+		# Con nv_run vacío, lazaro-nvidia lo descarga.
+		LAZARO_DESTINO="$1" LAZARO_NVIDIA_DATOS="$DATOS/nvidia" sh /usr/sbin/lazaro-nvidia --espacio-usuario "$nv_ver" "$nv_run" </dev/null >>"$LOG" 2>&1 || {
+			nv_ok=""
+			log "Aviso: no se pudo instalar el espacio de usuario de NVIDIA $nv_ver. Queda el modo actual; se puede hacer después con: lazaro-nvidia --espacio-usuario $nv_ver && lazaro-nvidia --activar"
+		}
 	fi
 	# lazaro-nvidia y sus archivos quedan en el sistema para --desactivar.
 	if [ -n "$nv_ok" ]; then

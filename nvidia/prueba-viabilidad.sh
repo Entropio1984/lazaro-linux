@@ -336,7 +336,7 @@ paso_xorg() {
 	msg "Xorg del sysroot en la pantalla :$PANTALLA (vt$PANTALLA)"
 	[ -x "$RAIZ/usr/lib/xorg/modules/drivers/nvidia_drv.so" ] \
 		|| die "falta nvidia_drv.so en el sysroot (paso espacio-usuario)"
-	[ -d /sys/module/nvidia_drm ] || die "el módulo no está cargado (paso modulo)"
+	[ -d /sys/module/nvidia ] || die "el módulo no está cargado (paso modulo)"
 	crear_dispositivos
 	apk add -q xdpyinfo xterm || true
 	apk add -q mesa-utils 2>/dev/null || apk add -q mesa-demos 2>/dev/null || true

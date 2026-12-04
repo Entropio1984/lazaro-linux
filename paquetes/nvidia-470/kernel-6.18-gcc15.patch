@@ -1,6 +1,22 @@
-diff -ruN base/Kbuild work/Kbuild
---- base/Kbuild	2026-12-03 22:17:05.000000000 +0000
-+++ work/Kbuild	2026-12-03 22:48:34.410555120 +0000
+Lázaro Linux: el módulo cerrado 470.256.02 en Linux 6.18 con gcc 15 (musl).
+Probado en una GT 740 (GK107) con linux-lts 6.18.66 de Alpine (2026-12-03).
+
+- Kbuild: kbuild 6.15+ ya no añade EXTRA_CFLAGS a ccflags-y.
+- Kbuild: las pruebas (conftest) con -std=gnu11 -fpermissive. Con gcc 14/15
+  las declaraciones implícitas son error y las pruebas de "functions", que
+  están invertidas, daban por presentes funciones que ya no existen.
+- conftest.sh: wait_on_bit_lock() está en <linux/wait_bit.h>.
+- nvidia.Kbuild, nvidia-modeset.Kbuild: desde 6.10 $(src) es relativo y el
+  enlace a nv-kernel.o_binary quedaba roto.
+- del_timer_sync() -> timer_delete_sync() (se quitó en 6.15).
+- os-mlock.c: follow_pfn() se quitó en 6.10; su sustituto es solo GPL.
+- nv-mm.h: vm_flags_set() arrastra __vma_start_write, que es solo GPL.
+
+Solo cubre nvidia.ko y nvidia-modeset.ko (lo que usa Xorg).
+
+diff -ruN a/Kbuild b/Kbuild
+--- a/Kbuild
++++ b/Kbuild
 @@ -283,3 +283,10 @@
  # Perform all sanity checks before generating the conftest headers
  
@@ -12,9 +28,9 @@ diff -ruN base/Kbuild work/Kbuild
 +# por defecto y trata como error las declaraciones implícitas, lo que invierte
 +# el resultado de las pruebas de funciones. Restauramos el comportamiento antiguo.
 +NV_CONFTEST_CFLAGS += -std=gnu11 -fpermissive
-diff -ruN base/common/inc/nv-mm.h work/common/inc/nv-mm.h
---- base/common/inc/nv-mm.h	2024-05-02 15:16:36.000000000 +0000
-+++ work/common/inc/nv-mm.h	2026-12-03 23:55:29.424508728 +0000
+diff -ruN a/common/inc/nv-mm.h b/common/inc/nv-mm.h
+--- a/common/inc/nv-mm.h
++++ b/common/inc/nv-mm.h
 @@ -246,14 +246,21 @@
  }
  
@@ -39,9 +55,9 @@ diff -ruN base/common/inc/nv-mm.h work/common/inc/nv-mm.h
  }
  #else
  static inline void nv_vm_flags_set(struct vm_area_struct *vma, unsigned long flags)
-diff -ruN base/conftest.sh work/conftest.sh
---- base/conftest.sh	2024-05-02 14:25:33.000000000 +0000
-+++ work/conftest.sh	2026-12-03 22:49:12.542557387 +0000
+diff -ruN a/conftest.sh b/conftest.sh
+--- a/conftest.sh
++++ b/conftest.sh
 @@ -2367,6 +2367,9 @@
              #
              echo "$CONFTEST_PREAMBLE
@@ -62,9 +78,9 @@ diff -ruN base/conftest.sh work/conftest.sh
              void conftest_wait_on_bit_lock(void) {
                  wait_on_bit_lock(NULL, 0, NULL, 0);
              }" > conftest$$.c
-diff -ruN base/nvidia/nv.c work/nvidia/nv.c
---- base/nvidia/nv.c	2024-05-02 15:16:35.000000000 +0000
-+++ work/nvidia/nv.c	2026-12-03 22:48:34.413084390 +0000
+diff -ruN a/nvidia/nv.c b/nvidia/nv.c
+--- a/nvidia/nv.c
++++ b/nvidia/nv.c
 @@ -3838,7 +3838,7 @@
  
      nv_printf(NV_DBG_INFO, "NVRM: stopping rc timer\n");
@@ -83,9 +99,9 @@ diff -ruN base/nvidia/nv.c work/nvidia/nv.c
  }
  
  void NV_API_CALL nv_flush_snapshot_timer(void)
-diff -ruN base/nvidia/nvidia.Kbuild work/nvidia/nvidia.Kbuild
---- base/nvidia/nvidia.Kbuild	2024-05-02 15:16:35.000000000 +0000
-+++ work/nvidia/nvidia.Kbuild	2026-12-03 23:51:42.684898797 +0000
+diff -ruN a/nvidia/nvidia.Kbuild b/nvidia/nvidia.Kbuild
+--- a/nvidia/nvidia.Kbuild
++++ b/nvidia/nvidia.Kbuild
 @@ -41,7 +41,7 @@
  NVIDIA_BINARY_OBJECT_O := nvidia/nv-kernel.o
  
@@ -95,9 +111,9 @@ diff -ruN base/nvidia/nvidia.Kbuild work/nvidia/nvidia.Kbuild
  
  targets += $(NVIDIA_BINARY_OBJECT_O)
  
-diff -ruN base/nvidia/os-mlock.c work/nvidia/os-mlock.c
---- base/nvidia/os-mlock.c	2024-05-02 15:16:35.000000000 +0000
-+++ work/nvidia/os-mlock.c	2026-12-03 22:48:46.957730189 +0000
+diff -ruN a/nvidia/os-mlock.c b/nvidia/os-mlock.c
+--- a/nvidia/os-mlock.c
++++ b/nvidia/os-mlock.c
 @@ -19,6 +19,13 @@
  {
  #if defined(NV_UNSAFE_FOLLOW_PFN_PRESENT)
@@ -112,9 +128,9 @@ diff -ruN base/nvidia/os-mlock.c work/nvidia/os-mlock.c
  #else
      return follow_pfn(vma, address, pfn);
  #endif
-diff -ruN base/nvidia-modeset/nvidia-modeset-linux.c work/nvidia-modeset/nvidia-modeset-linux.c
---- base/nvidia-modeset/nvidia-modeset-linux.c	2024-05-02 14:50:44.000000000 +0000
-+++ work/nvidia-modeset/nvidia-modeset-linux.c	2026-12-03 22:48:34.414732876 +0000
+diff -ruN a/nvidia-modeset/nvidia-modeset-linux.c b/nvidia-modeset/nvidia-modeset-linux.c
+--- a/nvidia-modeset/nvidia-modeset-linux.c
++++ b/nvidia-modeset/nvidia-modeset-linux.c
 @@ -718,7 +718,7 @@
       * pending timers and than waiting for workqueue callbacks.
       */
@@ -133,9 +149,9 @@ diff -ruN base/nvidia-modeset/nvidia-modeset-linux.c work/nvidia-modeset/nvidia-
                  /*  We've deactivated timer so we need to clean after it */
                  list_del(&timer->timers_list);
  
-diff -ruN base/nvidia-modeset/nvidia-modeset.Kbuild work/nvidia-modeset/nvidia-modeset.Kbuild
---- base/nvidia-modeset/nvidia-modeset.Kbuild	2024-05-02 14:28:12.000000000 +0000
-+++ work/nvidia-modeset/nvidia-modeset.Kbuild	2026-12-03 23:51:42.690019591 +0000
+diff -ruN a/nvidia-modeset/nvidia-modeset.Kbuild b/nvidia-modeset/nvidia-modeset.Kbuild
+--- a/nvidia-modeset/nvidia-modeset.Kbuild
++++ b/nvidia-modeset/nvidia-modeset.Kbuild
 @@ -41,7 +41,7 @@
  NVIDIA_MODESET_BINARY_OBJECT_O := nvidia-modeset/nv-modeset-kernel.o
  

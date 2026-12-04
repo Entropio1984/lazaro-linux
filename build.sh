@@ -239,6 +239,39 @@ if [ "$ALPINE_ARCH" != x86 ] && [ "$LAZARO_EDICION" = completa ]; then
 		fi
 		tail -n 5 "$REGISTRO"
 	fi
+	# nvidia-470 (Kepler): el código del módulo, con los parches de
+	# Lázaro. Su espacio de usuario va como el .run de NVIDIA en la carpeta
+	# nvidia/ de la ISO (section_lazaro_nvidia): lazaro-instalar lo pone en
+	# el sysroot con lazaro-nvidia --espacio-usuario, sin internet.
+	N4_VER=$(sed -n 's/^pkgver=//p' "$LAZARO_DIR/paquetes/nvidia-470/APKBUILD")
+	N4_REL=$(sed -n 's/^pkgrel=//p' "$LAZARO_DIR/paquetes/nvidia-470/APKBUILD")
+	if [ -f "$REPO_PROPIO/paquetes/$ALPINE_ARCH/nvidia-470-src-$N4_VER-r$N4_REL.apk" ]; then
+		msg "nvidia-470 $N4_VER ya está empaquetado (caché)"
+	else
+		msg "Empaquetando nvidia-470 $N4_VER"
+		rm -f "$REPO_PROPIO/paquetes/$ALPINE_ARCH"/nvidia-470-*.apk
+		cd "$TRABAJO/paquetes/nvidia-470"
+		REGISTRO="$CACHE/abuild-nvidia-470.log"
+		if ! su constructor -c "REPODEST=$REPO_PROPIO abuild -r" > "$REGISTRO" 2>&1; then
+			echo "Últimas líneas útiles de $REGISTRO:" >&2
+			sed -n '/Uninstalling dependencies/q;p' "$REGISTRO" | tail -n 60 >&2
+			die "falló el empaquetado de nvidia-470"
+		fi
+		tail -n 5 "$REGISTRO"
+	fi
+	N4_RUN_NOMBRE="NVIDIA-Linux-x86_64-$N4_VER.run"
+	N4_SUMA=$(awk -v f="$N4_RUN_NOMBRE" '$2 == f { print $1 }' "$LAZARO_DIR/paquetes/nvidia-470/APKBUILD")
+	LAZARO_NVIDIA_470_RUN="$CACHE/nvidia-470/$N4_RUN_NOMBRE"
+	mkdir -p "$CACHE/nvidia-470"
+	if ! echo "$N4_SUMA  $LAZARO_NVIDIA_470_RUN" | sha512sum -c - >/dev/null 2>&1; then
+		msg "Descargando $N4_RUN_NOMBRE para el USB"
+		wget -q -c -T 30 -O "$LAZARO_NVIDIA_470_RUN" \
+			"https://us.download.nvidia.com/XFree86/Linux-x86_64/$N4_VER/$N4_RUN_NOMBRE" \
+			|| die "no se pudo descargar $N4_RUN_NOMBRE"
+		echo "$N4_SUMA  $LAZARO_NVIDIA_470_RUN" | sha512sum -c - >/dev/null \
+			|| { rm -f "$LAZARO_NVIDIA_470_RUN"; die "la suma SHA-512 de $N4_RUN_NOMBRE no es la de paquetes/nvidia-470/APKBUILD"; }
+	fi
+	chown -R constructor:abuild "$CACHE/nvidia-470"
 	if [ -f "${LAZARO_NVIDIA_RAIZ:-}" ]; then
 		msg "Sysroot de NVIDIA para el USB: $(basename "$LAZARO_NVIDIA_RAIZ") ($(du -m "$LAZARO_NVIDIA_RAIZ" | cut -f1) MB)"
 	else
@@ -602,6 +635,7 @@ su constructor -c "cd $CONSTRUCTOR_HOME && \
 	LAZARO_PAQUETES_COMPLETA='$PAQUETES_COMPLETA' \
 	LAZARO_FLATPAK_USB='${LAZARO_FLATPAK_USB:-}' \
 	LAZARO_NVIDIA_RAIZ='${LAZARO_NVIDIA_RAIZ:-}' \
+	LAZARO_NVIDIA_470_RUN='${LAZARO_NVIDIA_470_RUN:-}' \
 	sh $APORTS/scripts/mkimage.sh \
 		--tag '$ISO_VERSION' \
 		--outdir '$SALIDA' \

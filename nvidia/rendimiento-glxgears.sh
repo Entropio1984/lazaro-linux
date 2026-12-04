@@ -43,7 +43,7 @@ en_raiz() { chroot "$RAIZ" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HO
 if [ ! -x "$RAIZ/usr/bin/glxgears" ]; then
 	echo "Instalando glxgears en el sysroot (mesa-utils)..."
 	en_raiz apt-get install -y -q mesa-utils > /dev/null 2>&1 \
-		|| { apt_ok=no; echo "No se pudo instalar mesa-utils en el sysroot." >&2; }
+		|| echo "No se pudo instalar mesa-utils en el sysroot." >&2
 fi
 
 rm -f "/tmp/.X11-unix/X$D" "$RAIZ/tmp/.X$D-lock"

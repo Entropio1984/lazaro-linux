@@ -266,12 +266,13 @@ LAZARO_CLAUDITO="lazaro-claudito"
 [ "$LAZARO_ARCH" != x86 ] || LAZARO_CLAUDITO=""
 
 # Controlador propietario de NVIDIA (docs/nvidia/ARQUITECTURA.md): el
-# código del módulo abierto y su firmware GSP (paquetes/nvidia-open, lo
+# código del módulo abierto y su firmware GSP (paquetes/nvidia-open), el
+# del módulo 470 para las Kepler (paquetes/nvidia-470; lo
 # compila lazaro-instalar en el equipo con build-base y linux-lts-dev, que
 # ya están en la Completa) y zstd para descomprimir el sysroot glibc, que
 # va aparte en la carpeta nvidia/ de la ISO (section_lazaro_nvidia). Solo
 # en la Completa de 64 bits.
-LAZARO_NVIDIA="nvidia-open-src nvidia-open-firmware zstd"
+LAZARO_NVIDIA="nvidia-open-src nvidia-open-firmware nvidia-470-src zstd"
 [ "$LAZARO_ARCH" != x86 ] || LAZARO_NVIDIA=""
 
 LAZARO_COMPLETA="gnome gnome-apps-core gdm
@@ -424,16 +425,20 @@ build_lazaro_flatpak() {
 }
 
 # Edición Completa: el sysroot glibc de NVIDIA (nvidia/construir-raiz.sh,
-# trabajo "Sysroot de NVIDIA" del CI) en la carpeta nvidia/ de la ISO.
-# lazaro-instalar lo copia al sistema nuevo solo si la tarjeta lo usa.
-# Solo si build.sh recibió el archivo (LAZARO_NVIDIA_RAIZ).
+# trabajo "Sysroot de NVIDIA" del CI) en la carpeta nvidia/ de la ISO, y
+# el .run de la 470 para las Kepler (LAZARO_NVIDIA_470_RUN, de build.sh):
+# con los dos, el controlador propietario se instala sin internet.
+# lazaro-instalar los copia al sistema nuevo solo si la tarjeta los usa.
+# Solo si build.sh recibió el sysroot (LAZARO_NVIDIA_RAIZ).
 section_lazaro_nvidia() {
 	[ "${LAZARO_EDICION:-ligera}" = completa ] || return 0
 	[ -f "${LAZARO_NVIDIA_RAIZ:-}" ] || return 0
-	build_section lazaro_nvidia "$(basename "$LAZARO_NVIDIA_RAIZ")" "$(checksum < "$LAZARO_NVIDIA_RAIZ")"
+	build_section lazaro_nvidia "$(basename "$LAZARO_NVIDIA_RAIZ")" \
+		"$( { checksum < "$LAZARO_NVIDIA_RAIZ"; [ ! -f "${LAZARO_NVIDIA_470_RUN:-}" ] || basename "$LAZARO_NVIDIA_470_RUN"; } | checksum)"
 }
 
 build_lazaro_nvidia() {
 	mkdir -p "$DESTDIR/nvidia"
 	cp "$LAZARO_NVIDIA_RAIZ" "$DESTDIR/nvidia/"
+	[ ! -f "${LAZARO_NVIDIA_470_RUN:-}" ] || cp "$LAZARO_NVIDIA_470_RUN" "$DESTDIR/nvidia/"
 }
