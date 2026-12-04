@@ -70,9 +70,11 @@ suma_run() {
 # El módulo 470 es un binario sin las marcas de IBT (Indirect Branch
 # Tracking): en una CPU con IBT activo (Intel 11.ª gen. o posterior, AMD
 # Zen 3 o posterior) el kernel lo pararía. Con ibt=off en la línea del
-# kernel la CPU deja de anunciarlo y la 470 vuelve a valer.
+# kernel, IBT queda apagado y la 470 vuelve a valer.
 CPUINFO="${LAZARO_CPUINFO:-/proc/cpuinfo}"
+CMDLINE="${LAZARO_CMDLINE:-/proc/cmdline}"
 cpu_con_ibt() {
+	grep -qw 'ibt=off' "$CMDLINE" 2>/dev/null && return 1
 	grep -m 1 '^flags' "$CPUINFO" 2>/dev/null | grep -qw ibt
 }
 

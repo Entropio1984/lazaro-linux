@@ -434,7 +434,7 @@ section_lazaro_nvidia() {
 	[ "${LAZARO_EDICION:-ligera}" = completa ] || return 0
 	[ -f "${LAZARO_NVIDIA_RAIZ:-}" ] || return 0
 	build_section lazaro_nvidia "$(basename "$LAZARO_NVIDIA_RAIZ")" \
-		"$( { checksum < "$LAZARO_NVIDIA_RAIZ"; [ ! -f "${LAZARO_NVIDIA_470_RUN:-}" ] || basename "$LAZARO_NVIDIA_470_RUN"; } | checksum)"
+		"$( { checksum < "$LAZARO_NVIDIA_RAIZ"; [ ! -f "${LAZARO_NVIDIA_470_RUN:-}" ] || checksum < "$LAZARO_NVIDIA_470_RUN"; } | checksum)"
 }
 
 build_lazaro_nvidia() {

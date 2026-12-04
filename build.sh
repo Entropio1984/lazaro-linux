@@ -259,6 +259,10 @@ if [ "$ALPINE_ARCH" != x86 ] && [ "$LAZARO_EDICION" = completa ]; then
 		fi
 		tail -n 5 "$REGISTRO"
 	fi
+	# El .run solo hace falta si la ISO lleva el sysroot (sin él, la
+	# Completa no instala NVIDIA y section_lazaro_nvidia no copia nada).
+	LAZARO_NVIDIA_470_RUN=""
+	if [ -f "${LAZARO_NVIDIA_RAIZ:-}" ]; then
 	N4_RUN_NOMBRE="NVIDIA-Linux-x86_64-$N4_VER.run"
 	N4_SUMA=$(awk -v f="$N4_RUN_NOMBRE" '$2 == f { print $1 }' "$LAZARO_DIR/paquetes/nvidia-470/APKBUILD")
 	LAZARO_NVIDIA_470_RUN="$CACHE/nvidia-470/$N4_RUN_NOMBRE"
@@ -272,6 +276,7 @@ if [ "$ALPINE_ARCH" != x86 ] && [ "$LAZARO_EDICION" = completa ]; then
 			|| { rm -f "$LAZARO_NVIDIA_470_RUN"; die "la suma SHA-512 de $N4_RUN_NOMBRE no es la de paquetes/nvidia-470/APKBUILD"; }
 	fi
 	chown -R constructor:abuild "$CACHE/nvidia-470"
+	fi
 	if [ -f "${LAZARO_NVIDIA_RAIZ:-}" ]; then
 		msg "Sysroot de NVIDIA para el USB: $(basename "$LAZARO_NVIDIA_RAIZ") ($(du -m "$LAZARO_NVIDIA_RAIZ" | cut -f1) MB)"
 	else

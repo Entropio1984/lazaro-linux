@@ -19,6 +19,7 @@ CPU_CON_IBT="$(mktemp)"
 echo "flags		: fpu vme sse sse2 ssse3" > "$CPU_SIN_IBT"
 echo "flags		: fpu vme sse sse2 ssse3 ibt user_shstk" > "$CPU_CON_IBT"
 export LAZARO_CPUINFO="$CPU_SIN_IBT"
+export LAZARO_CMDLINE=/dev/null
 
 # caso NOMBRE "ESPERADO" GENERACION [OPTIMUS]
 #   ESPERADO: CONTROLADOR/MODULO/RAMA/PAQUETE
@@ -90,8 +91,35 @@ for pq in nvidia-open nvidia-470; do
 	n=$((n + 1))
 	if [ -n "$en_tabla" ] && [ "$en_tabla" = "$en_apkbuild" ]; then echo "ok   $n suma del .run $v igual en lazaro-nvidia y $pq"; else echo "FALLO $n suma del .run $v distinta en lazaro-nvidia y $pq" >&2; fallos=$((fallos + 1)); fi
 done
+# ibt=off en la línea del kernel deja usar la 470 aunque la CPU tenga IBT.
+CMD_IBT_OFF="$(mktemp)"
+echo "BOOT_IMAGE=/boot/vmlinuz-lts root=/dev/sda2 ibt=off quiet" > "$CMD_IBT_OFF"
+eval "$(LAZARO_CMDLINE="$CMD_IBT_OFF" LAZARO_CPUINFO="$CPU_CON_IBT" LAZARO_ARCH=x86_64 sh "$PROG" --rama kepler)"
+rm -f "$CMD_IBT_OFF"
 n=$((n + 1))
-if sh "$PROG" --espacio-usuario 1.2.3 >/dev/null 2>&1; then echo "FALLO $n espacio-usuario con versión sin suma no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n espacio-usuario con versión sin suma: falla"; fi
+if [ "$CONTROLADOR/$PAQUETE" = propietario/nvidia-470-src ]; then echo "ok   $n kepler con IBT e ibt=off: 470"; else echo "FALLO $n kepler con IBT e ibt=off: $CONTROLADOR/$PAQUETE" >&2; fallos=$((fallos + 1)); fi
+
+# --espacio-usuario en un sysroot falso: antes de montar nada ni ejecutar
+# el .run, rechaza una versión sin suma conocida y un .run con otra suma
+# (lo que prueba que la búsqueda de la suma da un valor y se compara).
+EU="$(mktemp -d)"
+mkdir -p "$EU/sistema/opt/lazaro-nvidia/raiz/usr/bin" "$EU/sistema/opt/lazaro-nvidia/raiz/root"
+: > "$EU/sistema/opt/lazaro-nvidia/raiz/usr/bin/Xorg"; chmod +x "$EU/sistema/opt/lazaro-nvidia/raiz/usr/bin/Xorg"
+echo "no es el de NVIDIA" > "$EU/falso.run"
+n=$((n + 1))
+if LAZARO_DESTINO="$EU/sistema" sh "$PROG" --espacio-usuario 1.2.3 "$EU/falso.run" > "$EU/salida" 2>&1; then
+	echo "FALLO $n espacio-usuario con versión sin suma no falla" >&2; fallos=$((fallos + 1))
+elif grep -q 'no hay suma SHA-512 conocida' "$EU/salida"; then echo "ok   $n espacio-usuario con versión sin suma: falla por la suma"
+else echo "FALLO $n espacio-usuario con versión sin suma: $(cat "$EU/salida")" >&2; fallos=$((fallos + 1)); fi
+for v in 470.256.02 620.73.04; do
+	n=$((n + 1))
+	if LAZARO_DESTINO="$EU/sistema" sh "$PROG" --espacio-usuario "$v" "$EU/falso.run" > "$EU/salida" 2>&1; then
+		echo "FALLO $n espacio-usuario $v con un .run falso no falla" >&2; fallos=$((fallos + 1))
+	elif grep -q 'no es la esperada' "$EU/salida" && [ ! -e "$EU/sistema/opt/lazaro-nvidia/raiz/root/nvidia-$v.run" ]; then
+		echo "ok   $n espacio-usuario $v con un .run falso: lo rechaza por la suma y lo borra"
+	else echo "FALLO $n espacio-usuario $v con un .run falso: $(cat "$EU/salida")" >&2; fallos=$((fallos + 1)); fi
+done
+rm -rf "$EU"
 
 # --activar y --desactivar en una raíz falsa (LAZARO_DESTINO): qué archivos
 # deja y que desactivar vuelva a nouveau sin borrar el sysroot.
