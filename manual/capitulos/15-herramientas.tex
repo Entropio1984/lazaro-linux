@@ -313,8 +313,8 @@ compila en el propio equipo con las herramientas de Alpine.
   \item[Aceleración 3D: los programas de Flathub.] Juegos, Steam y
     cualquier programa con OpenGL o Vulkan instalado desde Flathub
     (sección~\ref{sec:flathub-bienvenida}). Flatpak trae sus propias
-    bibliotecas glibc, así que puede usar las de NVIDIA. Esta vía todavía
-    no está probada en los equipos de prueba.
+    bibliotecas glibc, así que puede usar las de NVIDIA. Probado en la
+    GT 740: OpenGL~4.6 y Vulkan de NVIDIA dentro de un Flatpak.
   \item[Sin aceleración 3D: los programas de Alpine.] Firefox, VLC, mpv,
     LibreOffice y los juegos instalados desde Alpine dibujan el 3D con el
     procesador (\termino{llvmpipe}), como en un equipo sin tarjeta, y el
@@ -370,7 +370,7 @@ GT 740 (Kepler) con Intel Core i7 870 &
   Oficial 470.256.02 (con arreglos de Lázaro) &
   Instalación desde la Completa con XFCE y sin internet: escritorio a
   2560x1440, OpenGL~4.6 y Vulkan. En 3D, unas 23 veces más rápida que el
-  modo seguro. \\
+  modo seguro. Los programas de Flathub también usan la tarjeta. \\
 GT 540M (Fermi), portátil Asus K53SV con dos tarjetas &
   nouveau &
   Se queda con nouveau. \\

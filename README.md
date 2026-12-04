@@ -544,8 +544,8 @@ equipo con las herramientas de Alpine.
   movimiento de las ventanas, en todos los programas.
 - **Aceleración 3D (OpenGL y Vulkan): los programas de Flathub.** Juegos,
   Steam y cualquier programa con 3D instalado desde Flathub. Flatpak trae
-  sus propias bibliotecas glibc y puede usar las de NVIDIA. *Esta vía
-  todavía no está probada en los equipos de prueba.*
+  sus propias bibliotecas glibc y puede usar las de NVIDIA. Probado en
+  la GT 740: OpenGL 4.6 y Vulkan de NVIDIA dentro de un Flatpak.
 - **Sin aceleración 3D: los programas de Alpine.** Firefox, VLC, mpv,
   LibreOffice y los juegos de Alpine dibujan el 3D con el procesador
   (llvmpipe), y el video también lo decodifica el procesador. En el uso
@@ -578,7 +578,7 @@ las Kepler), el modo seguro. El sysroot y el módulo quedan guardados.
 | Equipo | Controlador | Resultado |
 |---|---|---|
 | RTX 3060 (Ampere), Ryzen 9 5900X | Oficial 620.73.04, módulo abierto | Instalación desde la Completa con XFCE, sin pasos a mano: 2560x1440, OpenGL 4.6, Vulkan, `nvidia-smi` |
-| GT 740 (Kepler), Core i7 870 | Oficial 470.256.02, con arreglos de Lázaro | Instalación desde la Completa con XFCE, sin internet: 2560x1440, OpenGL 4.6, Vulkan; en 3D, unas 23 veces más rápida que el modo seguro |
+| GT 740 (Kepler), Core i7 870 | Oficial 470.256.02, con arreglos de Lázaro | Instalación desde la Completa con XFCE, sin internet: 2560x1440, OpenGL 4.6, Vulkan; en 3D, unas 23 veces más rápida que el modo seguro. Flatpak con `GL.nvidia-470-256-02`: OpenGL 4.6 y Vulkan 1.2 de NVIDIA |
 | GT 540M (Fermi), Asus K53SV con dos tarjetas | nouveau | Se queda con nouveau |
 
 Con Alpine 3.24 y su kernel LTS 6.18. Los detalles técnicos están en
