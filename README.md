@@ -52,7 +52,7 @@ imprimir.
   gasta mucho menos procesador, para que los videos no se traben en
   equipos viejos.
 - **Tarjetas NVIDIA.** Con la Completa de 64 bits, las RTX y GTX 16
-  modernas y las Kepler (GT 740, GTX 650 a 780) reciben el controlador
+  modernas y las de chip Kepler (como la GT 740) reciben el controlador
   oficial de NVIDIA, sin internet, aunque Lázaro use musl (ver
   [Tarjetas NVIDIA](#tarjetas-nvidia)). Con las demás revisa qué tarjeta
   tienes y decide solo si es seguro activar el controlador libre; si no,
@@ -499,12 +499,15 @@ Lázaro maneja una NVIDIA de una de dos maneras:
 | Tarjeta | Controlador |
 |---|---|
 | GTX 16, RTX 20 y más nuevas (Turing en adelante) | Oficial 620.73.04 (módulo abierto) |
-| GT 640/710/730/740, GTX 650 a 690, GTX 760 a 780, Titan (Kepler) | Oficial 470.256.02, con arreglos de Lázaro para los kernels nuevos. Con un Intel de 11.ª generación o más nuevo queda nouveau (su protección IBT no deja cargar la 470) |
-| GTX 750 a 1080, Titan X, Titan V (Maxwell, Pascal, Volta) | Por ahora nouveau: su controlador oficial (580) todavía no está preparado |
-| GT 540M y anteriores (Fermi y más viejas) | nouveau: NVIDIA ya no tiene un controlador que sirva |
+| Kepler: GT 740, GTX 650 a 690, GTX 760 a 780, GT 710, Titan y muchas GT 630/640/730 | Oficial 470.256.02, con arreglos de Lázaro para los kernels nuevos. Si el procesador tiene IBT activo (Intel de 11.ª generación o más nuevo, salvo con `ibt=off` al arrancar) queda nouveau: IBT no deja cargar la 470 |
+| Maxwell, Pascal, Volta: GTX 745/750, GTX 900 y 1000, Titan X, Titan V | Por ahora nouveau: su controlador oficial (580) todavía no está preparado |
+| Fermi y más viejas: GT 540M, GTX 400 y 500, y algunas GT 630/640/730 | nouveau: NVIDIA ya no tiene un controlador que sirva |
 | Portátiles con dos tarjetas (Intel o AMD + NVIDIA) | nouveau, que permite apagar la NVIDIA |
 
-Con Plasma, GNOME, LXQt o Sway queda nouveau (ver más abajo).
+Lo que cuenta es el chip, no el nombre comercial: la GT 630, la GT 640 o
+la GT 730 salieron con chip Kepler o Fermi según el modelo, y el
+instalador decide por el chip. Con Plasma, GNOME, LXQt o Sway queda
+nouveau (ver más abajo).
 
 #### Qué es el sysroot y por qué hace falta
 
@@ -541,7 +544,8 @@ equipo con las herramientas de Alpine.
   movimiento de las ventanas, en todos los programas.
 - **Aceleración 3D (OpenGL y Vulkan): los programas de Flathub.** Juegos,
   Steam y cualquier programa con 3D instalado desde Flathub. Flatpak trae
-  sus propias bibliotecas glibc y puede usar las de NVIDIA.
+  sus propias bibliotecas glibc y puede usar las de NVIDIA. *Esta vía
+  todavía no está probada en los equipos de prueba.*
 - **Sin aceleración 3D: los programas de Alpine.** Firefox, VLC, mpv,
   LibreOffice y los juegos de Alpine dibujan el 3D con el procesador
   (llvmpipe), y el video también lo decodifica el procesador. En el uso
@@ -563,8 +567,11 @@ Para ver si el controlador oficial está en uso, o quitarlo:
 ```
 cat /proc/driver/nvidia/version                           # versión cargada
 doas /usr/libexec/lazaro/nvidia-raiz ejecutar nvidia-smi   # la tarjeta
-doas lazaro-nvidia --desactivar                           # volver a nouveau (y reiniciar)
+doas lazaro-nvidia --desactivar                           # quitarlo (y reiniciar)
 ```
+
+Al quitarlo vuelve nouveau o, si el equipo estaba en modo seguro (como
+las Kepler), el modo seguro. El sysroot y el módulo quedan guardados.
 
 #### Dónde se probó
 

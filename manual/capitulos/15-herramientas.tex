@@ -240,15 +240,15 @@ Tarjeta & Controlador \\
 \midrule
 GTX 16, RTX 20 y más nuevas (Turing en adelante) &
   Oficial, versión 620.73.04. \\
-GT 640, 710, 730 y 740, GTX 650 a 690, GTX 760 a 780 y Titan (Kepler) &
+Kepler: GT 740, GTX 650 a 690, GTX 760 a 780, GT 710, Titan y muchas GT 630, 640 y 730 &
   Oficial, versión 470.256.02, con arreglos de Lázaro para que funcione
-  con los kernels nuevos. Con un procesador Intel de 11.ª generación o
-  más nuevo queda nouveau: esos procesadores tienen una protección (IBT)
-  que la 470 no cumple. \\
-GTX 750 a 1080, Titan X y Titan V (Maxwell, Pascal y Volta) &
+  con los kernels nuevos. Si el procesador tiene activa una protección
+  llamada IBT (los Intel de 11.ª generación o más nuevos, salvo que se
+  arranque con \texttt{ibt=off}), queda nouveau: la 470 no la cumple. \\
+Maxwell, Pascal y Volta: GTX 745 y 750, GTX 900 y 1000, Titan X y Titan V &
   Por ahora nouveau. Su controlador oficial (la versión 580) todavía no
   está preparado en Lázaro. \\
-GT 540M y anteriores (Fermi y más viejas) &
+Fermi y más viejas: GT 540M, GTX 400 y 500 y algunas GT 630, 640 y 730 &
   nouveau. NVIDIA ya no tiene un controlador oficial que sirva para
   ellas. \\
 Portátiles con dos tarjetas (Intel o AMD más NVIDIA) &
@@ -256,6 +256,10 @@ Portátiles con dos tarjetas (Intel o AMD más NVIDIA) &
 \bottomrule
 \end{tabularx}
 \end{center}
+
+Lo que cuenta es el \textbf{chip}, no el nombre comercial: la GT 630, la
+GT 640 o la GT 730 salieron con chip Kepler o Fermi según el modelo, y el
+instalador decide por el chip.
 
 El controlador oficial necesita uno de los escritorios que usan la
 pantalla de inicio LightDM: XFCE, MATE o IceWM. Con Plasma, GNOME, LXQt
@@ -309,7 +313,8 @@ compila en el propio equipo con las herramientas de Alpine.
   \item[Aceleración 3D: los programas de Flathub.] Juegos, Steam y
     cualquier programa con OpenGL o Vulkan instalado desde Flathub
     (sección~\ref{sec:flathub-bienvenida}). Flatpak trae sus propias
-    bibliotecas glibc, así que puede usar las de NVIDIA.
+    bibliotecas glibc, así que puede usar las de NVIDIA. Esta vía todavía
+    no está probada en los equipos de prueba.
   \item[Sin aceleración 3D: los programas de Alpine.] Firefox, VLC, mpv,
     LibreOffice y los juegos instalados desde Alpine dibujan el 3D con el
     procesador (\termino{llvmpipe}), como en un equipo sin tarjeta, y el
@@ -343,10 +348,11 @@ Para ver si el controlador oficial está en uso:
 \begin{terminal}
 cat /proc/driver/nvidia/version                          \# versión cargada\\
 doas /usr/libexec/lazaro/nvidia-raiz ejecutar nvidia-smi  \# la tarjeta\\
-doas lazaro-nvidia --desactivar                          \# volver a nouveau
+doas lazaro-nvidia --desactivar                          \# quitarlo
 \end{terminal}
-Después de \texttt{--desactivar}, reinicia. El sysroot y el módulo
-quedan guardados.
+Después de \texttt{--desactivar}, reinicia: vuelve nouveau o, si el
+equipo estaba en modo seguro (como las Kepler), el modo seguro. El sysroot
+y el módulo quedan guardados.
 \end{nota}
 
 \subsection{Dónde se probó}
