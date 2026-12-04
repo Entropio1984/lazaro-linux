@@ -216,21 +216,174 @@ doas lazaro-controladores --instalar-alpine  \# instala lo que falta de Alpine
 
 \section{Tarjetas de video NVIDIA}\label{sec:nvidia}
 
-NVIDIA no ofrece su controlador oficial para Alpine, así que Lázaro usa
-el controlador libre, llamado \termino{nouveau} \cite{nouveau}. Antes de
-activarlo revisa qué tarjeta es \cite{nouveau-codenames}:
+Lázaro maneja una tarjeta NVIDIA de una de dos maneras:
 
 \begin{itemize}
-  \item \textbf{GeForce 8 o más nuevas}: lo activa. También en los
-        portátiles con dos tarjetas (Intel o AMD más NVIDIA).
-  \item \textbf{Más antiguas} (GeForce FX, 6 y 7) o una
-        \textbf{desconocida} que maneja la pantalla sola: usa una imagen
-        básica y muestra un aviso, para evitar la pantalla negra o los
-        bloqueos.
+  \item Con el \textbf{controlador oficial de NVIDIA} (el
+        \termino{controlador propietario}) \cite{nvidia-unix}: imagen a
+        la resolución del monitor, aceleración 3D para juegos y la
+        tarjeta trabajando a su ritmo. Lo instala la edición
+        \textbf{Completa de 64 bits}, sin internet, con los escritorios
+        XFCE, MATE e IceWM.
+  \item Con el \textbf{controlador libre}, llamado \termino{nouveau}
+        \cite{nouveau}, en el resto de los casos.
 \end{itemize}
 
-Con la imagen básica (\emph{modo seguro}) la pantalla funciona, sin
-efectos ni aceleración. Para elegir su resolución, abre
+\subsection{Qué controlador recibe cada tarjeta}
+
+El instalador mira la tarjeta y decide solo \cite{nouveau-codenames}:
+
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.34\textwidth}X}
+\toprule
+Tarjeta & Controlador \\
+\midrule
+GTX 16, RTX 20 y más nuevas (Turing en adelante) &
+  Oficial, versión 620.73.04. \\
+GT 640, 710, 730 y 740, GTX 650 a 690, GTX 760 a 780 y Titan (Kepler) &
+  Oficial, versión 470.256.02, con arreglos de Lázaro para que funcione
+  con los kernels nuevos. Con un procesador Intel de 11.ª generación o
+  más nuevo queda nouveau: esos procesadores tienen una protección (IBT)
+  que la 470 no cumple. \\
+GTX 750 a 1080, Titan X y Titan V (Maxwell, Pascal y Volta) &
+  Por ahora nouveau. Su controlador oficial (la versión 580) todavía no
+  está preparado en Lázaro. \\
+GT 540M y anteriores (Fermi y más viejas) &
+  nouveau. NVIDIA ya no tiene un controlador oficial que sirva para
+  ellas. \\
+Portátiles con dos tarjetas (Intel o AMD más NVIDIA) &
+  nouveau, que permite apagar la NVIDIA. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+El controlador oficial necesita uno de los escritorios que usan la
+pantalla de inicio LightDM: XFCE, MATE o IceWM. Con Plasma, GNOME, LXQt
+o Sway queda nouveau (ver más abajo por qué).
+
+\subsection{Por qué hace falta un sysroot}
+
+Lázaro está hecho sobre Alpine, que usa una biblioteca básica de
+programas llamada \termino{musl}. Casi todas las demás distribuciones
+usan otra, \termino{glibc}, y NVIDIA entrega sus bibliotecas solo para
+glibc. Un programa musl no puede cargar una biblioteca glibc: por dentro
+hablan idiomas distintos.
+
+El problema está en el programa que dibuja la pantalla, el
+\termino{servidor gráfico} (Xorg): el controlador de NVIDIA se carga
+\emph{dentro} de él. Así que ese programa tiene que ser glibc.
+
+La solución es un \termino{sysroot}: un sistema Debian pequeño, de unos
+500~MB, guardado en la carpeta \texttt{/opt/lazaro-nvidia/raiz}. Trae
+solo el servidor gráfico y las bibliotecas de NVIDIA. El resto del
+sistema sigue siendo Lázaro: el escritorio, Firefox, LibreOffice y todos
+los programas son los de siempre. Se conectan a ese servidor gráfico igual
+que al de Alpine, porque la conversación entre un programa y el servidor
+gráfico no depende de la biblioteca básica.
+
+La otra pieza, el \termino{módulo del kernel} (la parte del controlador
+que habla con la tarjeta), no usa ninguna de las dos bibliotecas: se
+compila en el propio equipo con las herramientas de Alpine.
+
+\subsection{Cómo funciona}
+\begin{description}
+  \item[Al instalar.] El instalador reconoce la tarjeta, compila el
+    módulo del kernel (unos 5 minutos), copia el sysroot desde el USB y lo
+    deja activado. No descarga nada.
+  \item[Al arrancar.] El servicio \texttt{lazaro-nvidia} carga el módulo y
+    prepara el sysroot. Después, la pantalla de inicio arranca el
+    servidor gráfico del sysroot en lugar del de Alpine.
+  \item[Si algo falla.] Si el módulo no carga o el servidor gráfico no
+    arranca en 2 minutos, el sistema vuelve solo a nouveau, o al
+    \emph{modo seguro} en las Kepler, y el escritorio aparece igual. Lo
+    que pasó queda escrito en \texttt{/var/log/lazaro-nvidia.log}.
+  \item[Con cada kernel nuevo.] Al actualizar el sistema, el módulo se
+    vuelve a compilar solo para el kernel nuevo.
+\end{description}
+
+\subsection{Qué programas aprovechan la tarjeta}
+\begin{description}
+  \item[Todo el escritorio.] La imagen, la resolución del monitor, varios
+    monitores y el movimiento de las ventanas van por la tarjeta en todos
+    los programas.
+  \item[Aceleración 3D: los programas de Flathub.] Juegos, Steam y
+    cualquier programa con OpenGL o Vulkan instalado desde Flathub
+    (sección~\ref{sec:flathub-bienvenida}). Flatpak trae sus propias
+    bibliotecas glibc, así que puede usar las de NVIDIA.
+  \item[Sin aceleración 3D: los programas de Alpine.] Firefox, VLC, mpv,
+    LibreOffice y los juegos instalados desde Alpine dibujan el 3D con el
+    procesador (\termino{llvmpipe}), como en un equipo sin tarjeta, y el
+    video también lo decodifica el procesador. Para el uso diario no se
+    nota, pero un juego 3D de Alpine va lento: instálalo desde Flathub.
+  \item[Escritorios que dibujan con 3D.] Plasma y GNOME usan el 3D para
+    dibujar las ventanas, y su gestor de ventanas es un programa de
+    Alpine: con el controlador oficial irían muy lentos. Por eso con ellos
+    queda nouveau.
+\end{description}
+
+\subsection{Abrir un programa con aceleración 3D}
+\begin{pasos}
+  \item Instala el programa desde Flathub, por ejemplo desde la tienda de
+        aplicaciones.
+  \item Con internet, actualiza una vez con \menu{Actualizar el sistema}
+        (sección~\ref{sec:actualizar}). Flatpak descarga solo la pieza
+        \texttt{GL.nvidia} de la misma versión que tu controlador.
+  \item Ábrelo desde el menú, como cualquier programa. No hace falta nada
+        más.
+\end{pasos}
+
+Para comprobar que la pieza está:
+
+\begin{terminal}
+flatpak list --runtime | grep GL.nvidia
+\end{terminal}
+
+\begin{nota}
+Para ver si el controlador oficial está en uso:
+\begin{terminal}
+cat /proc/driver/nvidia/version                          \# versión cargada\\
+doas /usr/libexec/lazaro/nvidia-raiz ejecutar nvidia-smi  \# la tarjeta\\
+doas lazaro-nvidia --desactivar                          \# volver a nouveau
+\end{terminal}
+Después de \texttt{--desactivar}, reinicia. El sysroot y el módulo
+quedan guardados.
+\end{nota}
+
+\subsection{Dónde se probó}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.30\textwidth}>{\raggedright\arraybackslash}p{0.22\textwidth}X}
+\toprule
+Equipo & Controlador & Resultado \\
+\midrule
+RTX 3060 (Ampere) con Ryzen~9 5900X &
+  Oficial 620.73.04 (módulo abierto) &
+  Instalación desde la Completa con XFCE, sin pasos a mano: escritorio a
+  2560x1440, OpenGL~4.6, Vulkan y \texttt{nvidia-smi}. \\
+GT 740 (Kepler) con Intel Core i7 870 &
+  Oficial 470.256.02 (con arreglos de Lázaro) &
+  Instalación desde la Completa con XFCE y sin internet: escritorio a
+  2560x1440, OpenGL~4.6 y Vulkan. En 3D, unas 23 veces más rápida que el
+  modo seguro. \\
+GT 540M (Fermi), portátil Asus K53SV con dos tarjetas &
+  nouveau &
+  Se queda con nouveau. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Todas las pruebas, con Alpine 3.24 y el kernel LTS 6.18 de Alpine.
+
+\subsection{Modo seguro y nouveau}
+
+Con las tarjetas que se quedan con nouveau, Lázaro revisa además qué
+tarjeta es antes de activarlo. Si es \textbf{más antigua} (GeForce FX, 6
+y 7) o una \textbf{desconocida} que maneja la pantalla sola, o si la
+sesión de prueba arrancó en modo seguro (como pasa con muchas Kepler, a
+las que nouveau deja colgadas), usa una imagen básica (\emph{modo
+seguro}) y muestra un aviso, para evitar la pantalla negra o los
+bloqueos. Con la imagen básica la pantalla funciona, sin efectos ni
+aceleración. Para elegir su resolución, abre
 \menu{Resolución de pantalla (modo seguro)} en el menú.
 
 \subsection{Forzar la decisión al arrancar desde el USB}
@@ -244,8 +397,10 @@ Si aun así falla, se puede elegir a mano en el menú de arranque:
   \item[Pantalla negra que dice \texttt{boot:} (BIOS)] Escribe
     \texttt{lazaro lazaro.nvidia=seguro} y pulsa \keys{Enter}.
 \end{description}
-Con \texttt{lazaro.nvidia=activa} en lugar de \texttt{seguro} se fuerza el
-controlador. El sistema instalado recuerda esta elección.
+Con \texttt{lazaro.nvidia=activa} en lugar de \texttt{seguro} se fuerza
+nouveau. El sistema instalado recuerda esta elección. Con una Kepler,
+arrancar en modo seguro no impide que el instalador ponga el controlador
+oficial.
 
 \section{De dónde vienen las mejoras}\label{sec:repositorio-lazaro}
 
