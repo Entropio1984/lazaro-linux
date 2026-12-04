@@ -380,6 +380,12 @@ por su cuenta) y puso el espacio de usuario 470 del `.run` de la ISO en el
 sysroot. Tras reiniciar, sin pasos a mano: módulo 470.256.02 cargado,
 escritorio a 2560x1440 y sin vuelta atrás en `/var/log/lazaro-nvidia.log`.
 
+Flatpak (04-12-2026): `flatpak update` instaló solo
+`org.freedesktop.Platform.GL.nvidia-470-256-02` (lo eligió por el módulo
+cargado). GPU-Viewer de Flathub (runtime GNOME 51) ve OpenGL 4.6.0 NVIDIA
+470.256.02 con la GeForce GT 740 y Vulkan 1.2.175 de NVIDIA: el criterio 6
+pasa en la GT 740.
+
 ### RTX 3060 (GA106, Ampere), Alpine v3.24, kernel 6.18.65-0-lts
 
 | Criterio | Resultado |
