@@ -73,6 +73,23 @@ textos_completa() {
 }
 [ "${LAZARO_EDICION:-ligera}" != completa ] || textos_completa
 
+# Ligera de 64 bits: LibreOffice no viene en el USB (para que la ISO entre
+# en 2 GB, ver perfil/mkimg.lazaro.sh): se descarga al instalar, o llega
+# con lazaro-primer-arranque si no había internet.
+textos_ligera_64() {
+	tl_conf="$tmp/etc/calamares/modules/netinstall.conf"
+	tl_viejo="Viene en el USB (en español; otro idioma se descarga)."
+	tl_nuevo="Se descarga de internet al instalar; si no hay internet, llega solo la primera vez que el equipo se conecte."
+	grep -qF -- "$tl_viejo" "$tl_conf" || { echo "genapkovl-lazaro: no está el texto '$tl_viejo' en $tl_conf" >&2; exit 1; }
+	awk -v viejo="$tl_viejo" -v nuevo="$tl_nuevo" '{
+		i = index($0, viejo)
+		if (i > 0) $0 = substr($0, 1, i - 1) nuevo substr($0, i + length(viejo))
+		print
+	}' "$tl_conf" > "$tl_conf.nuevo"
+	mv "$tl_conf.nuevo" "$tl_conf"
+}
+[ "${LAZARO_EDICION:-ligera}" = completa ] || [ "${ALPINE_ARCH:-x86_64}" = x86 ] || textos_ligera_64
+
 # ISO de 32 bits: IceWM (el único escritorio: Julián, 2026-11-15) y
 # "Sin escritorio"; sin Flatpak (Flathub no tiene aplicaciones de 32
 # bits); NetSurf va siempre y Firefox pasa a ser una casilla. Se quitan de
