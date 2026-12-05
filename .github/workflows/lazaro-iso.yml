@@ -591,6 +591,9 @@ jobs:
       # y quitar, con GRUB y apk falsos.
       - run: sh pruebas/kernel.sh
       - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q curl && sh pruebas/kernel.sh'
+      # Al publicar, lo ya publicado solo se vuelve a firmar si coincide con
+      # el índice firmado (repo/verificar-publicado.py).
+      - run: sh pruebas/repositorio-publicado.sh
       # Mejoras para equipos ya instalados: lazaro-arreglos (una vez cada
       # uno, en orden), lazaro-actualizar-raiz y el arreglo de la tienda.
       - run: sh pruebas/arreglos.sh
