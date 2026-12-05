@@ -182,6 +182,27 @@ doas lazaro-kernel --instalar     \# instalar y preparar el arranque de prueba\\
 doas lazaro-kernel --quitar       \# volver al kernel de Alpine
 \end{terminal}
 
+\section{Espejo más rápido}\label{sec:espejo}
+
+Los programas y las actualizaciones se descargan de un \emph{espejo}: una
+copia de Alpine en algún lugar del mundo. Con un wifi malo, o desde
+algunos países, otro espejo puede descargar bastante más rápido que el de
+fábrica. \menu{Espejo más rápido}, en la Bienvenida, los prueba y usa el
+mejor:
+
+\begin{enumerate}
+  \item Pulsa \menu{Buscar el más rápido}. Tarda uno o dos minutos.
+  \item Sale la lista con el más rápido primero, ya elegido. Pulsa
+  \menu{Usar el elegido} y escribe tu contraseña.
+\end{enumerate}
+
+Prueba cada espejo con la versión de Alpine que usa tu equipo, descarta
+los atrasados y mide la velocidad de los cinco que mejor responden. Solo
+cambia el servidor: la versión de Alpine y el repositorio de Lázaro
+quedan como estaban. Si el espejo nuevo falla, vuelve solo al anterior.
+Desde la terminal: \texttt{lazaro-espejo -{}-medir} para ver la lista y
+\texttt{doas lazaro-espejo -{}-mejor} para usar el más rápido.
+
 \section{Controladores: lo que le falta al hardware}\label{sec:controladores}
 
 \captura{controladores}{Controladores: lo que le falta al equipo}

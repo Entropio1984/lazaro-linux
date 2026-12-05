@@ -582,6 +582,11 @@ jobs:
       # el Python de Alpine.
       - run: sh pruebas/bienvenida.sh
       - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 git && sh pruebas/bienvenida.sh'
+      # lazaro-espejo (botón "Espejo más rápido"): con espejos de mentira
+      # en 127.0.0.1, que solo cambie las líneas de Alpine, que mida la
+      # versión del equipo y que vuelva atrás si apk update falla.
+      - run: sh pruebas/espejo.sh
+      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/espejo.sh'
       # Idioma de la sesión de prueba: qué traducciones se guardan de cada
       # paquete -lang (en Alpine, con uno de verdad) y lo que escribe el
       # selector de idioma y teclado de la Bienvenida.

@@ -1498,3 +1498,93 @@ msgstr "O Sway tem um gerenciador de arquivos: Thunar, que abre com Windows + E"
 
 msgid "El servicio de permisos (polkit) ya no aparece como fallido al encender con GNOME y otras pantallas de inicio"
 msgstr "O serviço de permissões (polkit) não aparece mais como falho ao ligar com o GNOME e outras telas de login"
+
+msgid "Espejo más rápido"
+msgstr "Espelho mais rápido"
+
+msgid "La dirección del espejo no es válida."
+msgstr "O endereço do espelho não é válido."
+
+msgid "No se sabe qué versión de Alpine usa este equipo."
+msgstr "Não foi possível saber qual versão do Alpine este computador usa."
+
+msgid "Alpine %s (%s): probando %d espejos…"
+msgstr "Alpine %s (%s): testando %d espelhos…"
+
+msgid "Los programas y las actualizaciones se descargan de un espejo: una copia de Alpine en algún lugar del mundo. Aquí se prueba cuál descarga más rápido desde tu conexión."
+msgstr "Os programas e as atualizações são baixados de um espelho: uma cópia do Alpine em algum lugar do mundo. Aqui se testa qual baixa mais rápido pela sua conexão."
+
+msgid "%s no tiene repositorios de Alpine en internet: no se cambia nada."
+msgstr "%s não tem repositórios do Alpine na internet: nada é alterado."
+
+msgid "apk no pudo leer el espejo nuevo; se dejó el anterior."
+msgstr "O apk não conseguiu ler o novo espelho; o anterior foi mantido."
+
+msgid "Espejo"
+msgstr "Espelho"
+
+msgid "Respuesta"
+msgstr "Resposta"
+
+msgid "Velocidad"
+msgstr "Velocidade"
+
+msgid "Buscar el más rápido"
+msgstr "Procurar o mais rápido"
+
+msgid "Usar el elegido"
+msgstr "Usar o escolhido"
+
+msgid "Buscar otra vez"
+msgstr "Procurar de novo"
+
+msgid "Buscando la lista de espejos…"
+msgstr "Buscando a lista de espelhos…"
+
+msgid "Cambiando el espejo y leyendo su lista de paquetes…"
+msgstr "Trocando o espelho e lendo sua lista de pacotes…"
+
+msgid "Midiendo la velocidad (%d de %d)…"
+msgstr "Medindo a velocidade (%d de %d)…"
+
+msgid "Este equipo todavía no tiene repositorios de Alpine en internet."
+msgstr "Este computador ainda não tem repositórios do Alpine na internet."
+
+msgid "Ningún espejo respondió. Revisa la conexión a internet y vuelve a intentar."
+msgstr "Nenhum espelho respondeu. Verifique a conexão com a internet e tente de novo."
+
+msgid "Ya usas el espejo más rápido. No hace falta cambiar nada."
+msgstr "Você já usa o espelho mais rápido. Não é preciso mudar nada."
+
+msgid "El más rápido está primero y ya está elegido. Pulsa «Usar el elegido» para cambiar (pide tu contraseña)."
+msgstr "O mais rápido está em primeiro e já está escolhido. Clique em “Usar o escolhido” para trocar (pede sua senha)."
+
+msgid "Ahora usas: %s (Alpine %s)"
+msgstr "Usando agora: %s (Alpine %s)"
+
+msgid "(el que usas)"
+msgstr "(o atual)"
+
+msgid "Listo: ahora los programas y las actualizaciones se descargan de %s."
+msgstr "Pronto: agora os programas e as atualizações são baixados de %s."
+
+msgid "No se cambió: no se aceptó la contraseña."
+msgstr "Não foi alterado: a senha não foi aceita."
+
+msgid "El espejo no tiene %s/%s (%s): no se cambia nada."
+msgstr "O espelho não tem %s/%s (%s): nada é alterado."
+
+msgid "Probando espejos: %d de %d"
+msgstr "Testando espelhos: %d de %d"
+
+msgid "Midiendo la velocidad: %d de %d"
+msgstr "Medindo a velocidade: %d de %d"
+
+msgid "No se pudo cambiar el espejo; sigue el de antes."
+msgstr "Não foi possível trocar o espelho; continua o anterior."
+
+msgid "Probar"
+msgstr "Testar"
+
+msgid "Prueba desde qué servidor de Alpine se descargan más rápido los programas y las actualizaciones con tu conexión, y lo usa."
+msgstr "Testa de qual servidor do Alpine os programas e as atualizações baixam mais rápido pela sua conexão, e passa a usá-lo."
