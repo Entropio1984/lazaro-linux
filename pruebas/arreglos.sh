@@ -124,7 +124,8 @@ actualizar() {
 	rc=0
 	LAZARO_ACTUALIZAR_REPOSITORIO="$B/repositorio" LAZARO_ACTUALIZAR_SISTEMA="$B/sistema" \
 		LAZARO_ACTUALIZAR_ARREGLOS="$B/arreglos" LAZARO_ACTUALIZAR_ALPINE="$TMP/alpine-release" \
-		LAZARO_ACTUALIZAR_APK="$B/apk-act" sh "$RAIZ_PROG" "$@" > "$TMP/act.txt" 2>&1 || rc=$?
+		LAZARO_ACTUALIZAR_APK="$B/apk-act" LAZARO_ACTUALIZAR_NVIDIA="$B/nvidia" \
+		LAZARO_ACTUALIZAR_RAIZ_NV="$TMP/raiz-nv" sh "$RAIZ_PROG" "$@" > "$TMP/act.txt" 2>&1 || rc=$?
 }
 echo 3.24.2 > "$TMP/alpine-release"
 falso repositorio 0
@@ -159,6 +160,26 @@ es "lo dice en la ventana" 'grep -qx "# Trayendo lo de Lázaro para Alpine 3.25�
 falso sistema 0
 actualizar
 es "sin salto de versión, el repositorio una sola vez" '[ "$(grep -c "^repositorio" "$TMP/llamadas")" = 1 ] && ! grep -q "^apk-act" "$TMP/llamadas"'
+
+# Con el sysroot de NVIDIA: sus parches de Debian, después del sistema y
+# antes de los arreglos.
+falso nvidia 0
+mkdir -p "$TMP/raiz-nv/usr/bin"
+: > "$TMP/raiz-nv/usr/bin/apt-get"; chmod 755 "$TMP/raiz-nv/usr/bin/apt-get"
+actualizar
+igual "con NVIDIA: parches del sysroot después del sistema y antes de los arreglos" "$(tr '\n' ';' < "$TMP/llamadas")" \
+	"repositorio --sincronizar;sistema ;nvidia --parches;arreglos --aplicar;"
+es "lo dice en la ventana" 'grep -qx "# Parches de seguridad del sistema de NVIDIA…" "$TMP/act.txt"'
+falso nvidia 1
+actualizar
+es "si los parches de NVIDIA fallan, la actualización termina bien igual" '[ "$rc" = 0 ] && grep -q "^# No se pudieron aplicar los parches del sistema de NVIDIA" "$TMP/act.txt" && grep -q "^arreglos" "$TMP/llamadas"'
+falso sistema 3
+actualizar
+es "si la actualización falla, no se tocan los parches de NVIDIA" '! grep -q "^nvidia" "$TMP/llamadas"'
+falso sistema 0
+rm -rf "$TMP/raiz-nv"
+actualizar
+es "sin sysroot de NVIDIA no se llama" '! grep -q "^nvidia" "$TMP/llamadas"'
 
 # --- Los arreglos de verdad -------------------------------------------------
 mal_escritos=""

@@ -191,5 +191,58 @@ if PATH=/usr/bin:/bin sh "$PROG" --rama >/dev/null 2>&1; then echo "FALLO $n --r
 n=$((n + 1))
 if LAZARO_DESTINO="$TMP/vacio" sh "$PROG" --activar >/dev/null 2>&1; then echo "FALLO $n activar sin sysroot no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n activar sin sysroot: falla"; fi
 
+# --parches en un sysroot falso, con chroot falso (anota lo que se corre)
+# y todo ya montado (no se monta nada de verdad).
+PA="$TMP/parches"
+RN="$PA/sistema/opt/lazaro-nvidia/raiz"
+mkdir -p "$RN/usr/bin" "$RN/etc/apt/sources.list.d" "$PA/proc"
+: > "$RN/usr/bin/apt-get"; chmod +x "$RN/usr/bin/apt-get"
+printf 'VERSION=%s\nDEBIAN=trixie\n' "$VERSION" > "$RN/etc/lazaro-nvidia"
+echo "deb http://deb.debian.org/debian trixie main" > "$RN/etc/apt/sources.list"
+echo "Types: deb" > "$RN/etc/apt/sources.list.d/debian.sources"
+echo "root:x:0:0:root:/root:/bin/sh" > "$RN/etc/passwd"
+for d in dev dev/pts proc; do echo "x $RN/$d x rw 0 0"; done > "$PA/proc/mounts"
+echo "nameserver 192.0.2.1" > "$PA/resolv.conf"
+cat > "$PA/chroot" <<'EOT'
+#!/bin/sh
+shift
+while [ "$1" = /usr/bin/env ] || [ "$1" = env ] || [ "$1" = -i ] || case "$1" in *=*) true ;; *) false ;; esac; do shift; done
+echo "$*" >> "$LLAMADAS"
+case "$1 $*" in
+	*" update"*) [ ! -e "$SIN_RED" ] ;;
+esac
+EOT
+chmod +x "$PA/chroot"
+parches() {
+	: > "$PA/llamadas"
+	LLAMADAS="$PA/llamadas" SIN_RED="$PA/sin-red" LAZARO_CHROOT="$PA/chroot" LAZARO_PROC="$PA/proc" \
+		LAZARO_RESOLV="$PA/resolv.conf" LAZARO_DESTINO="$PA/sistema" sh "$PROG" --parches > "$PA/salida" 2>&1
+}
+parches; r=$?
+comprobar "parches: termina bien" [ "$r" = 0 ]
+comprobar "parches: stable, -updates y -security de Debian" sh -c '[ "$(cat "$1")" = "deb http://deb.debian.org/debian trixie main
+deb http://deb.debian.org/debian trixie-updates main
+deb http://deb.debian.org/debian-security trixie-security main" ]' _ "$RN/etc/apt/sources.list"
+comprobar "parches: sin las fuentes viejas duplicadas" [ ! -e "$RN/etc/apt/sources.list.d/debian.sources" ]
+comprobar "parches: el resolv.conf del sistema" grep -q 192.0.2.1 "$RN/etc/resolv.conf"
+comprobar "parches: update y después upgrade, nunca full-upgrade" sh -c 'grep -n "" "$1" | grep -q "^1:apt-get .* update$" && grep -q "^apt-get .*upgrade$" "$1" && ! grep -q "full-upgrade\|dist-upgrade" "$1"' _ "$PA/llamadas"
+comprobar "parches: agrega el usuario de nvidia-persistenced" grep -q "^useradd .*nvidia-persistenced$" "$PA/llamadas"
+echo "nvidia-persistenced:x:101:101::/nonexistent:/usr/sbin/nologin" >> "$RN/etc/passwd"
+parches
+comprobar "parches: el usuario ya está, no lo agrega otra vez" sh -c '! grep -q useradd "$1"' _ "$PA/llamadas"
+: > "$PA/sin-red"
+n=$((n + 1))
+if parches; then echo "FALLO $n parches sin internet no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n parches sin internet: falla"; fi
+comprobar "parches sin internet: no intenta el upgrade" sh -c '! grep -q " upgrade$" "$1"' _ "$PA/llamadas"
+rm -f "$PA/sin-red"
+echo "DEBIAN=testing;rm" > "$RN/etc/lazaro-nvidia"
+n=$((n + 1))
+if parches; then echo "FALLO $n parches con una versión de Debian rara no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n parches con una versión de Debian rara: falla"; fi
+echo "DEBIAN=testing" > "$RN/etc/lazaro-nvidia"
+n=$((n + 1))
+if parches; then echo "FALLO $n parches con Debian testing no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n parches con Debian testing: falla (solo estable)"; fi
+n=$((n + 1))
+if LAZARO_DESTINO="$TMP/vacio" sh "$PROG" --parches >/dev/null 2>&1; then echo "ok   $n parches sin sysroot: nada que hacer"; else echo "FALLO $n parches sin sysroot falla" >&2; fallos=$((fallos + 1)); fi
+
 echo
 if [ "$fallos" -eq 0 ]; then echo "Todo bien ($n casos)."; else echo "$fallos de $n casos fallaron." >&2; exit 1; fi

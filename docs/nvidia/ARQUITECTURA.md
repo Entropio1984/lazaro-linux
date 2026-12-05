@@ -197,6 +197,17 @@ kernel en uso, y `/lib/modules/$(uname -r)` tiene que tener `nvidia.ko`.
   SHA-512, que es la de `paquetes/nvidia-470/APKBUILD`.
 - `/etc/lazaro-nvidia` dentro del sysroot guarda su versión: activarlo
   exige que el módulo del kernel sea la misma.
+- **Seguridad** (decisión del 05-12-2026): el sysroot es Debian estable
+  (trixie) con `trixie-updates` y `trixie-security`, nunca testing (un
+  salto de glibc o de Mesa podría romper el Xorg de NVIDIA).
+  `construir-raiz.sh` ya lo arma con los parches del día, y en los
+  equipos "Actualizar el sistema" corre `lazaro-nvidia --parches`
+  (`apt-get upgrade` dentro del sysroot; nunca quita ni agrega
+  paquetes, y no toca los archivos de NVIDIA, que no son de ningún
+  paquete). Lo que está en uso sigue con lo viejo hasta reiniciar.
+- `nvidia-persistenced` no corre como root: arranca con
+  `--user nvidia-persistenced` (un usuario del sysroot, que crean
+  `construir-raiz.sh` y `lazaro-nvidia --parches`).
 
 ### 4.3 Integración con LightDM, SDDM, OpenRC y udev
 

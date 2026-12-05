@@ -10,9 +10,16 @@
 # Dentro del sysroot, /var/run es /run, que es el /run del sistema
 # montado ahí: el archivo del PID se ve desde fuera en la ruta de abajo.
 
+# No corre como root: arranca como root (abre la tarjeta) y enseguida
+# pasa al usuario nvidia-persistenced del sysroot (--user), como en los
+# scripts de ejemplo de NVIDIA. Lo crean nvidia/construir-raiz.sh y
+# lazaro-nvidia --parches; con un sysroot más viejo que no lo tiene, sigue
+# como root.
+
 description="Demonio de persistencia de NVIDIA"
 
 pidfile=/run/nvidia-persistenced/nvidia-persistenced.pid
+raiz="${LAZARO_NVIDIA_RAIZ:-/opt/lazaro-nvidia/raiz}"
 
 depend() {
 	need lazaro-nvidia
@@ -26,7 +33,18 @@ start() {
 	fi
 	ebegin "Arrancando nvidia-persistenced"
 	rm -f "$pidfile"
-	/usr/libexec/lazaro/nvidia-raiz ejecutar /usr/bin/nvidia-persistenced --verbose
+	set -- --verbose
+	# uid:gid del usuario en el sysroot (el sistema no lo conoce por
+	# nombre). Su carpeta del PID ya le pertenece antes de arrancar.
+	ids=$(awk -F: '$1 == "nvidia-persistenced" { print $3 ":" $4 }' "$raiz/etc/passwd" 2>/dev/null)
+	if [ -n "$ids" ]; then
+		mkdir -p "${pidfile%/*}"
+		chown "$ids" "${pidfile%/*}"
+		set -- --user nvidia-persistenced --verbose
+	else
+		ewarn "El sysroot no tiene el usuario nvidia-persistenced: corre como root (lo agrega \"Actualizar el sistema\")."
+	fi
+	/usr/libexec/lazaro/nvidia-raiz ejecutar /usr/bin/nvidia-persistenced "$@"
 	r=$?
 	# El demonio escribe su PID un instante después de separarse.
 	i=0

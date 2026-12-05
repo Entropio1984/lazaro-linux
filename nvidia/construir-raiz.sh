@@ -26,6 +26,7 @@ DIR="$(cd "$(dirname "$0")/.." && pwd)"
 NVIDIA_VERSION="$(sed -n 's/^VERSION_ACTUAL=//p' "$DIR/live/usr/sbin/lazaro-nvidia")"
 DEBIAN_SUITE="${DEBIAN_SUITE:-trixie}"
 DEBIAN_MIRROR="${DEBIAN_MIRROR:-http://deb.debian.org/debian}"
+DEBIAN_SEGURIDAD="${DEBIAN_SEGURIDAD:-http://deb.debian.org/debian-security}"
 SALIDA="$DIR/salida"
 SUMA_DADA=""
 
@@ -84,6 +85,32 @@ until debootstrap --variant=minbase --keyring="$LLAVERO" \
 done
 [ -x "$RAIZ/usr/bin/Xorg" ] || die "debootstrap terminó sin Xorg"
 
+msg "Parches de seguridad de Debian $DEBIAN_SUITE"
+# Stable con sus arreglos de seguridad y de -updates (los mismos
+# repositorios que pone lazaro-nvidia --parches en los equipos, que los
+# aplica con "Actualizar el sistema"). Nunca testing: un salto de glibc o
+# de Mesa podría romper el Xorg de NVIDIA.
+cat > "$RAIZ/etc/apt/sources.list" <<EOT
+deb $DEBIAN_MIRROR $DEBIAN_SUITE main
+deb $DEBIAN_MIRROR $DEBIAN_SUITE-updates main
+deb $DEBIAN_SEGURIDAD $DEBIAN_SUITE-security main
+EOT
+rm -f "$RAIZ/etc/apt/sources.list.d/debian.sources"
+for d in dev dev/pts proc sys; do
+	mkdir -p "$RAIZ/$d"
+	mount -o bind "/$d" "$RAIZ/$d"
+done
+intento=1
+until en_raiz apt-get -q -o Acquire::Retries=3 update &&
+	en_raiz env DEBIAN_FRONTEND=noninteractive apt-get -q -y upgrade; do
+	[ "$intento" -lt 3 ] || die "no se pudieron aplicar los parches de seguridad 3 veces"
+	intento=$((intento + 1))
+	sleep 10
+done
+# nvidia-persistenced no corre como root (nvidia-persistenced.initd).
+en_raiz useradd --system --no-create-home --home-dir /nonexistent \
+	--shell /usr/sbin/nologin nvidia-persistenced
+
 msg "Espacio de usuario de NVIDIA $NVIDIA_VERSION"
 url="https://us.download.nvidia.com/XFree86/Linux-x86_64/$NVIDIA_VERSION/NVIDIA-Linux-x86_64-$NVIDIA_VERSION.run"
 wget -q -c --timeout=30 --tries=10 --waitretry=5 -O "$TRABAJO/nvidia.run" "$url" \
@@ -100,10 +127,6 @@ echo "$suma  $TRABAJO/nvidia.run" | sha512sum -c - >/dev/null \
 	|| die "la suma SHA-512 de $url no es la esperada"
 echo "Suma SHA-512 comprobada."
 cp "$TRABAJO/nvidia.run" "$RAIZ/root/nvidia.run"
-for d in dev dev/pts proc sys; do
-	mkdir -p "$RAIZ/$d"
-	mount -o bind "/$d" "$RAIZ/$d"
-done
 en_raiz /bin/sh /root/nvidia.run --accept-license --ui=none --no-questions \
 	--no-kernel-module --no-install-libglvnd --no-x-check --no-nouveau-check \
 	--no-distro-scripts --no-systemd --no-rpms --no-backup \
