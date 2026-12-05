@@ -6,4 +6,4 @@
 # pensar en los equipos que saltan de versión con "Actualizar el sistema".
 # Ver LEEME.md, "Cuando cambia la versión de Alpine".
 v3.24 -
-v3.25 014-polkit-pantallas
+v3.25 014-polkit-pantallas 017-polkit-reemplaza

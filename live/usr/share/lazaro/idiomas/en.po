@@ -1603,3 +1603,6 @@ msgstr "The speed of no mirror could be measured (the connection is very unstabl
 
 msgid "Otro programa está instalando paquetes: vuelve a intentar en un rato."
 msgstr "Another program is installing packages: try again in a while."
+
+msgid "El servicio de permisos (polkit) ya no queda fallido cuando otro programa lo despierta al encender"
+msgstr "The permissions service (polkit) no longer ends up failed when another program wakes it at startup"

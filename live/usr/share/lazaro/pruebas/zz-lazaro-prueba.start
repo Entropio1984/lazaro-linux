@@ -552,7 +552,9 @@ idioma_sesion() {
 	# Polkit (permisos del escritorio): su servicio debe quedar encendido.
 	# Si algo lo despierta antes por D-Bus (NetworkManager -> ModemManager
 	# -> polkit), el de OpenRC choca con ese y queda "failed" (Acer Aspire
-	# 4739). /etc/conf.d/polkit lo pone antes (ordenar_polkit del script).
+	# 4739). /etc/conf.d/polkit lo pone antes (rc_before) y, como OpenRC
+	# no espera a que polkitd tome su nombre, le da --replace para que le
+	# quite el nombre al que lanzó D-Bus (POLKIT_OPTS, arreglo 017).
 	if rc-service --exists polkit; then
 		if rc-service polkit status >/dev/null 2>&1; then
 			echo "LAZARO-POLKIT-OK"
