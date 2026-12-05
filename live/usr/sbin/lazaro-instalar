@@ -639,12 +639,14 @@ paso_nvidia() { # RAIZ ESCRITORIO
 		echo "LAZARO-NVIDIA-NOUVEAU $nv_motivo"
 		return 0
 	fi
-	# Solo los escritorios con LightDM: LXQt usa SDDM, que todavía no
-	# arranca el Xorg del sysroot.
+	# Solo los escritorios Xorg: con LightDM (XFCE, MATE, IceWM) o SDDM
+	# (LXQt). Los Wayland (GNOME, Plasma, Sway, XFCE Wayland) componen
+	# desde un programa musl, que no puede cargar el controlador de NVIDIA
+	# (docs/nvidia/ARQUITECTURA.md, 4.6).
 	case "$2" in
-		xfce|mate|icewm) ;;
+		xfce|mate|icewm|lxqt) ;;
 		*)
-			log "NVIDIA: el controlador propietario funciona con XFCE, MATE o IceWM; con '$2' queda nouveau."
+			log "NVIDIA: el controlador propietario funciona con XFCE, MATE, LXQt o IceWM; con '$2' queda el libre (nouveau)."
 			echo "LAZARO-NVIDIA-NOUVEAU escritorio-$2"
 			return 0 ;;
 	esac

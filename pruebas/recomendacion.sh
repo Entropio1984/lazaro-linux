@@ -23,8 +23,10 @@ fallo() {
 #   CONTROLADOR: el de la pantalla (i915, qxl...)
 #   DECISION_NVIDIA: lo que dejó lazaro-graficas (sin-nvidia, activa, seguro)
 #   DISCO_GB: disco interno; además hay un USB montado de 16 GB.
+#   GENERACION (opcional): la de la NVIDIA (moderna, kepler, pascal...)
+#   EDICION (opcional): ligera (por omisión) o completa
 caso() {
-	nombre="$1"; mb="$2"; drv="$3"; nv="$4"; gb="$5"
+	nombre="$1"; mb="$2"; drv="$3"; nv="$4"; gb="$5"; gen="${6:-}"; edicion="${7:-ligera}"
 	d="$TMP/$nombre"
 	mkdir -p "$d/sys/class/drm" "$d/sys/bus/pci/drivers/$drv" "$d/sys/devices/pci0/0000:00:02.0" \
 		"$d/sys/block/sda" "$d/sys/block/sdb" "$d/sys/block/loop0" "$d/calamares"
@@ -38,13 +40,17 @@ caso() {
 	echo 2000000 > "$d/sys/block/loop0/size"
 	printf 'MemTotal:       %d kB\nMemFree:  1000 kB\n' $((mb * 1024)) > "$d/meminfo"
 	echo "/dev/sdb1 /media/sdb vfat ro 0 0" > "$d/mounts"
-	printf 'DECISION=%s\nMOTIVO=generacion\n' "$nv" > "$d/graficas"
+	printf 'DECISION=%s\nMOTIVO=generacion\nGENERACION=%s\nGENERACIONES="%s"\nOPTIMUS=no\n' \
+		"$nv" "${gen:-ninguna}" "$gen" > "$d/graficas"
+	echo "LAZARO_EDICION=$edicion" > "$d/version.env"
 	cp "$CONF/packagechooser-escritorio.conf" "$CONF/netinstall.conf" "$d/calamares/"
 	# Dos veces: la segunda no debe acumular cambios.
 	for _vez in 1 2; do
 		LAZARO_SYS="$d/sys" LAZARO_MEMINFO="$d/meminfo" LAZARO_MOUNTS="$d/mounts" \
 			LAZARO_GRAFICAS="$d/graficas" LAZARO_CALAMARES="$d/calamares" \
-			LAZARO_RECOMENDACION="$d/run/recomendacion" sh "$PROG" > "$d/salida"
+			LAZARO_RECOMENDACION="$d/run/recomendacion" LAZARO_VERSION_ENV="$d/version.env" \
+			LAZARO_NVIDIA_PROG="$DIR/live/usr/sbin/lazaro-nvidia" LAZARO_ARCH=x86_64 \
+			LAZARO_CPUINFO=/dev/null LAZARO_CMDLINE=/dev/null sh "$PROG" > "$d/salida"
 	done
 	ESC="$d/calamares/packagechooser-escritorio.conf"
 	NET="$d/calamares/netinstall.conf"
@@ -59,7 +65,7 @@ espera() {
 		|| fallo "la opción $1 no dice 'recomendado para tu equipo'"
 	# Opciones que llevan el aviso de "No recomendado", en orden.
 	avisados=$(awk '/^    - id:/ { id = $3 } /description\[es\]:.*No recomendado para este equipo/ { printf "%s ", id }' "$ESC")
-	if [ "$2" = no ]; then
+	if [ "$2" = no ] && [ "${ocultos_esperados:-no}" = no ]; then
 		[ "$avisados" = "xfce-wayland gnome plasma sway " ] \
 			|| fallo "sin 3D se esperaba el aviso en xfce-wayland gnome plasma sway y está en: $avisados"
 	fi
@@ -91,8 +97,56 @@ caso maquina-virtual 4000 qxl sin-nvidia 20
 espera xfce no false
 grep -q 'Tu disco es pequeño (20 GB)' "$NET" || fallo "falta el aviso de disco pequeño"
 
-caso fermi-sola 8000 nouveau seguro 250
+# NVIDIA en modo seguro (una Fermi o una Kepler que nouveau cuelga): los
+# escritorios Wayland ni se ofrecen.
+ocultos() { # SI/NO
+	for e in xfce-wayland gnome plasma sway; do
+		if grep -q "^    - id: $e$" "$ESC"; then
+			[ "$1" = no ] || fallo "$e se ofrece y tenía que quedar oculto"
+		else
+			[ "$1" = si ] || fallo "$e quedó oculto"
+		fi
+	done
+	for e in xfce mate lxqt ninguno; do
+		grep -q "^    - id: $e$" "$ESC" || fallo "falta la opción $e"
+	done
+}
+
+ocultos_esperados=si
+caso fermi-sola 8000 nouveau seguro 250 fermi
 espera xfce no true
+ocultos si
+grep -q 'no se ofrecen GNOME, Plasma, Sway ni XFCE Wayland' "$ESC" || fallo "no explica por qué faltan los escritorios Wayland"
+if grep -q 'controlador oficial' "$ESC"; then fallo "una Fermi no tiene controlador oficial"; fi
+
+caso gt740-modo-seguro 3800 simpledrm seguro 500 kepler completa
+espera xfce no true
+ocultos si
+grep -q 'Con XFCE, MATE o LXQt se instala el controlador oficial' "$ESC" || fallo "no dice que con XFCE, MATE o LXQt tendría el oficial"
+ocultos_esperados=no
+
+caso gt740-nouveau-completa 8000 nouveau activa 500 kepler completa
+espera xfce si true
+ocultos no
+avisados=$(awk '/^    - id:/ { id = $3 } /description\[es\]:.*Kepler, el controlador libre va lento. Con XFCE, MATE o LXQt/ { printf "%s ", id }' "$ESC")
+[ "$avisados" = "xfce-wayland gnome plasma sway " ] || fallo "el aviso de Kepler está en: $avisados"
+
+caso gtx1060-ligera 16000 nouveau activa 500 pascal
+espera xfce si true
+ocultos no
+avisados=$(awk '/^    - id:/ { id = $3 } /description\[es\]:.*No recomendado para este equipo. Con tu NVIDIA \(Maxwell, Pascal o Volta\)/ { printf "%s ", id }' "$ESC")
+[ "$avisados" = "xfce-wayland gnome plasma sway " ] || fallo "el aviso de Pascal está en: $avisados"
+
+caso rtx3060-completa 32000 nouveau activa 1000 moderna completa
+espera xfce si true
+ocultos no
+avisados=$(awk '/^    - id:/ { id = $3 } /description\[es\]:.*controlador libre \(nouveau\). Con XFCE, MATE o LXQt se instala el controlador oficial/ { printf "%s ", id }' "$ESC")
+[ "$avisados" = "xfce-wayland gnome plasma sway " ] || fallo "la nota de la RTX está en: $avisados"
+if grep -q 'No recomendado para este equipo' "$ESC"; then fallo "con una RTX y 32 GB no se desaconseja nada"; fi
+
+caso rtx3060-ligera 32000 nouveau activa 1000 moderna
+espera xfce si true
+if grep -q 'controlador oficial' "$ESC"; then fallo "la Ligera no trae el controlador oficial"; fi
 
 caso ryzen-rtx 32000 nouveau activa 1000
 espera xfce si true

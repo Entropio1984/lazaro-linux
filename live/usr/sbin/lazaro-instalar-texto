@@ -104,6 +104,11 @@ rec=xfce
 # memoria): IceWM, el más liviano.
 [ "$(apk --print-arch 2>/dev/null)" != x86 ] || rec=icewm
 [ -r /run/lazaro/recomendacion ] && rec=$(sed -n 's/^ESCRITORIO=//p' /run/lazaro/recomendacion)
+# Escritorios que lazaro-recomendar no ofrece (los Wayland, con una
+# NVIDIA en modo seguro).
+ocultos=""
+[ -r /run/lazaro/recomendacion ] && ocultos=$(sed -n 's/^OCULTOS=//p' /run/lazaro/recomendacion | tr -d '"')
+oculto() { case " $ocultos " in *" $1 "*) return 0 ;; esac; return 1; }
 marca() { [ "$1" = "$rec" ] && echo on || echo off; }
 sufijo() { [ "$1" = "$rec" ] && echo " $(_ '(recomendado)')" || true; }
 pregunta="$(_ '¿Qué escritorio quieres? GNOME y Plasma se descargan de internet; los demás vienen en el USB.')"
@@ -119,16 +124,17 @@ while :; do
 			ninguno "$(_ 'Sin escritorio: solo la consola')$(sufijo ninguno)" "$(marca ninguno)") || cancelar
 		break
 	fi
-	escritorio=$(pedir --title "$(_ 'Escritorio')" --radiolist "$pregunta" \
-		18 70 8 \
+	set -- \
 		xfce "$(_ 'XFCE: liviano y clásico')$(sufijo xfce)" "$(marca xfce)" \
 		lxqt "$(_ 'LXQt: el más liviano, para poca memoria')$(sufijo lxqt)" "$(marca lxqt)" \
-		mate "$(_ 'MATE: clásico, sencillo')$(sufijo mate)" "$(marca mate)" \
-		gnome "$(_ 'GNOME: moderno, pide 4 GB y gráfica con 3D')$(sufijo gnome)" "$(marca gnome)" \
-		plasma "$(_ 'Plasma (KDE): completo, pide 4 GB')$(sufijo plasma)" "$(marca plasma)" \
-		sway "$(_ 'Sway: ventanas en mosaico, con teclado')$(sufijo sway)" "$(marca sway)" \
-		xfce-wayland "$(_ 'XFCE Wayland (experimental)')$(sufijo xfce-wayland)" "$(marca xfce-wayland)" \
-		ninguno "$(_ 'Sin escritorio: solo la consola')$(sufijo ninguno)" "$(marca ninguno)") || cancelar
+		mate "$(_ 'MATE: clásico, sencillo')$(sufijo mate)" "$(marca mate)"
+	oculto gnome || set -- "$@" gnome "$(_ 'GNOME: moderno, pide 4 GB y gráfica con 3D')$(sufijo gnome)" "$(marca gnome)"
+	oculto plasma || set -- "$@" plasma "$(_ 'Plasma (KDE): completo, pide 4 GB')$(sufijo plasma)" "$(marca plasma)"
+	oculto sway || set -- "$@" sway "$(_ 'Sway: ventanas en mosaico, con teclado')$(sufijo sway)" "$(marca sway)"
+	oculto xfce-wayland || set -- "$@" xfce-wayland "$(_ 'XFCE Wayland (experimental)')$(sufijo xfce-wayland)" "$(marca xfce-wayland)"
+	set -- "$@" ninguno "$(_ 'Sin escritorio: solo la consola')$(sufijo ninguno)" "$(marca ninguno)"
+	escritorio=$(pedir --title "$(_ 'Escritorio')" --radiolist "$pregunta" \
+		18 70 8 "$@") || cancelar
 	case "$escritorio" in xfce|mate|lxqt|sway|xfce-wayland|ninguno) break ;; esac
 	[ "$LAZARO_EDICION" != completa ] || break
 	dlg --infobox "$(_ 'Revisando la conexión a internet...')" 5 50

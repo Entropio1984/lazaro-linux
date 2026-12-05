@@ -147,12 +147,16 @@ fi
 comprobar "activar: servicio en el arranque" [ -L "$dest/etc/runlevels/default/lazaro-nvidia" ]
 comprobar "activar: nvidia-raiz instalado" [ -x "$dest/usr/libexec/lazaro/nvidia-raiz" ]
 comprobar "activar: LightDM usa el Xorg del sysroot" grep -q 'xserver-command=/usr/libexec/lazaro/nvidia-raiz xorg' "$dest/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf"
+comprobar "activar: SDDM usa el Xorg del sysroot" grep -qx 'ServerPath=/usr/libexec/lazaro/nvidia-xorg' "$dest/etc/sddm.conf.d/60-lazaro-nvidia.conf"
+comprobar "activar: SDDM avisa con nvidia-listo" grep -qx 'DisplayCommand=/usr/libexec/lazaro/nvidia-listo' "$dest/etc/sddm.conf.d/60-lazaro-nvidia.conf"
+comprobar "activar: nvidia-xorg y nvidia-listo apuntan a nvidia-raiz" sh -c '[ "$(readlink "$1/usr/libexec/lazaro/nvidia-xorg")" = nvidia-raiz ] && [ "$(readlink "$1/usr/libexec/lazaro/nvidia-listo")" = nvidia-raiz ]' _ "$dest"
 comprobar "activar: nouveau en la lista negra" grep -qx 'blacklist nouveau' "$dest/etc/modprobe.d/lazaro-nvidia.conf"
 comprobar "activar: regla de udev" [ -f "$dest/etc/udev/rules.d/60-lazaro-nvidia.rules" ]
 LAZARO_DESTINO="$dest" sh "$PROG" --desactivar >/dev/null
 sin_rastro() {
 	[ ! -e "$dest/etc/runlevels/default/lazaro-nvidia" ] &&
 		[ ! -e "$dest/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf" ] &&
+		[ ! -e "$dest/etc/sddm.conf.d/60-lazaro-nvidia.conf" ] &&
 		[ ! -e "$dest/etc/modprobe.d/lazaro-nvidia.conf" ]
 }
 comprobar "desactivar: sin servicio ni LightDM ni lista negra" sin_rastro

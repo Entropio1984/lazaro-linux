@@ -224,7 +224,7 @@ Lázaro maneja una tarjeta NVIDIA de una de dos maneras:
         la resolución del monitor, aceleración 3D para juegos y la
         tarjeta trabajando a su ritmo. Lo instala la edición
         \textbf{Completa de 64 bits}, sin internet, con los escritorios
-        XFCE, MATE e IceWM.
+        XFCE, MATE y LXQt.
   \item Con el \textbf{controlador libre}, llamado \termino{nouveau}
         \cite{nouveau}, en el resto de los casos.
 \end{itemize}
@@ -261,9 +261,9 @@ Lo que cuenta es el \textbf{chip}, no el nombre comercial: la GT 630, la
 GT 640 o la GT 730 salieron con chip Kepler o Fermi según el modelo, y el
 instalador decide por el chip.
 
-El controlador oficial necesita uno de los escritorios que usan la
-pantalla de inicio LightDM: XFCE, MATE o IceWM. Con Plasma, GNOME, LXQt
-o Sway queda nouveau (ver más abajo por qué).
+El controlador oficial necesita un escritorio que use Xorg: XFCE, MATE o
+LXQt. Con Plasma, GNOME, Sway o XFCE Wayland queda nouveau (ver
+la sección~\ref{sec:nvidia-wayland}).
 
 \subsection{Por qué hace falta un sysroot}
 
@@ -320,11 +320,32 @@ compila en el propio equipo con las herramientas de Alpine.
     procesador (\termino{llvmpipe}), como en un equipo sin tarjeta, y el
     video también lo decodifica el procesador. Para el uso diario no se
     nota, pero un juego 3D de Alpine va lento: instálalo desde Flathub.
-  \item[Escritorios que dibujan con 3D.] Plasma y GNOME usan el 3D para
-    dibujar las ventanas, y su gestor de ventanas es un programa de
-    Alpine: con el controlador oficial irían muy lentos. Por eso con ellos
-    queda nouveau.
 \end{description}
+
+\subsection{Y los escritorios Wayland}\label{sec:nvidia-wayland}
+
+Plasma, GNOME, Sway y XFCE Wayland usan \termino{Wayland}: el programa
+que dibuja la pantalla es el propio gestor de ventanas (KWin en Plasma,
+Mutter en GNOME), y es un programa de Alpine, musl. Como no puede cargar
+el controlador de NVIDIA, con ellos el instalador deja el controlador
+libre:
+
+\begin{itemize}
+  \item Con una \textbf{GTX 16, RTX 20 o más nueva}, nouveau trae
+        aceleración 3D (con las piezas llamadas NVK y Zink): en la RTX 3060
+        dio OpenGL~4.6 y Vulkan~1.4. Rinde menos que el oficial en juegos,
+        pero el escritorio funciona bien.
+  \item Con una \textbf{Maxwell o Pascal} (GTX 750 a 1080), nouveau no
+        sube la frecuencia de la tarjeta: Plasma y GNOME van lentos.
+  \item Con una \textbf{Kepler} como la GT 740, nouveau suele colgar la
+        tarjeta y queda el modo seguro: sin aceleración y a baja
+        resolución.
+\end{itemize}
+
+Por eso el instalador avisa al elegir uno de esos escritorios con una
+NVIDIA, y si la sesión de prueba arrancó en modo seguro ni siquiera los
+ofrece. Llevar el controlador oficial a Plasma o GNOME exigiría meter
+el escritorio entero en el sysroot, y Lázaro dejaría de ser Alpine.
 
 \subsection{Abrir un programa con aceleración 3D}
 \begin{pasos}

@@ -104,6 +104,29 @@ else
 	echo "FALLO $n listo sin pantalla-inicio" >&2; fallos=$((fallos + 1))
 fi
 
+# nvidia-listo (SDDM): lo mismo, con el DisplayCommand de
+# 50-pantalla-inicio.conf de SDDM.
+mkdir -p "$TMP/sddm.conf.d" "$TMP/bin"
+printf '#!/bin/sh\n: > "%s/aplicado-sddm"\n' "$TMP" > "$TMP/aplicar-sddm"; chmod +x "$TMP/aplicar-sddm"
+printf '[X11]\nDisplayCommand=%s\n' "$TMP/aplicar-sddm" > "$TMP/sddm.conf.d/50-pantalla-inicio.conf"
+ln -sf "$PROG" "$TMP/bin/nvidia-listo"
+: > "$TMP/intentos"
+n=$((n + 1))
+if LAZARO_NVIDIA_ESTADO="$TMP/intentos" LAZARO_SDDM_CONF="$TMP/sddm.conf.d" sh "$TMP/bin/nvidia-listo" \
+	&& [ ! -e "$TMP/intentos" ] && [ -e "$TMP/aplicado-sddm" ]; then
+	echo "ok   $n nvidia-listo (SDDM): borra los intentos y corre el de pantalla-inicio"
+else
+	echo "FALLO $n nvidia-listo (SDDM)" >&2; fallos=$((fallos + 1))
+fi
+# nvidia-xorg: es "nvidia-raiz xorg"; sin sysroot falla con ese mensaje.
+ln -sf "$PROG" "$TMP/bin/nvidia-xorg"
+n=$((n + 1))
+if LAZARO_NVIDIA_RAIZ="$TMP/no-hay-raiz" sh "$TMP/bin/nvidia-xorg" -auth x 2>&1 | grep -q 'no está el sysroot'; then
+	echo "ok   $n nvidia-xorg (SDDM): va a nvidia-raiz xorg"
+else
+	echo "FALLO $n nvidia-xorg (SDDM)" >&2; fallos=$((fallos + 1))
+fi
+
 # El uso sin argumentos devuelve 2.
 n=$((n + 1))
 if sh "$PROG" >/dev/null 2>&1; then echo "FALLO $n sin argumentos no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n sin argumentos: uso"; fi

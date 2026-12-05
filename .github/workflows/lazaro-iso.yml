@@ -353,7 +353,8 @@ jobs:
           # se instala sin internet; al arrancar sin la tarjeta, el sistema
           # vuelve solo a nouveau (docs/nvidia/ARQUITECTURA.md).
           - instalar uefi xfce sin-red nvidia
-          - instalar uefi lxqt con-red
+          # Lo mismo con LXQt, que arranca el Xorg del sysroot con SDDM.
+          - instalar uefi lxqt con-red nvidia
           # Sway con su barra, Claudito Shell Fusion, desde el USB (la
           # Ligera no la trae).
           - instalar bios sway sin-red

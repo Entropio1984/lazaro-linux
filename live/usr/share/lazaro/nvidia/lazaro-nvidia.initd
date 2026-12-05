@@ -28,7 +28,7 @@ depend() {
 	# Después de cerrar Plymouth: que no tenga abierta la pantalla del
 	# firmware cuando nvidia-drm (fbdev=1) la reemplaza.
 	after udev-trigger udev-settle modules plymouth-salir
-	before lightdm display-manager nvidia-persistenced
+	before lightdm sddm display-manager nvidia-persistenced
 }
 
 # OpenRC desde el vigía (un proceso suelto del servicio): sin las
@@ -48,13 +48,24 @@ lazaro_nvidia() {
 	return 1
 }
 
+# La pantalla de inicio que arranca en el sistema: LightDM (XFCE, MATE,
+# IceWM) o SDDM (LXQt).
+pantalla_inicio() {
+	for s in lightdm sddm display-manager; do
+		[ -e "/etc/runlevels/default/$s" ] && { echo "$s"; return 0; }
+	done
+	echo lightdm
+}
+
 volver_a_nouveau() { # MOTIVO
 	ewarn "NVIDIA: $1. Se vuelve a nouveau."
 	anotar "vuelta atrás: $1"
 	if p=$(lazaro_nvidia); then
 		"$p" --desactivar >> "$REGISTRO" 2>&1 || true
 	else
-		rm -f /etc/lightdm/lightdm.conf.d/50-lazaro-nvidia.conf \
+		rm -f /etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf \
+			/etc/lightdm/lightdm.conf.d/50-lazaro-nvidia.conf \
+			/etc/sddm.conf.d/60-lazaro-nvidia.conf \
 			/etc/modprobe.d/lazaro-nvidia.conf \
 			/etc/runlevels/default/lazaro-nvidia \
 			/etc/runlevels/default/nvidia-persistenced
@@ -120,8 +131,8 @@ start() {
 	fi
 
 	# Vigía: si el Xorg del sysroot no avisa a tiempo, vuelta atrás en
-	# este mismo arranque y LightDM otra vez, con el Xorg de Lázaro.
-	# Primero se paran LightDM (y su Xorg) y nvidia-persistenced: mientras
+	# este mismo arranque y la pantalla de inicio otra vez, con el Xorg de
+	# Lázaro. Primero se paran la pantalla de inicio (y su Xorg) y nvidia-persistenced: mientras
 	# tengan abierto /dev/nvidia*, los módulos no se pueden quitar ni
 	# nouveau tomar la tarjeta. Si aun así no se quitan (nvidia-drm con
 	# fbdev=1 puede quedar en uso), el siguiente arranque ya entra limpio
@@ -136,11 +147,12 @@ start() {
 		sleep "$ESPERA_XORG"
 		[ -f "$ESTADO" ] && [ "$(cat "$ESTADO.vigia" 2>/dev/null)" = "$marca" ] || exit 0
 		rm -f "$ESTADO.vigia"
-		rc_limpio lightdm stop || true
+		dm="$(pantalla_inicio)"
+		rc_limpio "$dm" stop || true
 		rc_limpio nvidia-persistenced stop || true
 		volver_a_nouveau "el Xorg de NVIDIA no arrancó en $ESPERA_XORG s"
 		lsmod 2>/dev/null | grep -q '^nvidia ' && anotar "los módulos de NVIDIA siguen en uso: nouveau entra en el próximo arranque"
-		rc_limpio lightdm start || true
+		rc_limpio "$dm" start || true
 	) < /dev/null > /dev/null 2>&1 &
 }
 

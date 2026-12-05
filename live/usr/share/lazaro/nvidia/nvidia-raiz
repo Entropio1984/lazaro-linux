@@ -20,6 +20,14 @@
 #                              cualquier programa del sysroot (nvidia-smi,
 #                              nvidia-persistenced, glxinfo...)
 #
+# Con SDDM (LXQt), que no deja pasar argumentos propios, se llama con otro
+# nombre (enlaces que deja lazaro-nvidia --activar):
+#   nvidia-xorg ARG...         igual que "nvidia-raiz xorg ARG..."
+#                              (ServerPath de SDDM)
+#   nvidia-listo               igual que "nvidia-raiz listo", y después el
+#                              DisplayCommand de pantalla-inicio o el
+#                              Xsetup de SDDM (DisplayCommand)
+#
 # Variables para las pruebas: LAZARO_NVIDIA_RAIZ (el sysroot), LAZARO_PROC
 # (en vez de /proc), LAZARO_DEV (en vez de /dev), LAZARO_MKNOD (en vez de
 # mknod), LAZARO_NVIDIA_ESTADO (la cuenta de intentos) y
@@ -38,6 +46,12 @@ MKNOD="${LAZARO_MKNOD:-mknod}"
 MONTAJES="dev dev/pts dev/shm proc sys run tmp/.X11-unix etc/X11/xorg.conf.d"
 
 die() { echo "nvidia-raiz: $*" >&2; exit 1; }
+
+sddm=no
+case "${0##*/}" in
+	nvidia-xorg) set -- xorg "$@" ;;
+	nvidia-listo) set -- listo; sddm=si ;;
+esac
 
 montado() { grep -q " $1 " "$PROC/mounts"; }
 
@@ -120,8 +134,15 @@ case "${1:-}" in
 		rm -f "${LAZARO_NVIDIA_ESTADO:-/var/lib/lazaro-nvidia/intentos-xorg}"
 		# 60-lazaro-nvidia.conf le gana a 50-pantalla-inicio.conf: su
 		# script (la resolución de la última sesión) se corre desde aquí.
-		ap="${LAZARO_PANTALLA_APLICAR:-/usr/local/libexec/pantalla-inicio/aplicar}"
-		[ ! -x "$ap" ] || exec "$ap"
+		ap="${LAZARO_PANTALLA_APLICAR:-}"
+		if [ -z "$ap" ] && [ "$sddm" = si ]; then
+			ap=$(sed -n 's/^DisplayCommand=//p' "${LAZARO_SDDM_CONF:-/etc/sddm.conf.d}/50-pantalla-inicio.conf" 2>/dev/null | tail -n 1)
+			[ -n "$ap" ] || ap=/usr/share/sddm/scripts/Xsetup
+		fi
+		[ -n "$ap" ] || ap=/usr/local/libexec/pantalla-inicio/aplicar
+		# shellcheck disable=SC2086
+		set -- $ap
+		[ ! -x "$1" ] || exec "$@"
 		;;
 	*) echo "uso: $0 montar|desmontar|dispositivos|listo|xorg ARG...|ejecutar PROG ARG..." >&2; exit 2 ;;
 esac
