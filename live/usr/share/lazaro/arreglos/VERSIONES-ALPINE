@@ -1,0 +1,9 @@
+# Qué arreglos llevan a los equipos ya instalados lo que cambió al instalar
+# con cada versión de Alpine. Una línea por versión: la versión y los
+# arreglos (sin .sh), o "-" si con esa versión no cambió nada de la
+# instalación. Al cambiar ALPINE_BRANCH en config.env, pruebas/arreglos.sh
+# falla hasta que esa versión tenga su línea: así nadie se olvida de
+# pensar en los equipos que saltan de versión con "Actualizar el sistema".
+# Ver LEEME.md, "Cuando cambia la versión de Alpine".
+v3.24 -
+v3.25 014-polkit-pantallas

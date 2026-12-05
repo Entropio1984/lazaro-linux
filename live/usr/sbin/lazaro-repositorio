@@ -34,12 +34,13 @@
 # Para los equipos instalados antes de que existiera, una sola vez:
 #   wget -qO ~/lr https://github.com/Entropio1984/lazaro-linux/releases/download/repo-v3.25/lazaro-repositorio && doas sh ~/lr --activar
 #
-# Variables para las pruebas: LAZARO_REPO_RAIZ, LAZARO_REPO_URL.
+# Variables para las pruebas: LAZARO_REPO_RAIZ, LAZARO_REPO_URL,
+# LAZARO_REPO_PROYECTO.
 
 set -eu
 
 RAIZ="${LAZARO_REPO_RAIZ:-}"
-PROYECTO="https://github.com/Entropio1984/lazaro-linux/releases/download"
+PROYECTO="${LAZARO_REPO_PROYECTO:-https://github.com/Entropio1984/lazaro-linux/releases/download}"
 LLAVE_NOMBRE=lazaro.rsa.pub
 # La mitad pública de la clave de Lázaro (repo/lazaro.rsa.pub; la prueba
 # pruebas/kernel.sh revisa que sean iguales). Va aquí dentro para que este
@@ -68,16 +69,43 @@ registrar() { printf '%s %s\n' "$(date '+%F %T' 2>/dev/null)" "$*" >>"$LOG" 2>/d
 aviso() { printf '[lazaro-repositorio] %s\n' "$*" >&2; registrar "$*"; }
 die() { aviso "ERROR: $*"; exit 1; }
 
-# Versión de Alpine del sistema (v3.25) -> Release repo-v3.25.
-rama() {
-	v="$(sed -n 's/^ALPINE_BRANCH="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$RAIZ/usr/share/lazaro/version.env" 2>/dev/null | head -n 1)"
-	if [ -z "$v" ]; then
-		v="$(cut -d. -f1,2 "$RAIZ/etc/alpine-release" 2>/dev/null)"
-		case "$v" in [0-9]*.[0-9]*) v="v$v" ;; *) v="" ;; esac
-	fi
-	echo "${v:-v3.25}"
+# Rama de Alpine con la que se armó la ISO (version.env: v3.25, edge).
+rama_iso() {
+	sed -n 's/^ALPINE_BRANCH="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$RAIZ/usr/share/lazaro/version.env" 2>/dev/null | head -n 1
 }
-url_base() { echo "${LAZARO_REPO_URL:-$PROYECTO/repo-$(rama)}"; }
+# Rama de Alpine que el equipo tiene hoy (/etc/alpine-release: 3.25.1 ->
+# v3.25). Cambia cuando "Actualizar el sistema" salta de versión de
+# Alpine; version.env no, porque es la de la ISO.
+rama_sistema() {
+	v="$(head -n 1 "$RAIZ/etc/alpine-release" 2>/dev/null)" || v=""
+	case "$v" in
+		*_*) echo edge ;; # edge: 3.26_alpha20261201
+		[0-9]*.[0-9]*) echo "v$(echo "$v" | cut -d. -f1,2)" ;;
+	esac
+}
+# Release del repositorio de Lázaro: la de la versión de Alpine que el
+# equipo tiene de verdad (repo-v3.25), porque el kernel Lázaro se
+# compila para esa versión. Antes se usaba siempre la de
+# la ISO, y un equipo instalado con 3.24 que ya había saltado a 3.25 seguía
+# bajando lo de 3.24 (diciembre de 2026). Una ISO de edge sigue en edge.
+rama() {
+	iso="$(rama_iso)"
+	if [ "$iso" = edge ]; then
+		echo edge
+		return
+	fi
+	v="$(rama_sistema)"
+	echo "${v:-${iso:-v3.25}}"
+}
+# Si la Release de la versión del equipo todavía no existe (Alpine sacó
+# una versión antes que Lázaro), se usa la de la ISO.
+rama_respaldo() {
+	iso="$(rama_iso)"
+	[ -n "$iso" ] && [ "$iso" != "$(rama)" ] && echo "$iso"
+	return 0
+}
+RAMA=""
+url_base() { echo "${LAZARO_REPO_URL:-$PROYECTO/repo-${RAMA:-$(rama)}}"; }
 arquitectura() { cat "$RAIZ/etc/apk/arch" 2>/dev/null || uname -m; }
 # Una Release no tiene carpetas: el índice de 32 bits (x86) se publica
 # con otro nombre, junto al de 64. Los paquetes son los mismos (las
@@ -118,7 +146,20 @@ sincronizar() {
 	t="$(mktemp -d "$d/.bajando.XXXXXX")"
 	trap 'rm -rf "$t"' EXIT
 	trap 'exit 130' INT TERM HUP
-	if ! bajar "$(url_base)/$(indice)" "$t/APKINDEX.tar.gz"; then
+	RAMA="$(rama)"
+	ok_indice=no
+	if bajar "$(url_base)/$(indice)" "$t/APKINDEX.tar.gz"; then
+		ok_indice=si
+	else
+		r="$(rama_respaldo)"
+		if [ -z "${LAZARO_REPO_URL:-}" ] && [ -n "$r" ]; then
+			registrar "No se pudo bajar repo-$RAMA; se prueba con repo-$r (la de la ISO)."
+			RAMA="$r"
+			rm -f "$t/APKINDEX.tar.gz"
+			bajar "$(url_base)/$(indice)" "$t/APKINDEX.tar.gz" && ok_indice=si
+		fi
+	fi
+	if [ "$ok_indice" = no ]; then
 		rm -rf "$t"
 		aviso "No se pudo descargar el índice del repositorio de Lázaro ($(url_base)/$(indice)). ¿Hay internet?"
 		return 1
@@ -359,7 +400,7 @@ SALTAR_HERRAMIENTAS=no
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--raiz) RAIZ="${2%/}"; shift; ajustar_rutas ;;
-		--activar|--sincronizar|--arranque|--desactivar) orden="$1" ;;
+		--activar|--sincronizar|--arranque|--desactivar|--rama) orden="$1" ;;
 		--con-kernel) CON_KERNEL=si ;;
 		*) echo "Opción desconocida: $1" >&2; exit 2 ;;
 	esac
@@ -372,5 +413,6 @@ case "$orden" in
 	--sincronizar) sincronizar_con_candado ;;
 	--arranque) arranque ;;
 	--desactivar) desactivar ;;
+	--rama) rama ;;
 	*) sed -n '2,/^$/s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

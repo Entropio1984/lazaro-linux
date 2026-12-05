@@ -480,3 +480,49 @@ jobs:
           printf '%s\n' "$publicados" | grep '\.apk$' | while read -r a; do
             printf '%s\n' "$quedan" | grep -qx "$a" || gh release delete-asset "$ETIQUETA" "$a" -y
           done
+
+      # Puente para los equipos que todavía tienen una versión anterior de
+      # Alpine (instalados con una ISO vieja, que no saltaron de versión):
+      # siguen leyendo repo-<su versión>, así que las herramientas nuevas
+      # (noarch, sin versiones de Alpine en sus dependencias) también van
+      # ahí. Con ellas les llega lazaro-repositorio, que al saltar de
+      # versión pasa solo a la Release nueva, y los arreglos. El kernel
+      # Lázaro no: se compila para una versión de Alpine.
+      - name: Herramientas también para versiones anteriores de Alpine
+        if: needs.herramientas.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ETIQUETA: ${{ needs.revisar.outputs.etiqueta }}
+          LAZARO_APK_KEY: ${{ secrets.LAZARO_APK_KEY }}
+        run: |
+          otras="$(gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[].tag_name' |
+            grep -E '^repo-v[0-9]+\.[0-9]+$' | grep -vx "$ETIQUETA" || true)"
+          [ -n "$otras" ] || { echo "No hay Releases de versiones anteriores."; exit 0; }
+          for e in $otras; do
+            rama="${e#repo-}"
+            echo "== $e"
+            d="puente/$rama"
+            rm -rf "$d"
+            mkdir -p "$d/x86_64" "$d/x86"
+            gh release download "$e" -p '*.apk' -D "$d/x86_64"
+            cp -n nuevo/lazaro-herramientas/x86_64/lazaro-herramientas-*.apk "$d/x86_64/"
+            ALPINE_BRANCH="$rama" ./repo/indexar.sh "$d/x86_64" | tee indexar.txt
+            grep -qx 'FIRMA=oficial' indexar.txt
+            cp "$d"/x86_64/lazaro-herramientas-*.apk "$d/x86/"
+            ALPINE_BRANCH="$rama" ALPINE_ARCH=x86 ./repo/indexar.sh "$d/x86" | tee indexar-x86.txt
+            grep -qx 'FIRMA=oficial' indexar-x86.txt
+            publicados="$(gh release view "$e" --json assets -q '.assets[].name')"
+            for a in "$d"/x86_64/*.apk; do
+              printf '%s\n' "$publicados" | grep -qx "${a##*/}" || gh release upload "$e" "$a"
+            done
+            cp live/usr/sbin/lazaro-repositorio lazaro-repositorio
+            gh release upload "$e" lazaro-repositorio --clobber
+            gh release upload "$e" "$d/x86_64/APKINDEX.tar.gz" --clobber
+            cp "$d/x86/APKINDEX.tar.gz" APKINDEX-x86.tar.gz
+            gh release upload "$e" APKINDEX-x86.tar.gz --clobber
+            quedan="$(cd "$d/x86_64" && ls ./*.apk | sed 's|^\./||')"
+            printf '%s\n' "$publicados" | grep '\.apk$' | while read -r a; do
+              printf '%s\n' "$quedan" | grep -qx "$a" || gh release delete-asset "$e" "$a" -y
+            done
+          done

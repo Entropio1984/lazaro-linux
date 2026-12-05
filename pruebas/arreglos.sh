@@ -123,8 +123,10 @@ actualizar() {
 	: > "$TMP/llamadas"
 	rc=0
 	LAZARO_ACTUALIZAR_REPOSITORIO="$B/repositorio" LAZARO_ACTUALIZAR_SISTEMA="$B/sistema" \
-		LAZARO_ACTUALIZAR_ARREGLOS="$B/arreglos" sh "$RAIZ_PROG" "$@" > "$TMP/act.txt" 2>&1 || rc=$?
+		LAZARO_ACTUALIZAR_ARREGLOS="$B/arreglos" LAZARO_ACTUALIZAR_ALPINE="$TMP/alpine-release" \
+		LAZARO_ACTUALIZAR_APK="$B/apk-act" sh "$RAIZ_PROG" "$@" > "$TMP/act.txt" 2>&1 || rc=$?
 }
+echo 3.24.2 > "$TMP/alpine-release"
 falso repositorio 0
 falso sistema 0 "# apk upgrade"
 falso arreglos 0 "# Mejora aplicada: Una mejora"
@@ -145,6 +147,18 @@ es "si la actualización falla, se dice (y los arreglos se intentan)" '[ "$rc" =
 falso sistema 75
 actualizar
 es "con otra actualización en curso no se aplican arreglos" '[ "$rc" = 75 ] && ! grep -q "^arreglos" "$TMP/llamadas"'
+
+# Salto de versión de Alpine: el repositorio de la versión nueva, después
+# del salto y antes de los arreglos.
+falso apk-act 0
+printf '#!/bin/sh\necho "sistema $*" >> "%s/llamadas"\necho 3.25.0 > "%s/alpine-release"\n' "$TMP" "$TMP" > "$B/sistema"
+actualizar --nueva-version
+igual "al saltar de versión de Alpine, trae el repositorio nuevo e instala lo de ahí" "$(tr '\n' ';' < "$TMP/llamadas")" \
+	"repositorio --sincronizar;sistema --nueva-version;repositorio --sincronizar;apk-act upgrade --no-interactive;arreglos --aplicar;"
+es "lo dice en la ventana" 'grep -qx "# Trayendo lo de Lázaro para Alpine 3.25…" "$TMP/act.txt"'
+falso sistema 0
+actualizar
+es "sin salto de versión, el repositorio una sola vez" '[ "$(grep -c "^repositorio" "$TMP/llamadas")" = 1 ] && ! grep -q "^apk-act" "$TMP/llamadas"'
 
 # --- Los arreglos de verdad -------------------------------------------------
 mal_escritos=""
@@ -278,6 +292,62 @@ polkit_orden
 es "orden de polkit: a un orden propio le suma lo que falta" '[ "$rc" = 0 ] && [ "$(sed -n "s/^rc_before=//p" "$P/etc/conf.d/polkit" | tail -n 1)" = "\"cupsd networkmanager fwupd\"" ]'
 polkit_orden
 es "orden de polkit: completo, no hace falta" '[ "$rc" = 10 ]'
+
+# 014-polkit-pantallas en un sistema de mentira.
+P="$TMP/polkit-pantallas"
+mkdir -p "$P/etc/init.d"
+pantallas() { rc=0; LAZARO_ARREGLO_RAIZ="$P" sh "$REALES/014-polkit-pantallas.sh" > /dev/null 2>&1 || rc=$?; }
+ultimo_orden() { sed -n 's/^rc_before="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$P/etc/conf.d/polkit" | tail -n 1; }
+rm -rf "$P/etc/init.d/polkit"
+pantallas
+es "polkit y pantallas: sin polkit no hace nada, y se vuelve a mirar" '[ "$rc" = 11 ] && [ ! -e "$P/etc/conf.d" ]'
+: > "$P/etc/init.d/polkit"
+pantallas
+es "polkit y pantallas: polkit antes que gdm, sddm, lightdm y greetd" '[ "$rc" = 0 ] && [ "$(ultimo_orden)" = "gdm sddm lightdm greetd" ]'
+pantallas
+es "polkit y pantallas: ya puesto, no hace falta ni repite líneas" '[ "$rc" = 10 ] && [ "$(grep -c rc_before "$P/etc/conf.d/polkit")" = 1 ]'
+# Un equipo instalado con 3.24: ya tiene lo de 004 (o lo de la ISO).
+printf '# Lázaro: ...\nrc_before="networkmanager fwupd"\n' > "$P/etc/conf.d/polkit"
+pantallas
+es "polkit y pantallas: a lo que puso 004 le suma las pantallas" '[ "$rc" = 0 ] && [ "$(ultimo_orden)" = "networkmanager fwupd gdm sddm lightdm greetd" ]'
+LAZARO_ARREGLO_RAIZ="$P" sh "$REALES/004-orden-polkit.sh" > /dev/null 2>&1
+es "polkit y pantallas: 004 después no quita las pantallas" '[ "$(ultimo_orden)" = "networkmanager fwupd gdm sddm lightdm greetd" ]'
+
+# --- Regla: cada versión de Alpine con sus arreglos ---------------------------
+# Lo que la instalación de una ISO nueva hace distinto tiene que llegar
+# también a los equipos ya instalados (que saltan de versión de Alpine
+# con "Actualizar el sistema"). Ver arreglos/LEEME.md.
+rama_iso="$(sed -n 's/^ALPINE_BRANCH="\${ALPINE_BRANCH:-\(.*\)}"$/\1/p' "$DIR/config.env")"
+VA="$REALES/VERSIONES-ALPINE"
+linea="$(grep -v '^#' "$VA" 2>/dev/null | awk -v r="$rama_iso" '$1 == r')"
+es "regla: VERSIONES-ALPINE dice qué arreglos acompañan a Alpine $rama_iso (config.env)" '[ -n "$rama_iso" ] && [ -n "$linea" ]'
+faltan_va=""
+for a in $(grep -v '^#' "$VA" 2>/dev/null | awk '{ for (i = 2; i <= NF; i++) if ($i != "-") print $i }'); do
+	[ -e "$REALES/$a.sh" ] || faltan_va="$faltan_va $a"
+done
+igual "regla: los arreglos de VERSIONES-ALPINE existen" "$faltan_va" ""
+igual "regla: lazaro-repositorio, sin datos, usa la versión de config.env" \
+	"$(sed -n 's/^	echo "\${v:-\${iso:-\(v[0-9.]*\)}}"$/\1/p' "$DIR/live/usr/sbin/lazaro-repositorio")" "$rama_iso"
+# Cada orden de arranque (rc_before) que pone lazaro-instalar lo ponen
+# también los arreglos, en un equipo instalado antes.
+O="$TMP/orden-regla"
+mkdir -p "$O/etc/init.d"
+sin_arreglo=""
+for s in $(grep -o 'conf\.d/[a-z0-9_-]*"' "$DIR/live/usr/sbin/lazaro-instalar" | sed 's|conf\.d/||; s|"||' | sort -u); do
+	: > "$O/etc/init.d/$s"
+done
+for a in "$REALES"/*.sh; do
+	grep -q rc_before "$a" || continue
+	LAZARO_ARREGLO_RAIZ="$O" sh "$a" > /dev/null 2>&1 || true
+done
+for s in $(grep -o 'conf\.d/[a-z0-9_-]*"' "$DIR/live/usr/sbin/lazaro-instalar" | sed 's|conf\.d/||; s|"||' | sort -u); do
+	quiere="$(grep -B3 "conf\.d/$s\"" "$DIR/live/usr/sbin/lazaro-instalar" | sed -n "s/.*'rc_before=\"\([^\"]*\)\"'.*/\1/p" | tail -n 1)"
+	tiene="$(sed -n 's/^rc_before="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$O/etc/conf.d/$s" 2>/dev/null | tail -n 1)"
+	for nom in $quiere; do
+		case " $tiene " in *" $nom "*) ;; *) sin_arreglo="$sin_arreglo $s:$nom" ;; esac
+	done
+done
+igual "regla: el orden de arranque de la instalación llega con arreglos a los equipos ya instalados" "$sin_arreglo" ""
 
 # 005-reintentos-flathub en un sistema de mentira.
 F="$TMP/flathub"

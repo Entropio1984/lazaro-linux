@@ -288,6 +288,52 @@ else
 	ok "32 bits: nunca usa el índice de 64 bits"
 fi
 
+# --- Repositorio: la versión de Alpine del equipo ----------------------------------
+# La Release es la de la versión de Alpine que el equipo tiene hoy, no la
+# de la ISO: un equipo instalado con 3.24 que saltó a 3.25 baja repo-v3.25.
+RV="$TMP/version"
+mkdir -p "$RV/etc/apk" "$RV/usr/share/lazaro" "$RV/lib/apk/db"
+: > "$RV/lib/apk/db/installed"
+echo x86_64 > "$RV/etc/apk/arch"
+echo "https://dl-cdn.alpinelinux.org/alpine/v3.24/main" > "$RV/etc/apk/repositories"
+rv() { env LAZARO_REPO_RAIZ="$RV" LAZARO_REPO_PROYECTO="file://$TMP/releases" sh "$REPO_PROG" "$@"; }
+echo 'ALPINE_BRANCH="v3.24"' > "$RV/usr/share/lazaro/version.env"
+echo 3.24.2 > "$RV/etc/alpine-release"
+espera "versión: recién instalado, la de la ISO" "$(rv --rama)" v3.24
+echo 3.25.0 > "$RV/etc/alpine-release"
+espera "versión: después de saltar a 3.25, la del sistema" "$(rv --rama)" v3.25
+echo 'ALPINE_BRANCH=edge' > "$RV/usr/share/lazaro/version.env"
+echo 3.26_alpha20261201 > "$RV/etc/alpine-release"
+espera "versión: una ISO de edge sigue en edge" "$(rv --rama)" edge
+rm -f "$RV/usr/share/lazaro/version.env"
+espera "versión: sin version.env, la del sistema" "$(rv --rama)" edge
+echo 3.25.1 > "$RV/etc/alpine-release"
+espera "versión: sin version.env, la del sistema (estable)" "$(rv --rama)" v3.25
+rm -f "$RV/etc/alpine-release"
+espera "versión: sin datos, la de esta versión de Lázaro" "$(rv --rama)" "$(sed -n 's/^ALPINE_BRANCH="\${ALPINE_BRANCH:-\(.*\)}"$/\1/p' "$DIR/config.env")"
+
+echo 'ALPINE_BRANCH="v3.24"' > "$RV/usr/share/lazaro/version.env"
+echo 3.25.0 > "$RV/etc/alpine-release"
+LV="$RV/var/lib/lazaro-repositorio/x86_64"
+mkdir -p "$TMP/releases/repo-v3.24"
+cp "$PUB"/APKINDEX.tar.gz "$PUB"/lazaro-herramientas-*.apk "$TMP/releases/repo-v3.24/"
+rv --sincronizar 2>/dev/null && [ -s "$LV/APKINDEX.tar.gz" ] &&
+	ok "versión: si repo-v3.25 todavía no está, usa la de la ISO" || mal "versión: no usó repo-v3.24 de respaldo"
+contiene "versión: lo anota en el registro" "se prueba con repo-v3.24" "$RV/var/log/lazaro-repositorio.log"
+mkdir -p "$TMP/releases/repo-v3.25"
+(cd "$TMP/indice" && printf 'C:Q1abc=\nP:lazaro-herramientas\nV:0.2-r1\n\n' > APKINDEX && tar -czf "$TMP/releases/repo-v3.25/APKINDEX.tar.gz" APKINDEX)
+echo "lazaro-herramientas 0.2-r1" > "$TMP/releases/repo-v3.25/lazaro-herramientas-0.2-r1.apk"
+rv --sincronizar 2>/dev/null
+[ -s "$LV/lazaro-herramientas-0.2-r1.apk" ] &&
+	ok "versión: con repo-v3.25 publicada, baja de ahí" || mal "versión: no bajó de repo-v3.25"
+rm -rf "$TMP/releases"
+if rv --sincronizar 2>/dev/null; then
+	mal "versión: sin ninguna Release, dijo que sincronizó"
+else
+	ok "versión: sin ninguna Release, falla sin romper nada"
+fi
+[ -s "$LV/lazaro-herramientas-0.2-r1.apk" ] && ok "versión: lo bajado antes se queda" || mal "versión: borró lo bajado antes"
+
 # --- Repositorio: desactivar --------------------------------------------------------
 espera "desactivar: responde" "$(lr --desactivar)" LAZARO-REPOSITORIO-DESACTIVADO
 espera "desactivar: repositorios como estaban" "$(cat "$R/etc/apk/repositories")" "https://dl-cdn.alpinelinux.org/alpine/v3.24/main"

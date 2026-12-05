@@ -819,7 +819,9 @@ paso_base() {
 	# "failed" (Acer Aspire 4739). Lo mismo hace ordenar_polkit de
 	# desktop-postinstall.sh, y el arreglo 004 en equipos ya instalados.
 	# También antes que las pantallas de inicio: con Alpine 3.25, GDM
-	# despierta a polkit por D-Bus y pasaba lo mismo con GNOME.
+	# despierta a polkit por D-Bus y pasaba lo mismo con GNOME (arreglo
+	# 014 en equipos ya instalados). Cada nombre de aquí tiene que estar en
+	# un arreglo: lo revisa pruebas/arreglos.sh.
 	mkdir -p "$ovl/etc/conf.d"
 	printf '%s\n' '# Lázaro: polkit arranca antes que quienes lo despiertan por D-Bus;' \
 		'# si no, su servicio choca con ese polkit y queda "failed".' \
