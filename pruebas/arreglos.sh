@@ -334,6 +334,21 @@ es "polkit y pantallas: a lo que puso 004 le suma las pantallas" '[ "$rc" = 0 ] 
 LAZARO_ARREGLO_RAIZ="$P" sh "$REALES/004-orden-polkit.sh" > /dev/null 2>&1
 es "polkit y pantallas: 004 después no quita las pantallas" '[ "$(ultimo_orden)" = "networkmanager fwupd gdm sddm lightdm greetd" ]'
 
+# 015-persistenced-sin-root en un sistema de mentira.
+NP="$TMP/persistenced"
+mkdir -p "$NP/etc/init.d" "$NP/usr/share/lazaro/nvidia"
+persistenced() { rc=0; LAZARO_ARREGLO_RAIZ="$NP" sh "$REALES/015-persistenced-sin-root.sh" > /dev/null 2>&1 || rc=$?; }
+persistenced
+es "persistenced: sin NVIDIA activado no hace falta" '[ "$rc" = 10 ]'
+echo "viejo, como root" > "$NP/etc/init.d/nvidia-persistenced"
+persistenced
+es "persistenced: sin el servicio nuevo en el paquete, se vuelve a mirar" '[ "$rc" = 11 ] && grep -q viejo "$NP/etc/init.d/nvidia-persistenced"'
+cp "$DIR/live/usr/share/lazaro/nvidia/nvidia-persistenced.initd" "$NP/usr/share/lazaro/nvidia/"
+persistenced
+es "persistenced: pone el servicio nuevo (--user)" '[ "$rc" = 0 ] && [ -x "$NP/etc/init.d/nvidia-persistenced" ] && grep -q -- "--user nvidia-persistenced" "$NP/etc/init.d/nvidia-persistenced"'
+persistenced
+es "persistenced: ya puesto, no hace falta" '[ "$rc" = 10 ]'
+
 # --- Regla: cada versión de Alpine con sus arreglos ---------------------------
 # Lo que la instalación de una ISO nueva hace distinto tiene que llegar
 # también a los equipos ya instalados (que saltan de versión de Alpine

@@ -210,31 +210,38 @@ while [ "$1" = /usr/bin/env ] || [ "$1" = env ] || [ "$1" = -i ] || case "$1" in
 echo "$*" >> "$LLAMADAS"
 case "$1 $*" in
 	*" update"*) [ ! -e "$SIN_RED" ] ;;
+	useradd*) [ -e "$SIN_USERADD" ] || echo "nvidia-persistenced:x:101:101::/nonexistent:/usr/sbin/nologin" >> "$PASSWD" ;;
 esac
 EOT
 chmod +x "$PA/chroot"
 parches() {
 	: > "$PA/llamadas"
-	LLAMADAS="$PA/llamadas" SIN_RED="$PA/sin-red" LAZARO_CHROOT="$PA/chroot" LAZARO_PROC="$PA/proc" \
+	LLAMADAS="$PA/llamadas" SIN_RED="$PA/sin-red" SIN_USERADD="$PA/sin-useradd" PASSWD="$RN/etc/passwd" LAZARO_CHROOT="$PA/chroot" LAZARO_PROC="$PA/proc" \
 		LAZARO_RESOLV="$PA/resolv.conf" LAZARO_DESTINO="$PA/sistema" sh "$PROG" --parches > "$PA/salida" 2>&1
 }
-parches; r=$?
+r=0; parches || r=$?
 comprobar "parches: termina bien" [ "$r" = 0 ]
 comprobar "parches: stable, -updates y -security de Debian" sh -c '[ "$(cat "$1")" = "deb http://deb.debian.org/debian trixie main
 deb http://deb.debian.org/debian trixie-updates main
 deb http://deb.debian.org/debian-security trixie-security main" ]' _ "$RN/etc/apt/sources.list"
 comprobar "parches: sin las fuentes viejas duplicadas" [ ! -e "$RN/etc/apt/sources.list.d/debian.sources" ]
 comprobar "parches: el resolv.conf del sistema" grep -q 192.0.2.1 "$RN/etc/resolv.conf"
-comprobar "parches: update y después upgrade, nunca full-upgrade" sh -c 'grep -n "" "$1" | grep -q "^1:apt-get .* update$" && grep -q "^apt-get .*upgrade$" "$1" && ! grep -q "full-upgrade\|dist-upgrade" "$1"' _ "$PA/llamadas"
+comprobar "parches: update y después upgrade, nunca full-upgrade" sh -c 'grep -n "" "$1" | grep -q "^1:apt-get .* update$" && grep -q "^apt-get .*--with-new-pkgs.*upgrade$" "$1" && ! grep -q "full-upgrade\|dist-upgrade" "$1"' _ "$PA/llamadas"
 comprobar "parches: agrega el usuario de nvidia-persistenced" grep -q "^useradd .*nvidia-persistenced$" "$PA/llamadas"
-echo "nvidia-persistenced:x:101:101::/nonexistent:/usr/sbin/nologin" >> "$RN/etc/passwd"
-parches
+parches || true
 comprobar "parches: el usuario ya está, no lo agrega otra vez" sh -c '! grep -q useradd "$1"' _ "$PA/llamadas"
 : > "$PA/sin-red"
 n=$((n + 1))
 if parches; then echo "FALLO $n parches sin internet no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n parches sin internet: falla"; fi
 comprobar "parches sin internet: no intenta el upgrade" sh -c '! grep -q " upgrade$" "$1"' _ "$PA/llamadas"
 rm -f "$PA/sin-red"
+# Si no se puede crear el usuario, no dice que todo salió bien (el
+# demonio seguiría como root).
+echo "root:x:0:0:root:/root:/bin/sh" > "$RN/etc/passwd"
+: > "$PA/sin-useradd"
+n=$((n + 1))
+if parches; then echo "FALLO $n parches sin poder crear el usuario no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n parches sin poder crear el usuario: falla"; fi
+rm -f "$PA/sin-useradd"
 echo "DEBIAN=testing;rm" > "$RN/etc/lazaro-nvidia"
 n=$((n + 1))
 if parches; then echo "FALLO $n parches con una versión de Debian rara no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n parches con una versión de Debian rara: falla"; fi

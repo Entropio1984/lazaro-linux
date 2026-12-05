@@ -44,6 +44,14 @@ msg() { printf '\n==> %s\n' "$*"; }
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "hay que ejecutarlo como root"
+# Solo una versión estable por su nombre (trixie): con "stable" el
+# sysroot saltaría solo a la siguiente versión de Debian, y testing o
+# unstable cambian glibc y Mesa sin aviso (lazaro-nvidia --parches no los
+# actualiza).
+case "$DEBIAN_SUITE" in
+	stable|oldstable|testing|unstable|sid|experimental|*[!a-z]*|"")
+		die "DEBIAN_SUITE tiene que ser una versión estable por su nombre (por ejemplo trixie), no '$DEBIAN_SUITE'" ;;
+esac
 [ -n "$NVIDIA_VERSION" ] || die "no se encontró VERSION_ACTUAL en live/usr/sbin/lazaro-nvidia"
 for p in debootstrap wget zstd chroot; do
 	command -v "$p" >/dev/null 2>&1 || die "falta $p"
@@ -102,7 +110,8 @@ for d in dev dev/pts proc sys; do
 done
 intento=1
 until en_raiz apt-get -q -o Acquire::Retries=3 update &&
-	en_raiz env DEBIAN_FRONTEND=noninteractive apt-get -q -y upgrade; do
+	en_raiz env DEBIAN_FRONTEND=noninteractive apt-get -q -y --with-new-pkgs \
+		-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade; do
 	[ "$intento" -lt 3 ] || die "no se pudieron aplicar los parches de seguridad 3 veces"
 	intento=$((intento + 1))
 	sleep 10
@@ -110,6 +119,10 @@ done
 # nvidia-persistenced no corre como root (nvidia-persistenced.initd).
 en_raiz useradd --system --no-create-home --home-dir /nonexistent \
 	--shell /usr/sbin/nologin nvidia-persistenced
+grep -q '^nvidia-persistenced:' "$RAIZ/etc/passwd" || die "no se creó el usuario nvidia-persistenced"
+# Lo que apt dejaría retenido (no debería haber nada: --with-new-pkgs).
+retenidos="$(en_raiz apt-get -s -q upgrade | sed -n 's/^Inst \([^ ]*\).*/\1/p')"
+[ -z "$retenidos" ] || die "quedaron parches sin aplicar: $retenidos"
 
 msg "Espacio de usuario de NVIDIA $NVIDIA_VERSION"
 url="https://us.download.nvidia.com/XFree86/Linux-x86_64/$NVIDIA_VERSION/NVIDIA-Linux-x86_64-$NVIDIA_VERSION.run"

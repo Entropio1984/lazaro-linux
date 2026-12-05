@@ -355,18 +355,22 @@ parches() {
 	r=0
 	en_raiz_nv apt-get -q -o Acquire::Retries=3 update || r=$?
 	if [ "$r" = 0 ]; then
-		# upgrade, no full-upgrade: nunca quita ni agrega paquetes. Los
+		# upgrade, no full-upgrade: nunca quita paquetes. Los
 		# archivos de NVIDIA no son de ningún paquete: apt no los toca.
 		# Lo que está en uso (el Xorg de la pantalla de inicio) sigue con
 		# lo viejo hasta reiniciar.
-		en_raiz_nv env DEBIAN_FRONTEND=noninteractive apt-get -q -y \
+		# --with-new-pkgs: un parche que necesita una dependencia nueva no
+		# queda retenido (sigue sin quitar nada).
+		en_raiz_nv env DEBIAN_FRONTEND=noninteractive apt-get -q -y --with-new-pkgs \
 			-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade || r=$?
 	fi
 	en_raiz_nv apt-get clean >/dev/null 2>&1 || true
 	rm -rf "$RAIZ_NV"/var/lib/apt/lists/* 2>/dev/null || true
-	usuario_persistenced
+	u=0
+	usuario_persistenced || u=1
 	for d in $puesto; do umount "$RAIZ_NV/$d" 2>/dev/null || umount -l "$RAIZ_NV/$d" 2>/dev/null || true; done
 	[ "$r" = 0 ] || die "no se pudieron aplicar los parches de Debian al sysroot (¿hay internet?)"
+	[ "$u" = 0 ] || die "no se pudo crear el usuario nvidia-persistenced en el sysroot (el demonio seguiría como root)"
 	echo "Sysroot de NVIDIA al día con los parches de seguridad de Debian $deb."
 }
 
@@ -376,6 +380,7 @@ usuario_persistenced() {
 	grep -q '^nvidia-persistenced:' "$RAIZ_NV/etc/passwd" 2>/dev/null && return 0
 	en_raiz_nv useradd --system --no-create-home --home-dir /nonexistent \
 		--shell /usr/sbin/nologin nvidia-persistenced >/dev/null 2>&1 || true
+	grep -q '^nvidia-persistenced:' "$RAIZ_NV/etc/passwd" 2>/dev/null
 }
 
 case "${1:-}" in

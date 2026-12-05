@@ -1498,3 +1498,6 @@ msgstr "Sway has a file manager: Thunar, opened with Windows + E"
 
 msgid "El servicio de permisos (polkit) ya no aparece como fallido al encender con GNOME y otras pantallas de inicio"
 msgstr "The permissions service (polkit) no longer shows as failed at startup with GNOME and other login screens"
+
+msgid "El servicio de NVIDIA que mantiene lista la tarjeta ya no corre como administrador"
+msgstr "The NVIDIA service that keeps the card ready no longer runs as administrator"

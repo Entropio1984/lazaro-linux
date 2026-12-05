@@ -678,7 +678,7 @@ jobs:
   # Sysroot glibc de NVIDIA (nvidia/construir-raiz.sh): Debian, Xorg y el
   # espacio de usuario de NVIDIA en un .tar.zst para la ISO Completa
   # (docs/nvidia/ARQUITECTURA.md, 4.2). Queda en caché mientras no cambien
-  # el script ni la versión del controlador.
+  # el script ni la versión del controlador, y como mucho una semana.
   nvidia-raiz:
     name: Sysroot de NVIDIA
     # Como las ISO: solo hace falta para la Completa, que no se arma en los
@@ -690,13 +690,17 @@ jobs:
       - uses: actions/checkout@v5
       - name: Versión del controlador
         id: version
-        run: echo "nvidia=$(sed -n 's/^VERSION_ACTUAL=//p' live/usr/sbin/lazaro-nvidia)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "nvidia=$(sed -n 's/^VERSION_ACTUAL=//p' live/usr/sbin/lazaro-nvidia)" >> "$GITHUB_OUTPUT"
+          # Una vez por semana se vuelve a armar, con los parches de
+          # seguridad de Debian de esa semana.
+          echo "semana=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
       - name: Caché del sysroot
         id: cache
         uses: actions/cache@v5
         with:
           path: salida-nvidia
-          key: nvidia-raiz-${{ steps.version.outputs.nvidia }}-${{ hashFiles('nvidia/construir-raiz.sh') }}
+          key: nvidia-raiz-${{ steps.version.outputs.nvidia }}-${{ steps.version.outputs.semana }}-${{ hashFiles('nvidia/construir-raiz.sh') }}
       - name: Herramientas
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
