@@ -1225,6 +1225,10 @@ paso_bienvenida() { # RAIZ
 	fi
 	# La ventana de "Actualizar el sistema", con el aspecto de la Bienvenida.
 	install -Dm755 /usr/sbin/lazaro-actualizador "$1/usr/local/sbin/lazaro-actualizador"
+	# Botón "Espejo más rápido": elige el servidor de Alpine que mejor
+	# descarga con la conexión de este equipo.
+	[ ! -x /usr/sbin/lazaro-espejo ] ||
+		install -Dm755 /usr/sbin/lazaro-espejo "$1/usr/local/sbin/lazaro-espejo"
 	mkdir -p "$1/usr/share/lazaro"
 	rm -rf "$1/usr/share/lazaro/bienvenida"
 	cp -a "$DATOS/bienvenida" "$1/usr/share/lazaro/"

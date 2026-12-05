@@ -35,7 +35,7 @@ msgstr ""
 msgid "Solo actualizar"
 msgstr ""
 
-#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes
+#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-espejo live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes
 msgid "Cerrar"
 msgstr ""
 
@@ -556,6 +556,134 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-diagnostico
 msgid "Estás en la sesión live: copia el archivo a otro USB o envíalo antes de apagar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo live/usr/share/lazaro/bienvenida/funciones/16-espejo.conf
+msgid "Espejo más rápido"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "La dirección del espejo no es válida."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Se está actualizando el sistema: cambia el espejo cuando termine."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "No se sabe qué versión de Alpine usa este equipo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Alpine %s (%s): probando %d espejos…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Los programas y las actualizaciones se descargan de un espejo: una copia de Alpine en algún lugar del mundo. Aquí se prueba cuál descarga más rápido desde tu conexión."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "%s no tiene repositorios de Alpine en internet: no se cambia nada."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "apk no pudo leer el espejo nuevo; se dejó el anterior."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Espejo"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Respuesta"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Velocidad"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Buscar el más rápido"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Usar el elegido"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Buscar otra vez"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Buscando la lista de espejos…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Cambiando el espejo y leyendo su lista de paquetes…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "No se pudo medir la velocidad de ningún espejo: no se cambia nada."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Midiendo la velocidad (%d de %d)…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Este equipo todavía no tiene repositorios de Alpine en internet."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Ningún espejo respondió. Revisa la conexión a internet y vuelve a intentar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "No se pudo medir la velocidad de ningún espejo (la conexión está muy inestable). Están ordenados por lo que tardan en responder: mejor vuelve a buscar más tarde."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Ahora usas: %s (Alpine %s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "(el que usas)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Ya usas el espejo más rápido. No hace falta cambiar nada."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "El más rápido está primero y ya está elegido. Pulsa «Usar el elegido» para cambiar (pide tu contraseña)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Listo: ahora los programas y las actualizaciones se descargan de %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "No se cambió: no se aceptó la contraseña."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "El espejo no tiene %s/%s (%s): no se cambia nada."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Probando espejos: %d de %d"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Midiendo la velocidad: %d de %d"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Otro programa está instalando paquetes: vuelve a intentar en un rato."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "No se pudo cambiar el espejo; sigue el de antes."
 msgstr ""
 
 #: live/usr/sbin/lazaro-flatpak live/usr/share/lazaro/bienvenida/funciones/22-flatpak.conf
@@ -1245,7 +1373,7 @@ msgstr ""
 msgid "Instalar Lázaro"
 msgstr ""
 
-#: live/usr/share/lazaro/bienvenida/funciones/05-instalar.conf live/usr/share/lazaro/bienvenida/funciones/06-idioma.conf live/usr/share/lazaro/bienvenida/funciones/10-manual.conf live/usr/share/lazaro/bienvenida/funciones/12-actualizar.conf live/usr/share/lazaro/bienvenida/funciones/14-controladores.conf
+#: live/usr/share/lazaro/bienvenida/funciones/05-instalar.conf live/usr/share/lazaro/bienvenida/funciones/06-idioma.conf live/usr/share/lazaro/bienvenida/funciones/10-manual.conf live/usr/share/lazaro/bienvenida/funciones/12-actualizar.conf live/usr/share/lazaro/bienvenida/funciones/14-controladores.conf live/usr/share/lazaro/bienvenida/funciones/16-espejo.conf
 msgid "Primeros pasos"
 msgstr ""
 
@@ -1291,6 +1419,14 @@ msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/14-controladores.conf
 msgid "Revisa si al wifi, la impresora, el sonido u otra parte del equipo le falta algo para funcionar, y lo instala."
+msgstr ""
+
+#: live/usr/share/lazaro/bienvenida/funciones/16-espejo.conf
+msgid "Probar"
+msgstr ""
+
+#: live/usr/share/lazaro/bienvenida/funciones/16-espejo.conf
+msgid "Prueba desde qué servidor de Alpine se descargan más rápido los programas y las actualizaciones con tu conexión, y lo usa."
 msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/20-tienda.conf live/usr/share/lazaro/bienvenida/funciones/22-flatpak.conf live/usr/share/lazaro/bienvenida/funciones/23-nubes.conf live/usr/share/lazaro/bienvenida/funciones/24-youtube.conf

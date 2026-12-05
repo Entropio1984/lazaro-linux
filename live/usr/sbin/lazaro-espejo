@@ -1,0 +1,740 @@
+#!/usr/bin/python3
+# lazaro-espejo: busca el espejo de Alpine que mejor responde desde este
+# equipo y lo pone en /etc/apk/repositories. Es lo que hace
+# "setup-apkrepos -f", pero pensado para conexiones malas (wifi lejos del
+# router, internet por el celular):
+#
+#   - prueba cada espejo con la versión de Alpine que el equipo usa de
+#     verdad (la de /etc/apk/repositories: v3.25, edge...), no con edge:
+#     un espejo que todavía no tiene esa versión no sirve;
+#   - prueba dos veces y se queda con la mejor, porque en un wifi malo una
+#     sola prueba es pura suerte;
+#   - descarta los espejos atrasados (su índice es más viejo que el de
+#     los demás);
+#   - a los que mejor responden les mide la velocidad de descarga de
+#     verdad (medio mega), uno por uno para que no se estorben, y elige
+#     el más rápido, no solo el que contesta primero.
+#
+# Al cambiar de espejo solo se tocan las líneas de Alpine
+# (https://servidor/ruta/vX.Y/main, /community, /testing, con o sin
+# etiqueta @algo). La versión de cada línea queda igual, y el repositorio
+# de Lázaro (@lazaro /var/lib/lazaro-repositorio), los del USB y los
+# comentarios no se tocan. Antes se guarda una copia en
+# /etc/apk/repositories.lazaro-espejo-antes y, si "apk update" falla con
+# el espejo nuevo, se vuelve a la lista anterior.
+#
+#   lazaro-espejo                 abre la ventana (botón "Espejo más
+#                                 rápido" de la Bienvenida)
+#   lazaro-espejo --medir         mide y muestra la lista, sin cambiar nada
+#   lazaro-espejo --actual        el espejo y la versión de Alpine en uso
+#   lazaro-espejo --aplicar URL   (administrador) usa ese espejo
+#   lazaro-espejo --mejor         (administrador) mide y usa el mejor
+#
+# Para las pruebas:
+#   LAZARO_ESPEJO_REPOS     archivo de repositorios (en vez de /etc/apk/repositories)
+#   LAZARO_ESPEJO_ALPINE    archivo con la versión (en vez de /etc/alpine-release)
+#   LAZARO_ESPEJO_LISTA     dirección de la lista de espejos
+#   LAZARO_ESPEJO_APK       orden en vez de "apk update" ("" = no correr nada)
+#   LAZARO_ESPEJO_ARQ       arquitectura (en vez de la de apk)
+#   LAZARO_ESPEJO_ORDEN     orden que reemplaza a "pkexec lazaro-espejo --aplicar"
+#   LAZARO_ESPEJO_CANDADO   candado de apk (en vez de /run/lazaro-apk.lock)
+#   LAZARO_ESPEJO_OCUPADO   carpeta de "Actualizar el sistema" en curso
+
+import concurrent.futures
+import email.utils
+import fcntl
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+
+# Traducciones (idiomas/*.po junto a lazaro_texto.py). Sin ellas, español.
+sys.path.insert(0, os.environ.get("LAZARO_TEXTO_DIR", "/usr/share/lazaro"))
+try:
+    from lazaro_texto import _
+except ImportError:
+    def _(texto):
+        return texto
+
+NOMBRE = _("Espejo más rápido")
+ID_APP = "io.github.entropio1984.lazaro.Espejo"
+REPOS = os.environ.get("LAZARO_ESPEJO_REPOS") or "/etc/apk/repositories"
+ALPINE = os.environ.get("LAZARO_ESPEJO_ALPINE") or "/etc/alpine-release"
+# La misma lista que usa setup-apkrepos.
+LISTA = os.environ.get("LAZARO_ESPEJO_LISTA") or "https://mirrors.alpinelinux.org/mirrors.txt"
+PRINCIPAL = "https://dl-cdn.alpinelinux.org/alpine"
+ANTES = ".lazaro-espejo-antes"
+# El mismo candado que usan los programas de Lázaro que instalan paquetes
+# (lazaro-repositorio, Controladores...): mientras uno trabaja con apk,
+# la lista de repositorios no cambia.
+CANDADO = os.environ.get("LAZARO_ESPEJO_CANDADO") or "/run/lazaro-apk.lock"
+# "Actualizar el sistema" en curso (puede estar cambiando de versión).
+OCUPADO = os.environ.get("LAZARO_ESPEJO_OCUPADO") or "/run/alpine-update.lock"
+AGENTE = "lazaro-espejo"
+LOGOS = [
+    "/etc/lazaro/bienvenida/logo.png",
+    "/usr/local/share/lazaro/bienvenida/logo.png",
+    "/usr/share/lazaro/bienvenida/logo.png",
+]
+
+# Por si la lista oficial no responde: algunos espejos de la lista de
+# mirrors.alpinelinux.org repartidos por el mundo (América primero). Se
+# miden igual que los demás; si alguno dejó de existir, solo se descarta.
+RESPALDO = [
+    PRINCIPAL,
+    "https://mirror.uepg.br/alpine",
+    "http://alpinelinux.c3sl.ufpr.br",
+    "https://mirror.hiesoft.net/alpine",
+    "https://mirrors.edge.kernel.org/alpine",
+    "https://mirror.math.princeton.edu/pub/alpinelinux",
+    "https://mirror.csclub.uwaterloo.ca/alpine",
+    "https://mirrors.ocf.berkeley.edu/alpine",
+    "https://plug-mirror.rcac.purdue.edu/alpine",
+    "https://mirror.raiolanetworks.com/alpine",
+    "https://eu.edge.kernel.org/alpine",
+    "https://mirror.leaseweb.com/alpine",
+    "https://ftp.halifax.rwth-aachen.de/alpine",
+    "https://mirrors.dotsrc.org/alpine",
+    "https://alpinelinux.mirrors.ovh.net",
+]
+
+# Una línea de Alpine en /etc/apk/repositories:
+#   [@etiqueta ]https://servidor/ruta/vX.Y/main
+LINEA_ALPINE = re.compile(
+    r"^(?P<antes>\s*(?:@\S+\s+)?)(?P<base>https?://\S+?)/(?P<rama>v\d+\.\d+|edge|latest-stable)"
+    r"/(?P<repo>main|community|testing)/?\s*$")
+URL_VALIDA = re.compile(r"^https?://[A-Za-z0-9.-]+(?::\d+)?(?:/[A-Za-z0-9._~%+-]+)*$")
+
+# Medición: cuántos espejos se prueban a la vez, cuánto se espera a cada
+# uno y cuánto se baja de los mejores para medir la velocidad.
+A_LA_VEZ = 12
+ESPERA = 6
+INTENTOS = 2
+FINALISTAS = 5
+MUESTRA = 512 * 1024
+TOPE_MUESTRA = 12
+# Un índice más viejo que el más nuevo por más de esto: espejo atrasado.
+ATRASO = 24 * 3600
+
+
+# --- Lo que no necesita ventana (y se prueba en pruebas/espejo.sh) ----------
+
+def normalizar(url):
+    """La dirección de un espejo sin la barra final, o None si no vale."""
+    url = (url or "").strip().rstrip("/")
+    return url if URL_VALIDA.match(url) else None
+
+
+def leer_lineas(ruta=None):
+    try:
+        with open(ruta or REPOS, encoding="utf-8", errors="replace") as f:
+            return f.read().splitlines()
+    except OSError:
+        return []
+
+
+def lineas_alpine(lineas):
+    """Las líneas de Alpine (no comentadas), como coincidencias."""
+    salida = []
+    for linea in lineas:
+        if linea.lstrip().startswith("#"):
+            continue
+        m = LINEA_ALPINE.match(linea)
+        if m:
+            salida.append(m)
+    return salida
+
+
+def espejo_actual(lineas):
+    """El espejo de la primera línea de Alpine, o None."""
+    ms = lineas_alpine(lineas)
+    for m in ms:
+        if m.group("repo") == "main":
+            return m.group("base")
+    return ms[0].group("base") if ms else None
+
+
+def rama_de_alpine(lineas, release=None):
+    """La versión de Alpine que el equipo usa de verdad: la de sus
+    repositorios (es lo que apk descarga) o, si no tiene, la de
+    /etc/alpine-release (3.25.1 -> v3.25; 3.26_alpha... -> edge)."""
+    ms = lineas_alpine(lineas)
+    for m in ms:
+        if m.group("repo") == "main":
+            return m.group("rama")
+    if ms:
+        return ms[0].group("rama")
+    if release is None:
+        try:
+            with open(ALPINE, encoding="utf-8") as f:
+                release = f.readline().strip()
+        except OSError:
+            release = ""
+    if "_" in release:
+        return "edge"
+    m = re.match(r"^(\d+)\.(\d+)", release)
+    return "v%s.%s" % m.groups() if m else None
+
+
+def cambiar_espejo(lineas, nuevo):
+    """Las mismas líneas con el espejo nuevo en las de Alpine. La versión,
+    las etiquetas y todo lo demás quedan como estaban."""
+    salida = []
+    for linea in lineas:
+        m = None if linea.lstrip().startswith("#") else LINEA_ALPINE.match(linea)
+        if m:
+            linea = "%s%s/%s/%s" % (m.group("antes"), nuevo, m.group("rama"), m.group("repo"))
+        salida.append(linea)
+    return salida
+
+
+def lo_que_se_usa(lineas):
+    """(versión, repositorio) de cada línea de Alpine, sin repetir."""
+    vistos = []
+    for m in lineas_alpine(lineas):
+        par = (m.group("rama"), m.group("repo"))
+        if par not in vistos:
+            vistos.append(par)
+    return vistos
+
+
+def arquitectura():
+    if os.environ.get("LAZARO_ESPEJO_ARQ"):
+        return os.environ["LAZARO_ESPEJO_ARQ"]
+    try:
+        arq = subprocess.run(["apk", "--print-arch"], capture_output=True, text=True,
+                             timeout=10).stdout.strip()
+        if arq:
+            return arq
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return os.uname().machine
+
+
+def leer_lista(texto):
+    """Las direcciones de una lista de espejos (una por línea)."""
+    salida = []
+    for linea in (texto or "").splitlines():
+        url = normalizar(linea.split("#", 1)[0])
+        if url and url not in salida:
+            salida.append(url)
+    return salida
+
+
+def descargar_texto(url, espera=15):
+    pedido = urllib.request.Request(url, headers={"User-Agent": AGENTE})
+    with urllib.request.urlopen(pedido, timeout=espera) as r:
+        return r.read(1024 * 1024).decode("utf-8", "replace")
+
+
+def candidatos(actual=None, bajar=descargar_texto):
+    """La lista oficial de espejos; si no responde, la del espejo actual;
+    si tampoco, la de respaldo. Siempre con el actual y el principal."""
+    lista = []
+    fuentes = [LISTA] + (["%s/MIRRORS.txt" % actual] if actual else [])
+    for fuente in fuentes:
+        try:
+            lista = leer_lista(bajar(fuente))
+        except Exception:  # sin internet, lista caída, respuesta rara
+            lista = []
+        if len(lista) >= 3:
+            break
+    if len(lista) < 3:
+        lista = list(RESPALDO)
+    for url in (PRINCIPAL, actual):
+        url = normalizar(url)
+        if url and url not in lista:
+            lista.insert(0, url)
+    return lista
+
+
+def probar(url, cuanto, espera=ESPERA, tope=TOPE_MUESTRA):
+    """Pide los primeros bytes de un archivo. Devuelve (segundos hasta la
+    respuesta, bytes leídos, segundos leyendo, fecha del archivo o None).
+    Falla (excepción) si el espejo no responde o no tiene el archivo."""
+    pedido = urllib.request.Request(url, headers={
+        "User-Agent": AGENTE, "Range": "bytes=0-%d" % (cuanto - 1)})
+    t0 = time.monotonic()
+    with urllib.request.urlopen(pedido, timeout=espera) as r:
+        t1 = time.monotonic()
+        fecha = None
+        if r.headers.get("Last-Modified"):
+            try:
+                fecha = email.utils.parsedate_to_datetime(r.headers["Last-Modified"]).timestamp()
+            except (TypeError, ValueError, IndexError):
+                fecha = None
+        n = 0
+        while n < cuanto:
+            trozo = r.read(min(65536, cuanto - n))
+            if not trozo:
+                break
+            n += len(trozo)
+            if time.monotonic() - t1 > tope:
+                break
+        t2 = time.monotonic()
+    return t1 - t0, n, t2 - t1, fecha
+
+
+def indice(base, rama, arq, repo="main"):
+    return "%s/%s/%s/%s/APKINDEX.tar.gz" % (base, rama, repo, arq)
+
+
+def medir(espejos, rama, arq, avisar=None, parar=None, probador=probar):
+    """Mide los espejos y los devuelve ordenados, el mejor primero: una
+    lista de dicts {url, ms, kbs, fecha}. kbs es None si no se midió la
+    velocidad. Los que no responden, no tienen la versión o están
+    atrasados no aparecen."""
+    avisar = avisar or (lambda *a: None)
+    parar = parar or threading.Event()
+    hechos = [0]
+    candado = threading.Lock()
+
+    def respuesta(url):
+        mejor, fecha = None, None
+        for _i in range(INTENTOS):
+            if parar.is_set():
+                break
+            try:
+                t, _n, _l, f = probador(indice(url, rama, arq), 1024)
+            except Exception:  # no responde, no tiene la versión...
+                continue
+            mejor = t if mejor is None else min(mejor, t)
+            fecha = f or fecha
+        with candado:
+            hechos[0] += 1
+            avisar("respuesta", hechos[0], len(espejos))
+        return url, mejor, fecha
+
+    resultados = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=A_LA_VEZ) as grupo:
+        for url, t, fecha in grupo.map(respuesta, espejos):
+            if t is not None:
+                resultados.append({"url": url, "ms": int(t * 1000), "kbs": None, "fecha": fecha})
+    if parar.is_set():
+        return []
+    # Atrasados: su índice es bastante más viejo que el más nuevo. Si los
+    # demás dicen la fecha de su índice, el que no la dice tampoco se usa:
+    # no hay cómo saber si está al día.
+    fechas = [r["fecha"] for r in resultados if r["fecha"]]
+    if fechas:
+        nueva = max(fechas)
+        resultados = [r for r in resultados if r["fecha"] and nueva - r["fecha"] <= ATRASO]
+    resultados.sort(key=lambda r: r["ms"])
+    # Velocidad de los que mejor responden, de a uno.
+    finalistas = resultados[:FINALISTAS]
+    for i, r in enumerate(finalistas):
+        if parar.is_set():
+            return []
+        avisar("velocidad", i + 1, len(finalistas))
+        mejor = None
+        for repo in ("community", "main"):
+            try:
+                _t, n, seg, _f = probador(indice(r["url"], rama, arq, repo), MUESTRA)
+            except Exception:
+                continue
+            if n >= 64 * 1024:
+                mejor = int(n / 1024 / max(seg, 0.001))
+                break
+        r["kbs"] = mejor
+    medidos = sorted((r for r in finalistas if r["kbs"]), key=lambda r: -r["kbs"])
+    resto = [r for r in resultados if r not in medidos]
+    return medidos + resto
+
+
+# --- Cambiar el espejo (como administrador) -----------------------------------
+
+def escribir(ruta, lineas):
+    nuevo = ruta + ".lazaro-nuevo"
+    with open(nuevo, "w", encoding="utf-8") as f:
+        f.write("\n".join(lineas) + "\n")
+    os.chmod(nuevo, 0o644)
+    os.replace(nuevo, ruta)
+
+
+def actualizando():
+    """Sí si "Actualizar el sistema" está trabajando ahora."""
+    try:
+        with open(os.path.join(OCUPADO, "pid"), encoding="utf-8") as f:
+            os.kill(int(f.read().strip()), 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def aplicar(url, comprobar=True, probador=probar, espera=300):
+    """Pone el espejo. 0 si quedó, otro número si no (y no cambia nada).
+    Todo (leer la lista, cambiarla, apk update y volver atrás) se hace con
+    el candado de apk tomado, para no pisar a otro programa que esté
+    instalando o a otro cambio de espejo."""
+    url = normalizar(url)
+    if not url:
+        print(_("La dirección del espejo no es válida."), file=sys.stderr)
+        return 2
+    if actualizando():
+        print(_("Se está actualizando el sistema: cambia el espejo cuando termine."), file=sys.stderr)
+        return 75
+    try:
+        candado = open(CANDADO, "a")
+    except OSError:
+        candado = None
+    try:
+        if candado:
+            limite = time.monotonic() + espera
+            while True:
+                try:
+                    fcntl.flock(candado, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError:
+                    if time.monotonic() > limite:
+                        print(_("Otro programa está instalando paquetes: vuelve a intentar en un rato."),
+                              file=sys.stderr)
+                        return 75
+                    time.sleep(2)
+        # Pudo empezar mientras se esperaba el candado.
+        if actualizando():
+            print(_("Se está actualizando el sistema: cambia el espejo cuando termine."), file=sys.stderr)
+            return 75
+        return aplicar_con_candado(url, comprobar, probador)
+    finally:
+        if candado:
+            candado.close()
+
+
+def aplicar_con_candado(url, comprobar, probador):
+    lineas = leer_lineas()
+    usados = lo_que_se_usa(lineas)
+    if not usados:
+        print(_("%s no tiene repositorios de Alpine en internet: no se cambia nada.") % REPOS,
+              file=sys.stderr)
+        return 3
+    if comprobar:
+        arq = arquitectura()
+        for rama, repo in usados:
+            try:
+                probador(indice(url, rama, arq, repo), 1024, espera=20)
+            except Exception as e:
+                print(_("El espejo no tiene %s/%s (%s): no se cambia nada.") % (rama, repo, e),
+                      file=sys.stderr)
+                return 4
+    nuevas = cambiar_espejo(lineas, url)
+    if nuevas == lineas:
+        print("LAZARO-ESPEJO-OK %s" % url)
+        return 0
+    shutil.copy2(REPOS, REPOS + ANTES)
+    escribir(REPOS, nuevas)
+    orden = os.environ.get("LAZARO_ESPEJO_APK")
+    orden = shlex.split(orden) if orden is not None else ["apk", "update"]
+    if orden:
+        try:
+            p = subprocess.run(orden, capture_output=True, text=True, timeout=900)
+            fallo = p.returncode != 0
+            detalle = (p.stdout + p.stderr).strip()
+        except (OSError, subprocess.SubprocessError) as e:
+            fallo, detalle = True, str(e)
+        if fallo:
+            # Con el espejo nuevo apk no pudo: se vuelve a lo de antes.
+            escribir(REPOS, lineas)
+            print(_("apk no pudo leer el espejo nuevo; se dejó el anterior."), file=sys.stderr)
+            if detalle:
+                print(detalle[-600:], file=sys.stderr)
+            return 5
+    print("LAZARO-ESPEJO-OK %s" % url)
+    return 0
+
+
+def es_admin():
+    return os.geteuid() == 0 or bool(os.environ.get("LAZARO_ESPEJO_REPOS"))
+
+
+# --- Terminal -------------------------------------------------------------------
+
+def texto_velocidad(kbs):
+    if not kbs:
+        return "—"
+    if kbs >= 1024:
+        return "%.1f MB/s" % (kbs / 1024)
+    return "%d KB/s" % kbs
+
+
+def medir_en_terminal():
+    lineas = leer_lineas()
+    actual = espejo_actual(lineas)
+    rama = rama_de_alpine(lineas)
+    if not rama:
+        print(_("No se sabe qué versión de Alpine usa este equipo."), file=sys.stderr)
+        return None
+    arq = arquitectura()
+    espejos = candidatos(actual)
+    print(_("Alpine %s (%s): probando %d espejos…") % (rama, arq, len(espejos)), file=sys.stderr)
+
+    def avisar(fase, i, total):
+        if fase == "velocidad":
+            print(_("Midiendo la velocidad (%d de %d)…") % (i, total), file=sys.stderr)
+
+    resultados = medir(espejos, rama, arq, avisar)
+    for r in resultados:
+        marca = "  *" if r["url"] == actual else ""
+        print("%s\t%d ms\t%s%s" % (r["url"], r["ms"], texto_velocidad(r["kbs"]), marca))
+    return resultados
+
+
+# --- Ventana --------------------------------------------------------------------
+
+def orden_de_aplicar(url):
+    if os.environ.get("LAZARO_ESPEJO_ORDEN"):
+        return shlex.split(os.environ["LAZARO_ESPEJO_ORDEN"]) + [url]
+    return ["pkexec", os.path.abspath(__file__), "--aplicar", url]
+
+
+def ventana():
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf, GLib, Gtk
+    except (ImportError, ValueError):
+        print("Falta GTK 3 para Python (py3-gobject3): usa lazaro-espejo --medir", file=sys.stderr)
+        return 1
+
+    estado = {"parar": threading.Event(), "trabajando": False, "resultados": []}
+
+    def al_activar(app):
+        if app.get_windows():
+            app.get_windows()[0].present()
+            return
+        v = Gtk.ApplicationWindow(application=app, title=NOMBRE)
+        v.set_default_size(660, 480)
+        v.set_position(Gtk.WindowPosition.CENTER)
+        v.set_icon_name("network-server")
+
+        caja = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                       margin=24, margin_start=28, margin_end=28)
+        cab = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
+        for logo in LOGOS:
+            if os.path.isfile(logo):
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_size(logo, 72, 72)
+                    cab.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+                except GLib.Error:
+                    pass
+                break
+        textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, valign=Gtk.Align.CENTER)
+        titulo = Gtk.Label(xalign=0)
+        titulo.set_markup("<span size='x-large' weight='bold'>%s</span>" % GLib.markup_escape_text(NOMBRE))
+        explica = Gtk.Label(xalign=0, wrap=True, max_width_chars=64)
+        explica.set_text(_("Los programas y las actualizaciones se descargan de un espejo: una "
+                           "copia de Alpine en algún lugar del mundo. Aquí se prueba cuál "
+                           "descarga más rápido desde tu conexión."))
+        textos.pack_start(titulo, False, False, 0)
+        textos.pack_start(explica, False, False, 0)
+        cab.pack_start(textos, True, True, 0)
+        caja.pack_start(cab, False, False, 0)
+
+        actual_lbl = Gtk.Label(xalign=0, wrap=True)
+        actual_lbl.get_style_context().add_class("dim-label")
+        caja.pack_start(actual_lbl, False, False, 0)
+
+        barra = Gtk.ProgressBar(show_text=True)
+        barra.set_no_show_all(True)
+        caja.pack_start(barra, False, False, 0)
+
+        mensaje = Gtk.Label(xalign=0, wrap=True, max_width_chars=70)
+        mensaje.set_no_show_all(True)
+        caja.pack_start(mensaje, False, False, 0)
+
+        # url, servidor (texto), respuesta, velocidad
+        modelo = Gtk.ListStore(str, str, str, str)
+        lista = Gtk.TreeView(model=modelo)
+        for i, titulo_col in enumerate((_("Espejo"), _("Respuesta"), _("Velocidad")), start=1):
+            col = Gtk.TreeViewColumn(titulo_col, Gtk.CellRendererText(), text=i)
+            col.set_expand(i == 1)
+            lista.append_column(col)
+        rollo = Gtk.ScrolledWindow(min_content_height=180, shadow_type=Gtk.ShadowType.IN)
+        rollo.add(lista)
+        rollo.set_no_show_all(True)
+        caja.pack_start(rollo, True, True, 0)
+
+        botones = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        b_buscar = Gtk.Button(label=_("Buscar el más rápido"))
+        b_buscar.get_style_context().add_class("suggested-action")
+        b_usar = Gtk.Button(label=_("Usar el elegido"), no_show_all=True)
+        b_usar.get_style_context().add_class("suggested-action")
+        b_cerrar = Gtk.Button(label=_("Cerrar"))
+        botones.pack_end(b_cerrar, False, False, 0)
+        botones.pack_end(b_usar, False, False, 0)
+        botones.pack_end(b_buscar, False, False, 0)
+        caja.pack_end(botones, False, False, 0)
+        v.add(caja)
+
+        def mostrar_actual():
+            lineas = leer_lineas()
+            actual = espejo_actual(lineas)
+            rama = rama_de_alpine(lineas)
+            estado["actual"], estado["rama"] = actual, rama
+            if actual:
+                actual_lbl.set_text(_("Ahora usas: %s (Alpine %s)") % (actual, rama))
+            else:
+                actual_lbl.set_text(_("Este equipo todavía no tiene repositorios de Alpine en internet."))
+
+        def aviso(t):
+            mensaje.set_text(t)
+            mensaje.show()
+
+        def avance(fase, i, total):
+            def poner():
+                if fase == "respuesta":
+                    barra.set_fraction(0.7 * i / max(total, 1))
+                    barra.set_text(_("Probando espejos: %d de %d") % (i, total))
+                else:
+                    barra.set_fraction(0.7 + 0.3 * (i - 1) / max(total, 1))
+                    barra.set_text(_("Midiendo la velocidad: %d de %d") % (i, total))
+                return False
+            GLib.idle_add(poner)
+
+        def llenar():
+            modelo.clear()
+            for r in estado["resultados"][:15]:
+                nombre = r["url"]
+                if r["url"] == estado.get("actual"):
+                    nombre += "  " + _("(el que usas)")
+                modelo.append([r["url"], nombre, "%d ms" % r["ms"], texto_velocidad(r["kbs"])])
+
+        def mostrar(resultados):
+            estado["trabajando"] = False
+            b_buscar.set_sensitive(True)
+            b_buscar.set_label(_("Buscar otra vez"))
+            barra.hide()
+            modelo.clear()
+            if not resultados:
+                aviso(_("Ningún espejo respondió. Revisa la conexión a internet y vuelve a intentar."))
+                return False
+            estado["resultados"] = resultados
+            llenar()
+            rollo.show()
+            lista.show_all()
+            lista.get_selection().select_path(Gtk.TreePath.new_first())
+            if not resultados[0]["kbs"]:
+                aviso(_("No se pudo medir la velocidad de ningún espejo (la conexión está muy "
+                        "inestable). Están ordenados por lo que tardan en responder: mejor "
+                        "vuelve a buscar más tarde."))
+            elif resultados[0]["url"] == estado.get("actual"):
+                aviso(_("Ya usas el espejo más rápido. No hace falta cambiar nada."))
+            else:
+                aviso(_("El más rápido está primero y ya está elegido. Pulsa «Usar el elegido» "
+                        "para cambiar (pide tu contraseña)."))
+                b_usar.show()
+            return False
+
+        def buscar(_b=None):
+            if estado["trabajando"]:
+                return
+            if not estado.get("rama"):
+                aviso(_("No se sabe qué versión de Alpine usa este equipo."))
+                return
+            estado["trabajando"] = True
+            estado["parar"].clear()
+            b_buscar.set_sensitive(False)
+            b_usar.hide()
+            mensaje.hide()
+            barra.set_fraction(0)
+            barra.set_text(_("Buscando la lista de espejos…"))
+            barra.show()
+
+            def trabajo():
+                espejos = candidatos(estado.get("actual"))
+                resultados = medir(espejos, estado["rama"], arquitectura(), avance, estado["parar"])
+                if not estado["parar"].is_set():
+                    GLib.idle_add(mostrar, resultados)
+
+            threading.Thread(target=trabajo, daemon=True).start()
+
+        def usar(_b):
+            modelo_sel, it = lista.get_selection().get_selected()
+            if it is None:
+                return
+            url = modelo_sel[it][0]
+            b_usar.set_sensitive(False)
+            b_buscar.set_sensitive(False)
+            aviso(_("Cambiando el espejo y leyendo su lista de paquetes…"))
+
+            def trabajo():
+                try:
+                    p = subprocess.run(orden_de_aplicar(url), capture_output=True, text=True)
+                    rc, salida = p.returncode, (p.stderr or p.stdout).strip()
+                except OSError as e:
+                    rc, salida = 1, str(e)
+                GLib.idle_add(fin, rc, salida, url)
+
+            threading.Thread(target=trabajo, daemon=True).start()
+
+        def fin(rc, salida, url):
+            b_usar.set_sensitive(True)
+            b_buscar.set_sensitive(True)
+            if rc == 0:
+                mostrar_actual()
+                elegido = lista.get_selection().get_selected()[1]
+                camino = modelo.get_path(elegido) if elegido else None
+                llenar()
+                if camino:
+                    lista.get_selection().select_path(camino)
+                b_usar.hide()
+                aviso(_("Listo: ahora los programas y las actualizaciones se descargan de %s.") % url)
+            elif rc in (126, 127):
+                aviso(_("No se cambió: no se aceptó la contraseña."))
+            else:
+                aviso(_("No se pudo cambiar el espejo; sigue el de antes.") + "\n" + salida[-400:])
+            return False
+
+        def cerrar(*_a):
+            estado["parar"].set()
+            app.quit()
+
+        b_buscar.connect("clicked", buscar)
+        b_usar.connect("clicked", usar)
+        b_cerrar.connect("clicked", cerrar)
+        v.connect("delete-event", lambda *_a: cerrar() or False)
+        mostrar_actual()
+        v.show_all()
+
+    app = Gtk.Application(application_id=ID_APP)
+    app.connect("activate", al_activar)
+    return app.run([sys.argv[0]])
+
+
+def principal(args):
+    if not args or args == ["--ventana"]:
+        return ventana()
+    if args == ["--medir"]:
+        return 0 if medir_en_terminal() else 1
+    if args == ["--actual"]:
+        lineas = leer_lineas()
+        print("%s\t%s" % (espejo_actual(lineas) or "-", rama_de_alpine(lineas) or "-"))
+        return 0
+    if len(args) == 2 and args[0] == "--aplicar":
+        if not es_admin():
+            print("Hace falta ser administrador: doas lazaro-espejo --aplicar URL", file=sys.stderr)
+            return 1
+        return aplicar(args[1])
+    if args == ["--mejor"]:
+        if not es_admin():
+            print("Hace falta ser administrador: doas lazaro-espejo --mejor", file=sys.stderr)
+            return 1
+        resultados = medir_en_terminal()
+        if not resultados:
+            return 1
+        if not resultados[0]["kbs"]:
+            print(_("No se pudo medir la velocidad de ningún espejo: no se cambia nada."), file=sys.stderr)
+            return 1
+        return aplicar(resultados[0]["url"])
+    print("Uso: lazaro-espejo [--medir | --actual | --aplicar URL | --mejor]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(principal(sys.argv[1:]))
