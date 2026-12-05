@@ -38,8 +38,8 @@ con el `gcc` y `make` de Alpine sin cambios.
 ### A. Servidor gráfico glibc en un sysroot aislado (la elegida)
 
 Un sistema glibc mínimo en `/opt/lazaro-nvidia/raiz` con Xorg y el
-espacio de usuario de NVIDIA. LightDM (musl, del sistema) arranca ese Xorg
-en lugar del suyo. El escritorio (XFCE, MATE, IceWM), Firefox y el
+espacio de usuario de NVIDIA. LightDM o SDDM (musl, del sistema) arranca ese Xorg
+en lugar del suyo. El escritorio (XFCE, MATE, LXQt, IceWM), Firefox y el
 resto siguen siendo los programas musl de Alpine, que se conectan a Xorg
 por el socket `/tmp/.X11-unix`, como siempre. El protocolo X no sabe de
 libc.
@@ -198,7 +198,7 @@ kernel en uso, y `/lib/modules/$(uname -r)` tiene que tener `nvidia.ko`.
 - `/etc/lazaro-nvidia` dentro del sysroot guarda su versión: activarlo
   exige que el módulo del kernel sea la misma.
 
-### 4.3 Integración con LightDM, OpenRC y udev
+### 4.3 Integración con LightDM, SDDM, OpenRC y udev
 
 Los archivos están en `live/usr/share/lazaro/nvidia/` y los instala
 `lazaro-nvidia --activar`:
@@ -210,6 +210,7 @@ Los archivos están en `live/usr/share/lazaro/nvidia/` y los instala
 | `nvidia-persistenced.initd` | `/etc/init.d/nvidia-persistenced` | el demonio de persistencia del sysroot (se separa solo; se para por su archivo de PID) |
 | `60-lazaro-nvidia.rules` | `/etc/udev/rules.d/` | crea `/dev/nvidia*` al cargar los módulos (lo que haría `nvidia-modprobe`, que es glibc) |
 | `60-lazaro-nvidia.conf` | `/etc/lightdm/lightdm.conf.d/` | `xserver-command=/usr/libexec/lazaro/nvidia-raiz xorg` y `display-setup-script=... listo` |
+| `60-lazaro-nvidia-sddm.conf` | `/etc/sddm.conf.d/60-lazaro-nvidia.conf` | lo mismo para SDDM (LXQt): `ServerPath=/usr/libexec/lazaro/nvidia-xorg` y `DisplayCommand=/usr/libexec/lazaro/nvidia-listo`, enlaces a `nvidia-raiz` (SDDM no pasa argumentos propios); `nvidia-listo` corre después el `DisplayCommand` de `50-pantalla-inicio.conf` o el `Xsetup` de SDDM |
 
 - Montajes hacia el sysroot: `/dev`, `/dev/pts`, `/dev/shm`, `/proc`,
   `/sys`, `/run` (trae `/run/udev`, para que libinput encuentre teclado y
@@ -259,8 +260,8 @@ Con el paquete `nvidia-open-src` ya instalado (4.1) y `akms status` en
   «Sysroot de NVIDIA»).
 - `lazaro-instalar` (`paso_nvidia`, al terminar el escritorio) lo instala
   solo si `lazaro-nvidia --rama` dice `propietario` con `nvidia-open-src`
-  o `nvidia-470-src` y el escritorio es XFCE, MATE o IceWM (los que usan
-  LightDM; LXQt usa SDDM, que todavía no arranca el Xorg del sysroot). No
+  o `nvidia-470-src` y el escritorio es XFCE, MATE, LXQt o IceWM (los de
+  Xorg: LightDM, y SDDM en LXQt; los Wayland, ver 4.6). No
   lo hace si la live arrancó en modo gráfico seguro (`nomodeset` o
   `lazaro.nvidia=seguro`), salvo con la 470: las Kepler casi siempre
   necesitan ese modo en la live (nouveau las cuelga), y el controlador
@@ -277,8 +278,8 @@ Con el paquete `nvidia-open-src` ya instalado (4.1) y `akms status` en
   mismo arranque si el módulo no carga, si no es de la misma versión que
   el sysroot, si falta el sysroot o si el Xorg del sysroot no avisa en 2
   minutos que arrancó (`display-setup-script` de LightDM llama a
-  `nvidia-raiz listo`). En ese último caso para LightDM y
-  `nvidia-persistenced`, quita los módulos y vuelve a arrancar LightDM
+  `nvidia-raiz listo`). En ese último caso para la pantalla de inicio
+  (LightDM o SDDM) y `nvidia-persistenced`, quita los módulos y la vuelve a arrancar
   con el Xorg de Lázaro; si los módulos siguen en uso, `nouveau` entra en
   el arranque siguiente. Si `nouveau` sigue en la lista negra por otro
   lado (el modo gráfico seguro de `desktop-postinstall.sh`, el de las
@@ -308,6 +309,32 @@ Va después de Xorg. Mismo esquema: el compositor (Sway o labwc) se instala
 en el sysroot y lo arranca LightDM. Las aplicaciones musl dibujan por
 software y mandan buffers de memoria compartida, y las Flatpak usan la
 GPU.
+
+### 4.6 Escritorios Wayland (GNOME, Plasma, Sway, XFCE Wayland)
+
+Con Wayland, el compositor es el servidor gráfico y carga GBM y EGL de
+NVIDIA: tendría que ser glibc. KWin y Mutter no van solos (Qt o GTK, KDE
+Frameworks, plasmashell o gnome-shell de la misma versión), y GNOME y
+Plasma están dejando la sesión Xorg. Llevarlos al sysroot es llevar el
+escritorio entero, que la sección 2 descarta. Decisión (Julián,
+04-12-2026): con esos escritorios queda el controlador libre, y el
+instalador lo explica:
+
+- `lazaro-instalar` solo pone el oficial con XFCE, MATE, LXQt e IceWM.
+- `lazaro-recomendar` (pantalla «Escritorio» de Calamares, y
+  `lazaro-instalar-texto` con `OCULTOS` de `/run/lazaro/recomendacion`)
+  pregunta a `lazaro-nvidia --rama` qué le tocaría a la tarjeta:
+  - NVIDIA en modo seguro en la live (Kepler que nouveau cuelga,
+    GeForce 7 o anterior, desconocida): **oculta** GNOME, Plasma, Sway y
+    XFCE Wayland (irían a 640x480 con `llvmpipe`) y lo explica en el
+    escritorio recomendado.
+  - Maxwell, Pascal, Volta (rama 580): aviso fuerte en esos cuatro, porque
+    nouveau no sube la frecuencia.
+  - Kepler con nouveau funcionando: aviso de que va lento.
+  - Turing o posterior: nota de que usarán nouveau (NVK y Zink van bien:
+    OpenGL 4.6 y Vulkan 1.4 en la RTX 3060) y de que con XFCE, MATE o
+    LXQt tendría el oficial (solo en la Completa).
+- `pruebas/recomendacion.sh` cubre estos casos.
 
 ## 5. Criterios de la prueba (RTX 3060)
 
@@ -379,6 +406,12 @@ akms falla dentro del instalador como se espera y el instalador compila
 por su cuenta) y puso el espacio de usuario 470 del `.run` de la ISO en el
 sysroot. Tras reiniciar, sin pasos a mano: módulo 470.256.02 cargado,
 escritorio a 2560x1440 y sin vuelta atrás en `/var/log/lazaro-nvidia.log`.
+
+Flatpak (04-12-2026): `flatpak update` instaló solo
+`org.freedesktop.Platform.GL.nvidia-470-256-02` (lo eligió por el módulo
+cargado). GPU-Viewer de Flathub (runtime GNOME 51) ve OpenGL 4.6.0 NVIDIA
+470.256.02 con la GeForce GT 740 y Vulkan 1.2.175 de NVIDIA: el criterio 6
+pasa en la GT 740.
 
 ### RTX 3060 (GA106, Ampere), Alpine v3.24, kernel 6.18.65-0-lts
 
