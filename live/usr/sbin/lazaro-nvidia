@@ -19,6 +19,11 @@
 #        versión (la 470 de las Kepler: el sysroot de la ISO trae la
 #        actual). Sin ARCHIVO.run lo descarga de NVIDIA; siempre comprueba
 #        su suma SHA-512 antes de ejecutarlo.
+#   lazaro-nvidia --parches                     (como root)
+#        aplica al sysroot los parches de seguridad de Debian (stable con
+#        DEBIAN-security y DEBIAN-updates, sin cambiar de versión). Lo
+#        llama "Actualizar el sistema" (lazaro-actualizar-raiz). Sin
+#        sysroot no hace nada.
 #
 # Uso:
 #   lazaro-nvidia --rama                 la tarjeta de este equipo
@@ -251,6 +256,7 @@ desactivar() {
 # --- Espacio de usuario de otra versión -----------------------------------
 
 montado() { grep -q " $1 " "${LAZARO_PROC:-/proc}/mounts" 2>/dev/null; }
+en_raiz_nv() { ${LAZARO_CHROOT:-chroot} "$RAIZ_NV" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root "$@"; }
 
 espacio_usuario() { # VERSION [ARCHIVO.run]
 	ver="${1:-}"
@@ -279,7 +285,6 @@ espacio_usuario() { # VERSION [ARCHIVO.run]
 			puesto="$d $puesto"
 		fi
 	done
-	en_raiz_nv() { chroot "$RAIZ_NV" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root "$@"; }
 	# Primero se quita el que hay (el instalador lo haría solo, pero así
 	# no depende de su pregunta).
 	if [ -x "$RAIZ_NV/usr/bin/nvidia-uninstall" ]; then
@@ -305,11 +310,85 @@ espacio_usuario() { # VERSION [ARCHIVO.run]
 	echo "Espacio de usuario de NVIDIA $ver instalado en $RAIZ_NV."
 }
 
+# --- Parches de seguridad del sysroot -------------------------------------
+
+# Los repositorios de Debian del sysroot: la versión estable con sus
+# arreglos de seguridad (DEBIAN-security, que publica el equipo de
+# seguridad de Debian) y los de DEBIAN-updates. Nunca testing ni unstable:
+# un salto de glibc o de Mesa podría romper el Xorg de NVIDIA (decisión
+# de Julián, 5 de diciembre de 2026). nvidia/construir-raiz.sh pone los
+# mismos.
+fuentes_debian() { # VERSION_DEBIAN
+	echo "deb ${LAZARO_DEBIAN_ESPEJO:-http://deb.debian.org/debian} $1 main"
+	echo "deb ${LAZARO_DEBIAN_ESPEJO:-http://deb.debian.org/debian} $1-updates main"
+	echo "deb ${LAZARO_DEBIAN_SEGURIDAD:-http://deb.debian.org/debian-security} $1-security main"
+}
+
+parches() {
+	[ -n "$DESTINO" ] || [ "$(id -u)" -eq 0 ] || die "hay que ejecutarlo como root"
+	if [ ! -x "$RAIZ_NV/usr/bin/apt-get" ]; then
+		echo "No hay sysroot de NVIDIA: nada que actualizar."
+		return 0
+	fi
+	deb="$(sed -n 's/^DEBIAN=//p' "$RAIZ_NV/etc/lazaro-nvidia" 2>/dev/null)"
+	case "${deb:-trixie}" in
+		*[!a-z]*) die "versión de Debian desconocida en $RAIZ_NV/etc/lazaro-nvidia: $deb" ;;
+		testing|unstable|sid|experimental) die "el sysroot es de Debian $deb: solo se actualiza una versión estable" ;;
+	esac
+	deb="${deb:-trixie}"
+	# Los sysroots de antes de esto solo tenían "DEBIAN main".
+	mkdir -p "$RAIZ_NV/etc/apt/sources.list.d"
+	fuentes_debian "$deb" > "$RAIZ_NV/etc/apt/sources.list"
+	rm -f "$RAIZ_NV/etc/apt/sources.list.d/debian.sources"
+	# El resolv.conf del sysroot es el de cuando se armó (el CI de GitHub).
+	cp -L "${LAZARO_RESOLV:-/etc/resolv.conf}" "$RAIZ_NV/etc/resolv.conf" 2>/dev/null || true
+	# Lo justo para apt y dpkg. Si la pantalla de inicio de NVIDIA está
+	# corriendo, ya están montados: no se tocan.
+	puesto=""
+	for d in dev dev/pts proc; do
+		mkdir -p "$RAIZ_NV/$d"
+		if ! montado "$RAIZ_NV/$d"; then
+			mount -o bind "/$d" "$RAIZ_NV/$d" || die "no se pudo montar /$d en el sysroot"
+			puesto="$d $puesto"
+		fi
+	done
+	r=0
+	en_raiz_nv apt-get -q -o Acquire::Retries=3 update || r=$?
+	if [ "$r" = 0 ]; then
+		# upgrade, no full-upgrade: nunca quita paquetes. Los
+		# archivos de NVIDIA no son de ningún paquete: apt no los toca.
+		# Lo que está en uso (el Xorg de la pantalla de inicio) sigue con
+		# lo viejo hasta reiniciar.
+		# --with-new-pkgs: un parche que necesita una dependencia nueva no
+		# queda retenido (sigue sin quitar nada).
+		en_raiz_nv env DEBIAN_FRONTEND=noninteractive apt-get -q -y --with-new-pkgs \
+			-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade || r=$?
+	fi
+	en_raiz_nv apt-get clean >/dev/null 2>&1 || true
+	rm -rf "$RAIZ_NV"/var/lib/apt/lists/* 2>/dev/null || true
+	u=0
+	usuario_persistenced || u=1
+	for d in $puesto; do umount "$RAIZ_NV/$d" 2>/dev/null || umount -l "$RAIZ_NV/$d" 2>/dev/null || true; done
+	[ "$r" = 0 ] || die "no se pudieron aplicar los parches de Debian al sysroot (¿hay internet?)"
+	[ "$u" = 0 ] || die "no se pudo crear el usuario nvidia-persistenced en el sysroot (el demonio seguiría como root)"
+	echo "Sysroot de NVIDIA al día con los parches de seguridad de Debian $deb."
+}
+
+# nvidia-persistenced corre como este usuario, no como root (ver
+# nvidia-persistenced.initd). Los sysroots de antes no lo tenían.
+usuario_persistenced() {
+	grep -q '^nvidia-persistenced:' "$RAIZ_NV/etc/passwd" 2>/dev/null && return 0
+	en_raiz_nv useradd --system --no-create-home --home-dir /nonexistent \
+		--shell /usr/sbin/nologin nvidia-persistenced >/dev/null 2>&1 || true
+	grep -q '^nvidia-persistenced:' "$RAIZ_NV/etc/passwd" 2>/dev/null
+}
+
 case "${1:-}" in
 	--rama)
 		if [ $# -ge 2 ]; then decidir "$2" "${3:-no}"; else de_este_equipo; fi ;;
 	--activar) activar "${2:-}" ;;
 	--desactivar) desactivar ;;
 	--espacio-usuario) espacio_usuario "${2:-}" "${3:-}" ;;
-	*) echo "uso: $0 --rama [GENERACION [OPTIMUS]] | --activar [SYSROOT.tar.zst] | --desactivar | --espacio-usuario VERSION [ARCHIVO.run]" >&2; exit 2 ;;
+	--parches) parches ;;
+	*) echo "uso: $0 --rama [GENERACION [OPTIMUS]] | --activar [SYSROOT.tar.zst] | --desactivar | --espacio-usuario VERSION [ARCHIVO.run] | --parches" >&2; exit 2 ;;
 esac

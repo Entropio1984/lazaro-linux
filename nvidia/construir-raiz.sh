@@ -26,6 +26,7 @@ DIR="$(cd "$(dirname "$0")/.." && pwd)"
 NVIDIA_VERSION="$(sed -n 's/^VERSION_ACTUAL=//p' "$DIR/live/usr/sbin/lazaro-nvidia")"
 DEBIAN_SUITE="${DEBIAN_SUITE:-trixie}"
 DEBIAN_MIRROR="${DEBIAN_MIRROR:-http://deb.debian.org/debian}"
+DEBIAN_SEGURIDAD="${DEBIAN_SEGURIDAD:-http://deb.debian.org/debian-security}"
 SALIDA="$DIR/salida"
 SUMA_DADA=""
 
@@ -43,6 +44,14 @@ msg() { printf '\n==> %s\n' "$*"; }
 die() { echo "ERROR: $*" >&2; exit 1; }
 
 [ "$(id -u)" -eq 0 ] || die "hay que ejecutarlo como root"
+# Solo una versión estable por su nombre (trixie): con "stable" el
+# sysroot saltaría solo a la siguiente versión de Debian, y testing o
+# unstable cambian glibc y Mesa sin aviso (lazaro-nvidia --parches no los
+# actualiza).
+case "$DEBIAN_SUITE" in
+	stable|oldstable|testing|unstable|sid|experimental|*[!a-z]*|"")
+		die "DEBIAN_SUITE tiene que ser una versión estable por su nombre (por ejemplo trixie), no '$DEBIAN_SUITE'" ;;
+esac
 [ -n "$NVIDIA_VERSION" ] || die "no se encontró VERSION_ACTUAL en live/usr/sbin/lazaro-nvidia"
 for p in debootstrap wget zstd chroot; do
 	command -v "$p" >/dev/null 2>&1 || die "falta $p"
@@ -84,6 +93,37 @@ until debootstrap --variant=minbase --keyring="$LLAVERO" \
 done
 [ -x "$RAIZ/usr/bin/Xorg" ] || die "debootstrap terminó sin Xorg"
 
+msg "Parches de seguridad de Debian $DEBIAN_SUITE"
+# Stable con sus arreglos de seguridad y de -updates (los mismos
+# repositorios que pone lazaro-nvidia --parches en los equipos, que los
+# aplica con "Actualizar el sistema"). Nunca testing: un salto de glibc o
+# de Mesa podría romper el Xorg de NVIDIA.
+cat > "$RAIZ/etc/apt/sources.list" <<EOT
+deb $DEBIAN_MIRROR $DEBIAN_SUITE main
+deb $DEBIAN_MIRROR $DEBIAN_SUITE-updates main
+deb $DEBIAN_SEGURIDAD $DEBIAN_SUITE-security main
+EOT
+rm -f "$RAIZ/etc/apt/sources.list.d/debian.sources"
+for d in dev dev/pts proc sys; do
+	mkdir -p "$RAIZ/$d"
+	mount -o bind "/$d" "$RAIZ/$d"
+done
+intento=1
+until en_raiz apt-get -q -o Acquire::Retries=3 update &&
+	en_raiz env DEBIAN_FRONTEND=noninteractive apt-get -q -y --with-new-pkgs \
+		-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade; do
+	[ "$intento" -lt 3 ] || die "no se pudieron aplicar los parches de seguridad 3 veces"
+	intento=$((intento + 1))
+	sleep 10
+done
+# nvidia-persistenced no corre como root (nvidia-persistenced.initd).
+en_raiz useradd --system --no-create-home --home-dir /nonexistent \
+	--shell /usr/sbin/nologin nvidia-persistenced
+grep -q '^nvidia-persistenced:' "$RAIZ/etc/passwd" || die "no se creó el usuario nvidia-persistenced"
+# Lo que apt dejaría retenido (no debería haber nada: --with-new-pkgs).
+retenidos="$(en_raiz apt-get -s -q upgrade | sed -n 's/^Inst \([^ ]*\).*/\1/p')"
+[ -z "$retenidos" ] || die "quedaron parches sin aplicar: $retenidos"
+
 msg "Espacio de usuario de NVIDIA $NVIDIA_VERSION"
 url="https://us.download.nvidia.com/XFree86/Linux-x86_64/$NVIDIA_VERSION/NVIDIA-Linux-x86_64-$NVIDIA_VERSION.run"
 wget -q -c --timeout=30 --tries=10 --waitretry=5 -O "$TRABAJO/nvidia.run" "$url" \
@@ -100,10 +140,6 @@ echo "$suma  $TRABAJO/nvidia.run" | sha512sum -c - >/dev/null \
 	|| die "la suma SHA-512 de $url no es la esperada"
 echo "Suma SHA-512 comprobada."
 cp "$TRABAJO/nvidia.run" "$RAIZ/root/nvidia.run"
-for d in dev dev/pts proc sys; do
-	mkdir -p "$RAIZ/$d"
-	mount -o bind "/$d" "$RAIZ/$d"
-done
 en_raiz /bin/sh /root/nvidia.run --accept-license --ui=none --no-questions \
 	--no-kernel-module --no-install-libglvnd --no-x-check --no-nouveau-check \
 	--no-distro-scripts --no-systemd --no-rpms --no-backup \
