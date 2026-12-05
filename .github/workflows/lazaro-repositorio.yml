@@ -45,6 +45,8 @@ on:
       - "pruebas/kernel-arranque.sh"
       - "perfil/traer-nubes.sh"
       - ".github/workflows/lazaro-repositorio.yml"
+      # La versión de Alpine: con una nueva hace falta la Release repo-<versión>.
+      - "config.env"
   pull_request:
     paths:
       - "kernel/**"
@@ -60,6 +62,8 @@ on:
       - "pruebas/kernel-arranque.sh"
       - "perfil/traer-nubes.sh"
       - ".github/workflows/lazaro-repositorio.yml"
+      # La versión de Alpine: con una nueva hace falta la Release repo-<versión>.
+      - "config.env"
   schedule:
     - cron: "41 4 * * *"
   workflow_dispatch:

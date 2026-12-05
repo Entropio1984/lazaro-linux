@@ -68,6 +68,16 @@ case "$MODO" in bios|uefi) ;; *) echo "Modo inválido: $MODO (usa bios o uefi)" 
 
 KVM=""
 [ -w /dev/kvm ] && KVM="-enable-kvm -cpu host"
+# Sin AMX en la máquina virtual: los equipos de GitHub Actions son Xeon
+# con AMX, que ningún PC de escritorio tiene. Con AMX el kernel 7.3 de
+# Alpine 3.25 pide una pila de señales más grande que la que reserva
+# objtool con musl (SIGSTKSZ, 8 KiB): falla con "sigaltstack failed: Out
+# of memory" y akms no puede compilar ningún módulo (broadcom-wl,
+# NVIDIA). El kernel Lázaro trae objtool arreglado (kernel/objtool-pila.sh),
+# pero el sistema instalado compila con el de linux-lts-dev de Alpine.
+if [ -n "$KVM" ] && grep -qw amx_tile /proc/cpuinfo 2>/dev/null; then
+	KVM="$KVM,-amx-tile,-amx-int8,-amx-bf16"
+fi
 MEM="${MEM:-4096}"
 QEMU=qemu-system-x86_64
 # ISO de 32 bits (nombre *-x86.iso): una máquina con procesador de 32

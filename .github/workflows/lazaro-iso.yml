@@ -200,6 +200,14 @@ jobs:
           for f in salida/*.iso; do
             b=$(stat -c %s "$f")
             echo "$f: $((b / 1048576)) MB"
+            # Qué ocupa más (para recortar si se acerca a los 2 GB): por
+            # carpeta y los 40 archivos más grandes, en MB.
+            7z l -slt "$f" 2>/dev/null | awk -F' = ' '
+              /^Path = / { p = $2 } /^Size = / { s = $2 + 0
+                if (p ~ /\//) { d = p; sub(/\/[^\/]*$/, "", d); t[d] += s }
+                printf "%8.1f %s\n", s / 1048576, p > "/tmp/archivos-iso" }
+              END { for (d in t) if (t[d] > 5 * 1048576) printf "%8.1f %s/\n", t[d] / 1048576, d }' | sort -rn || true
+            sort -rn /tmp/archivos-iso 2>/dev/null | head -n 40 || true
             if [ "$b" -ge 2147483648 ]; then
               echo "::error::La ISO pesa 2 GB o más y GitHub no la aceptaría en la descarga."
               exit 1
@@ -445,6 +453,14 @@ jobs:
           for f in salida/*.iso; do
             b=$(stat -c %s "$f")
             echo "$f: $((b / 1048576)) MB"
+            # Qué ocupa más (para recortar si se acerca a los 2 GB): por
+            # carpeta y los 40 archivos más grandes, en MB.
+            7z l -slt "$f" 2>/dev/null | awk -F' = ' '
+              /^Path = / { p = $2 } /^Size = / { s = $2 + 0
+                if (p ~ /\//) { d = p; sub(/\/[^\/]*$/, "", d); t[d] += s }
+                printf "%8.1f %s\n", s / 1048576, p > "/tmp/archivos-iso" }
+              END { for (d in t) if (t[d] > 5 * 1048576) printf "%8.1f %s/\n", t[d] / 1048576, d }' | sort -rn || true
+            sort -rn /tmp/archivos-iso 2>/dev/null | head -n 40 || true
             if [ "$b" -ge 2147483648 ]; then
               echo "::error::La ISO pesa 2 GB o más y GitHub no la aceptaría en la descarga."
               exit 1

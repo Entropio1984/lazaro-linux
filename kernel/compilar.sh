@@ -65,6 +65,19 @@ msg "linux-lazaro $pkgver-r$pkgrel (linux-lts $pkgver-r$pkgrel_alpine de Alpine 
 	echo
 	cat "$LAZARO_DIR/kernel/lazaro.fragment"
 } > "$K/lazaro.$ALPINE_ARCH.config"
+# objtool con musl en procesadores con AMX: ver kernel/objtool-pila.sh.
+if grep -q '^prepare() {' "$K/APKBUILD"; then
+	sed -i 's/^prepare() {/_prepare_alpine() {/' "$K/APKBUILD"
+else
+	printf '\n_prepare_alpine() {\n\tdefault_prepare\n}\n' >> "$K/APKBUILD"
+fi
+cat >> "$K/APKBUILD" <<'FIN'
+
+prepare() {
+	_prepare_alpine
+	sh /src/kernel/objtool-pila.sh "$srcdir"
+}
+FIN
 chown -R constructor:abuild "$K"
 
 cd "$K"
@@ -76,6 +89,7 @@ REGISTRO="$CASA/abuild-kernel.log"
 if ! su constructor -c "cd $K && FLAVOR=lazaro REPODEST=$REPO abuild -r" > "$REGISTRO" 2>&1; then
 	echo "Últimas líneas útiles de la compilación:" >&2
 	sed -n '/Uninstalling dependencies/q;p' "$REGISTRO" | tail -n 80 >&2
+	grep -A 40 '^objtool-pila: antes' "$REGISTRO" | grep '^objtool-pila\|^[0-9]*:' >&2 || true
 	die "falló la compilación del kernel"
 fi
 tail -n 5 "$REGISTRO"

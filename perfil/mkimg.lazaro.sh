@@ -242,6 +242,14 @@ LAZARO_EXTRAS="fastfetch btop vlc vlc-qt libreoffice libreoffice-lang-es
 	flatpak font-liberation font-liberation-sans-narrow font-noto
 	font-noto-emoji usbutils xrandr libcap-setcap"
 
+# LibreOffice (unos 160 MB con libreoffice-lang-es): en la Ligera de 64
+# bits se descarga al marcarlo, para que la ISO entre en 2 GB desde
+# Alpine 3.25 (2097 MB con él). La Completa y la de 32 bits lo traen.
+if [ "$LAZARO_ARCH" != x86 ] && [ "${LAZARO_EDICION:-ligera}" != completa ]; then
+	# shellcheck disable=SC2086
+	LAZARO_EXTRAS="$(echo " "$LAZARO_EXTRAS" " | sed 's/ libreoffice libreoffice-lang-es / /')"
+fi
+
 # 32 bits: sin Flatpak (Flathub no publica aplicaciones de 32 bits). Van
 # los dos navegadores: NetSurf se instala siempre y Firefox es una
 # casilla de "Software adicional". Sin VLC: mpv ya reproduce video y
