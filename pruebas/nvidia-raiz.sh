@@ -112,11 +112,34 @@ printf '[X11]\nDisplayCommand=%s\n' "$TMP/aplicar-sddm" > "$TMP/sddm.conf.d/50-p
 ln -sf "$PROG" "$TMP/bin/nvidia-listo"
 : > "$TMP/intentos"
 n=$((n + 1))
-if LAZARO_NVIDIA_ESTADO="$TMP/intentos" LAZARO_SDDM_CONF="$TMP/sddm.conf.d" sh "$TMP/bin/nvidia-listo" \
+if LAZARO_NVIDIA_ESTADO="$TMP/intentos" LAZARO_SDDM_CONF="$TMP/sddm.conf.d" LAZARO_SDDM_PRINCIPAL="$TMP/sddm.conf" sh "$TMP/bin/nvidia-listo" \
 	&& [ ! -e "$TMP/intentos" ] && [ -e "$TMP/aplicado-sddm" ]; then
 	echo "ok   $n nvidia-listo (SDDM): borra los intentos y corre el de pantalla-inicio"
 else
 	echo "FALLO $n nvidia-listo (SDDM)" >&2; fallos=$((fallos + 1))
+fi
+# Un DisplayCommand propio en /etc/sddm.conf (que va después de
+# sddm.conf.d) también se corre; el de 60-lazaro-nvidia.conf no cuenta.
+printf '#!/bin/sh\n: > "%s/aplicado-propio"\n' "$TMP" > "$TMP/aplicar-propio"; chmod +x "$TMP/aplicar-propio"
+printf '[X11]\nServerPath=/x\nDisplayCommand=/usr/libexec/lazaro/nvidia-listo\n' > "$TMP/sddm.conf.d/60-lazaro-nvidia.conf"
+printf '[Autologin]\nUser=a\n[X11]\nDisplayCommand = %s\n[Wayland]\nDisplayCommand=/no\n' "$TMP/aplicar-propio" > "$TMP/sddm.conf"
+rm -f "$TMP/aplicado-sddm"; : > "$TMP/intentos"
+n=$((n + 1))
+if LAZARO_NVIDIA_ESTADO="$TMP/intentos" LAZARO_SDDM_CONF="$TMP/sddm.conf.d" LAZARO_SDDM_PRINCIPAL="$TMP/sddm.conf" \
+	sh "$TMP/bin/nvidia-listo" && [ -e "$TMP/aplicado-propio" ] && [ ! -e "$TMP/aplicado-sddm" ]; then
+	echo "ok   $n nvidia-listo (SDDM): corre el DisplayCommand de /etc/sddm.conf"
+else
+	echo "FALLO $n nvidia-listo (SDDM) con DisplayCommand propio" >&2; fallos=$((fallos + 1))
+fi
+# Sin otro DisplayCommand que el nuestro: el Xsetup de SDDM (aquí no
+# existe, así que solo borra los intentos y no se llama a sí mismo).
+rm -f "$TMP/sddm.conf" "$TMP/sddm.conf.d/50-pantalla-inicio.conf"; : > "$TMP/intentos"
+n=$((n + 1))
+if LAZARO_NVIDIA_ESTADO="$TMP/intentos" LAZARO_SDDM_CONF="$TMP/sddm.conf.d" LAZARO_SDDM_PRINCIPAL="$TMP/sddm.conf" \
+	timeout 10 sh "$TMP/bin/nvidia-listo" && [ ! -e "$TMP/intentos" ]; then
+	echo "ok   $n nvidia-listo (SDDM): sin otro DisplayCommand, no se llama a sí mismo"
+else
+	echo "FALLO $n nvidia-listo (SDDM) sin otro DisplayCommand" >&2; fallos=$((fallos + 1))
 fi
 # nvidia-xorg: es "nvidia-raiz xorg"; sin sysroot falla con ese mensaje.
 ln -sf "$PROG" "$TMP/bin/nvidia-xorg"

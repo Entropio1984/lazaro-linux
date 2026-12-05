@@ -48,11 +48,14 @@ lazaro_nvidia() {
 	return 1
 }
 
-# La pantalla de inicio que arranca en el sistema: LightDM (XFCE, MATE,
-# IceWM) o SDDM (LXQt).
+# La pantalla de inicio del sistema: LightDM (XFCE, MATE, IceWM) o SDDM
+# (LXQt). Primero la que está corriendo (si hubiera dos en el nivel
+# default, la que de verdad tiene el Xorg), después la del nivel default.
 pantalla_inicio() {
-	for s in lightdm sddm display-manager; do
-		[ -e "/etc/runlevels/default/$s" ] && { echo "$s"; return 0; }
+	for d in /run/openrc/started /etc/runlevels/default; do
+		for s in sddm lightdm display-manager; do
+			[ -e "$d/$s" ] && { echo "$s"; return 0; }
+		done
 	done
 	echo lightdm
 }
@@ -148,7 +151,18 @@ start() {
 		[ -f "$ESTADO" ] && [ "$(cat "$ESTADO.vigia" 2>/dev/null)" = "$marca" ] || exit 0
 		rm -f "$ESTADO.vigia"
 		dm="$(pantalla_inicio)"
+		# Otra vez justo antes de parar: el Xorg pudo avisar en este
+		# momento (nvidia-raiz listo borra $ESTADO).
+		[ -f "$ESTADO" ] || exit 0
 		rc_limpio "$dm" stop || true
+		# Y después de parar: si avisó mientras se paraba, el Xorg de
+		# NVIDIA sí funciona; se vuelve a arrancar la pantalla de inicio
+		# tal como estaba, sin volver atrás.
+		if [ ! -f "$ESTADO" ]; then
+			anotar "el Xorg de NVIDIA avisó justo al vencer la espera: se sigue con NVIDIA"
+			rc_limpio "$dm" start || true
+			exit 0
+		fi
 		rc_limpio nvidia-persistenced stop || true
 		volver_a_nouveau "el Xorg de NVIDIA no arrancó en $ESPERA_XORG s"
 		lsmod 2>/dev/null | grep -q '^nvidia ' && anotar "los módulos de NVIDIA siguen en uso: nouveau entra en el próximo arranque"

@@ -43,6 +43,7 @@ SALIDA="${LAZARO_RECOMENDACION:-/run/lazaro/recomendacion}"
 ORIGINAL="$(dirname "$SALIDA")/calamares-original"
 VERSION_ENV="${LAZARO_VERSION_ENV:-/usr/share/lazaro/version.env}"
 NVIDIA_PROG="${LAZARO_NVIDIA_PROG:-lazaro-nvidia}"
+CMDLINE="${LAZARO_CMDLINE:-/proc/cmdline}"
 
 ESCRITORIOS_PESADOS="gnome plasma sway xfce-wayland"
 # 32 GB tal como lo anuncia el fabricante (un disco "de 32 GB" trae algo
@@ -234,6 +235,11 @@ fi
 nv_oficial=no
 if [ "$nv_ctl" = propietario ] && [ "$edicion" = completa ]; then
 	case "$nv_rama" in actual|470) nv_oficial=si ;; esac
+	# Si la live arrancó en modo gráfico seguro, el instalador solo pone
+	# la 470 (paso_nvidia en lazaro-instalar): las demás quedan con nouveau.
+	if [ "$nv_rama" != 470 ] && grep -qwE 'nomodeset|lazaro\.nvidia=seguro' "$CMDLINE" 2>/dev/null; then
+		nv_oficial=no
+	fi
 fi
 ocultos=""
 nv_aviso=""

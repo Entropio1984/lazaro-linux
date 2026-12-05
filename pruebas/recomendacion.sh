@@ -26,7 +26,7 @@ fallo() {
 #   GENERACION (opcional): la de la NVIDIA (moderna, kepler, pascal...)
 #   EDICION (opcional): ligera (por omisión) o completa
 caso() {
-	nombre="$1"; mb="$2"; drv="$3"; nv="$4"; gb="$5"; gen="${6:-}"; edicion="${7:-ligera}"
+	nombre="$1"; mb="$2"; drv="$3"; nv="$4"; gb="$5"; gen="${6:-}"; edicion="${7:-ligera}"; cmdline="${8:-}"
 	d="$TMP/$nombre"
 	mkdir -p "$d/sys/class/drm" "$d/sys/bus/pci/drivers/$drv" "$d/sys/devices/pci0/0000:00:02.0" \
 		"$d/sys/block/sda" "$d/sys/block/sdb" "$d/sys/block/loop0" "$d/calamares"
@@ -43,6 +43,7 @@ caso() {
 	printf 'DECISION=%s\nMOTIVO=generacion\nGENERACION=%s\nGENERACIONES="%s"\nOPTIMUS=no\n' \
 		"$nv" "${gen:-ninguna}" "$gen" > "$d/graficas"
 	echo "LAZARO_EDICION=$edicion" > "$d/version.env"
+	echo "$cmdline" > "$d/cmdline"
 	cp "$CONF/packagechooser-escritorio.conf" "$CONF/netinstall.conf" "$d/calamares/"
 	# Dos veces: la segunda no debe acumular cambios.
 	for _vez in 1 2; do
@@ -50,7 +51,7 @@ caso() {
 			LAZARO_GRAFICAS="$d/graficas" LAZARO_CALAMARES="$d/calamares" \
 			LAZARO_RECOMENDACION="$d/run/recomendacion" LAZARO_VERSION_ENV="$d/version.env" \
 			LAZARO_NVIDIA_PROG="$DIR/live/usr/sbin/lazaro-nvidia" LAZARO_ARCH=x86_64 \
-			LAZARO_CPUINFO=/dev/null LAZARO_CMDLINE=/dev/null sh "$PROG" > "$d/salida"
+			LAZARO_CPUINFO=/dev/null LAZARO_CMDLINE="$d/cmdline" sh "$PROG" > "$d/salida"
 	done
 	ESC="$d/calamares/packagechooser-escritorio.conf"
 	NET="$d/calamares/netinstall.conf"
@@ -123,6 +124,18 @@ caso gt740-modo-seguro 3800 simpledrm seguro 500 kepler completa
 espera xfce no true
 ocultos si
 grep -q 'Con XFCE, MATE o LXQt se instala el controlador oficial' "$ESC" || fallo "no dice que con XFCE, MATE o LXQt tendría el oficial"
+
+# Una RTX con la live en modo gráfico seguro: el instalador deja nouveau
+# (solo la 470 se instala desde el modo seguro), así que no se promete.
+caso rtx3060-modo-seguro 32000 simpledrm seguro 1000 moderna completa "quiet nomodeset"
+espera xfce si true
+ocultos si
+if grep -q 'controlador oficial' "$ESC"; then fallo "desde el modo seguro una RTX no recibe el oficial"; fi
+caso rtx3060-nvidia-seguro 32000 nouveau seguro 1000 moderna completa "lazaro.nvidia=seguro"
+ocultos si
+if grep -q 'controlador oficial' "$ESC"; then fallo "con lazaro.nvidia=seguro una RTX no recibe el oficial"; fi
+caso gt740-nomodeset 3800 simpledrm seguro 500 kepler completa "nomodeset"
+grep -q 'Con XFCE, MATE o LXQt se instala el controlador oficial' "$ESC" || fallo "la 470 sí se instala desde el modo seguro"
 ocultos_esperados=no
 
 caso gt740-nouveau-completa 8000 nouveau activa 500 kepler completa
