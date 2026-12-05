@@ -406,7 +406,12 @@ idioma_sesion() {
 		if [ "$pdm" = sddm ]; then
 			# Como al cerrar sesión: SDDM vuelve a su pantalla de
 			# inicio (sin "Relogin" no entra sola de nuevo).
-			loginctl terminate-user prueba >/dev/null 2>&1
+			# Con tiempo límite y anotado: con Alpine 3.25 la prueba de
+			# Plasma se quedó dos veces sin salida justo aquí.
+			echo "LAZARO-CERRANDO-SESION"
+			timeout 30 loginctl terminate-user prueba >/dev/null 2>&1 \
+				|| echo "LAZARO-CERRAR-SESION-NO $?"
+			echo "LAZARO-SESION-CERRADA"
 		else
 			rc-service lightdm restart >/dev/null 2>&1
 		fi
@@ -421,6 +426,7 @@ idioma_sesion() {
 		while [ "$modo" != 800x600 ] && [ $t -lt 120 ]; do
 			sleep 3
 			t=$((t + 3))
+			[ $((t % 30)) -ne 0 ] || echo "LAZARO-ESPERANDO-PANTALLA $t s: $(ps -eo args | grep -cE '[X]org|[s]ddm-greeter') procesos"
 			x="$(ps -eo pid,args | awk -v viejos="$viejos" '/[X]org/ && index(viejos, " " $1 " ") == 0 { for (i = 3; i <= NF; i++) { if ($i ~ /^:[0-9]+$/) d = $i; if ($i == "-auth") a = $(i + 1) } } END { print d, a }')"
 			pantalla="${x%% *}"
 			rm -f "$llave"
