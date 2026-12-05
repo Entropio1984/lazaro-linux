@@ -888,6 +888,35 @@ que existiera esta ventana, el botón de la Bienvenida ya la usa; el del
 menú la usará cuando ese equipo se reinstale o se le vuelva a pasar el
 script.
 
+### Espejo más rápido
+
+Los programas y las actualizaciones se descargan de un **espejo**: una
+copia de Alpine en algún lugar del mundo. El de fábrica
+(`dl-cdn.alpinelinux.org`) suele ir bien, pero con un wifi malo o desde
+algunos países otro puede descargar bastante más rápido. **Espejo más
+rápido** (en la Bienvenida, *Primeros pasos*) los prueba y usa el mejor:
+
+1. Pulsa **Buscar el más rápido**. Tarda uno o dos minutos.
+2. Sale la lista con el más rápido primero, ya elegido. Pulsa **Usar el
+   elegido** y escribe tu contraseña.
+
+Cómo elige: prueba cada espejo de la lista oficial dos veces con la
+versión de Alpine que usa tu equipo (descarta los que no la tienen o
+están atrasados) y, a los cinco que mejor responden, les mide la
+velocidad bajando medio mega de cada uno, de a uno. Al cambiar solo
+toca las líneas de Alpine de `/etc/apk/repositories`: la versión, el
+repositorio de Lázaro y lo demás quedan igual. Si `apk update` falla
+con el espejo nuevo, vuelve solo al anterior; la lista de antes queda en
+`/etc/apk/repositories.lazaro-espejo-antes`.
+
+Con la terminal:
+
+```sh
+lazaro-espejo --medir             # mide y muestra la lista, sin cambiar nada
+doas lazaro-espejo --mejor        # mide y usa el más rápido
+doas lazaro-espejo --aplicar https://dl-cdn.alpinelinux.org/alpine   # volver al de fábrica
+```
+
 ### Actualizaciones de las herramientas
 
 Las herramientas de Lázaro (Afinador, Controladores, Diagnóstico y el
@@ -1335,7 +1364,9 @@ tiene su propia prueba, `pruebas/afinador.sh`, con un portátil viejo, un
 equipo nuevo y uno sin escritorio simulados (qué ajustes elige y que
 aplicar y deshacer dejen GRUB como estaba); en las instalaciones de QEMU
 se comprueba además que el sistema arranca con `preempt=full` y con la
-protección de memoria puesta. `pruebas/traducciones.sh` revisa que las
+protección de memoria puesta. `pruebas/espejo.sh` prueba el Espejo más rápido con espejos de mentira
+(que solo cambie las líneas de Alpine y que vuelva atrás si falla).
+`pruebas/traducciones.sh` revisa que las
 traducciones de las herramientas estén completas y que los programas
 las encuentren según el idioma.
 

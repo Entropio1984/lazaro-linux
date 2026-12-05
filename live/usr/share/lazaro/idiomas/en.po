@@ -1501,3 +1501,105 @@ msgstr "The permissions service (polkit) no longer shows as failed at startup wi
 
 msgid "El servicio de NVIDIA que mantiene lista la tarjeta ya no corre como administrador"
 msgstr "The NVIDIA service that keeps the card ready no longer runs as administrator"
+
+msgid "Espejo más rápido"
+msgstr "Fastest mirror"
+
+msgid "La dirección del espejo no es válida."
+msgstr "The mirror address is not valid."
+
+msgid "No se sabe qué versión de Alpine usa este equipo."
+msgstr "Could not tell which Alpine version this computer uses."
+
+msgid "Alpine %s (%s): probando %d espejos…"
+msgstr "Alpine %s (%s): testing %d mirrors…"
+
+msgid "Los programas y las actualizaciones se descargan de un espejo: una copia de Alpine en algún lugar del mundo. Aquí se prueba cuál descarga más rápido desde tu conexión."
+msgstr "Programs and updates are downloaded from a mirror: a copy of Alpine somewhere in the world. This tests which one downloads fastest over your connection."
+
+msgid "%s no tiene repositorios de Alpine en internet: no se cambia nada."
+msgstr "%s has no Alpine repositories on the internet: nothing is changed."
+
+msgid "apk no pudo leer el espejo nuevo; se dejó el anterior."
+msgstr "apk could not read the new mirror; the previous one was kept."
+
+msgid "Espejo"
+msgstr "Mirror"
+
+msgid "Respuesta"
+msgstr "Response"
+
+msgid "Velocidad"
+msgstr "Speed"
+
+msgid "Buscar el más rápido"
+msgstr "Find the fastest"
+
+msgid "Usar el elegido"
+msgstr "Use the selected one"
+
+msgid "Buscar otra vez"
+msgstr "Search again"
+
+msgid "Buscando la lista de espejos…"
+msgstr "Getting the list of mirrors…"
+
+msgid "Cambiando el espejo y leyendo su lista de paquetes…"
+msgstr "Changing the mirror and reading its package list…"
+
+msgid "Midiendo la velocidad (%d de %d)…"
+msgstr "Measuring speed (%d of %d)…"
+
+msgid "Este equipo todavía no tiene repositorios de Alpine en internet."
+msgstr "This computer has no Alpine repositories on the internet yet."
+
+msgid "Ningún espejo respondió. Revisa la conexión a internet y vuelve a intentar."
+msgstr "No mirror answered. Check the internet connection and try again."
+
+msgid "Ya usas el espejo más rápido. No hace falta cambiar nada."
+msgstr "You already use the fastest mirror. Nothing needs to change."
+
+msgid "El más rápido está primero y ya está elegido. Pulsa «Usar el elegido» para cambiar (pide tu contraseña)."
+msgstr "The fastest one is first and already selected. Press “Use the selected one” to switch (it asks for your password)."
+
+msgid "Ahora usas: %s (Alpine %s)"
+msgstr "Currently using: %s (Alpine %s)"
+
+msgid "(el que usas)"
+msgstr "(current)"
+
+msgid "Listo: ahora los programas y las actualizaciones se descargan de %s."
+msgstr "Done: programs and updates now download from %s."
+
+msgid "No se cambió: no se aceptó la contraseña."
+msgstr "Not changed: the password was not accepted."
+
+msgid "El espejo no tiene %s/%s (%s): no se cambia nada."
+msgstr "The mirror does not have %s/%s (%s): nothing is changed."
+
+msgid "Probando espejos: %d de %d"
+msgstr "Testing mirrors: %d of %d"
+
+msgid "Midiendo la velocidad: %d de %d"
+msgstr "Measuring speed: %d of %d"
+
+msgid "No se pudo cambiar el espejo; sigue el de antes."
+msgstr "Could not change the mirror; the previous one is still in use."
+
+msgid "Probar"
+msgstr "Test"
+
+msgid "Prueba desde qué servidor de Alpine se descargan más rápido los programas y las actualizaciones con tu conexión, y lo usa."
+msgstr "Tests which Alpine server downloads programs and updates fastest over your connection, and uses it."
+
+msgid "Se está actualizando el sistema: cambia el espejo cuando termine."
+msgstr "The system is being updated: change the mirror when it finishes."
+
+msgid "No se pudo medir la velocidad de ningún espejo: no se cambia nada."
+msgstr "The speed of no mirror could be measured: nothing is changed."
+
+msgid "No se pudo medir la velocidad de ningún espejo (la conexión está muy inestable). Están ordenados por lo que tardan en responder: mejor vuelve a buscar más tarde."
+msgstr "The speed of no mirror could be measured (the connection is very unstable). They are sorted by how long they take to answer: better search again later."
+
+msgid "Otro programa está instalando paquetes: vuelve a intentar en un rato."
+msgstr "Another program is installing packages: try again in a while."

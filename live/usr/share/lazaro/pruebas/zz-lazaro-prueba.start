@@ -431,11 +431,13 @@ idioma_sesion() {
 			pid_x="${x%% *}"
 			x="${x#* }"
 			pantalla="${x%% *}"
-			# SDDM arranca Xorg con -displayfd, sin ":N": la pantalla
-			# sale del archivo de bloqueo con su PID. Antes se suponía
-			# :0, y si el Xorg de la sesión que se cerró todavía tenía :0,
-			# el saludo quedaba en :1 y nunca se encontraba (Plasma,
-			# diciembre de 2026).
+			# SDDM arranca Xorg con -displayfd, sin ":N": si hay un
+			# archivo de bloqueo con su PID, la pantalla sale de ahí; si
+			# no, se supone :0. (Con Plasma y Alpine 3.25 la prueba a
+			# veces no encuentra el saludo al cerrar sesión: el Xorg
+			# nuevo de SDDM queda en marcha sin abrir su pantalla ni
+			# lanzar sddm-greeter. Causa todavía sin encontrar,
+			# diciembre de 2026.)
 			if [ -z "$pantalla" ] && [ -n "$pid_x" ]; then
 				for b in /tmp/.X[0-9]*-lock; do
 					[ "$(tr -d ' \n' < "$b" 2>/dev/null)" = "$pid_x" ] || continue
