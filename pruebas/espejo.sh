@@ -30,7 +30,9 @@ mal() { n=$((n + 1)); fallos=$((fallos + 1)); echo "FALLO $n $1" >&2; }
 es() { if eval "$2"; then ok "$1"; else mal "$1"; fi; }
 
 # Espejos de mentira: rapido y lento tienen v3.25; sin325 solo v3.24;
-# viejo tiene v3.25 pero su índice es de hace una semana.
+# viejo tiene v3.25 pero su índice es de hace una semana. rapido tarda
+# más en contestar pero descarga rápido; lento contesta enseguida pero
+# descarga despacio: tiene que ganar rapido (manda la velocidad).
 W="$TMP/web"
 for e in rapido lento viejo; do
 	for r in main community; do
@@ -50,8 +52,8 @@ class Pedido(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
     def do_GET(self):
-        if self.path.startswith("/lento/"):
-            time.sleep(0.4)
+        if self.path.startswith("/rapido/"):
+            time.sleep(0.3)
         return super().do_GET()
     def copyfile(self, origen, destino):
         if not self.path.startswith("/lento/"):
@@ -136,11 +138,53 @@ caso("medir: sin la versión, atrasado o inexistente, fuera; el rápido primero"
      [x["url"] for x in r], ["%s/rapido" % B, "%s/lento" % B])
 caso("medir: velocidad medida", all(x["kbs"] for x in r), True)
 caso("medir: avisa el avance", avisos[-1], ("velocidad", 2, 2))
+caso("medir: el que contesta primero (lento) no gana si descarga despacio",
+     [x["url"] for x in sorted(r, key=lambda x: x["ms"])][0], "%s/lento" % B)
+
+# Con un probador de mentira: fechas y velocidades a gusto.
+import time as reloj
+ahora = reloj.time()
+def falso(datos):
+    def probador(url, cuanto, espera=None, tope=None):
+        for base, (t, fecha, velocidad) in datos.items():
+            if url.startswith(base + "/"):
+                if cuanto > 1024 and velocidad is None:
+                    raise OSError("se cortó")
+                return t, cuanto, cuanto / 1024 / (velocidad or 1), fecha
+        raise OSError("no existe")
+    return probador
+r = e.medir(["a", "b", "c"], "v3.25", "x86_64", probador=falso({
+    "a": (0.2, ahora, 100), "b": (0.1, None, 900), "c": (0.3, ahora - 3600, 500)}))
+caso("medir: sin fecha, cuando los demás la dicen, fuera", [x["url"] for x in r], ["c", "a"])
+r = e.medir(["a", "b"], "v3.25", "x86_64", probador=falso({
+    "a": (0.2, ahora, None), "b": (0.1, ahora, None)}))
+caso("medir: sin velocidad medida, ninguno queda como más rápido",
+     [(x["url"], x["kbs"]) for x in r], [("b", None), ("a", None)])
+
+# Candado: con otro programa instalando paquetes, no se toca nada.
+import fcntl, subprocess
+os.environ["LAZARO_ESPEJO_APK"] = ""
+otro = open(e.CANDADO, "a")
+fcntl.flock(otro, fcntl.LOCK_EX)
+antes = open(e.REPOS).read()
+caso("aplicar: espera el candado de apk y, si no se suelta, no cambia nada",
+     (e.aplicar("%s/rapido" % B, espera=1), open(e.REPOS).read() == antes), (75, True))
+otro.close()
+os.makedirs(e.OCUPADO, exist_ok=True)
+with open(os.path.join(e.OCUPADO, "pid"), "w") as f:
+    f.write(str(os.getpid()))
+caso("aplicar: con Actualizar el sistema en curso, no cambia nada",
+     (e.aplicar("%s/rapido" % B), open(e.REPOS).read() == antes), (75, True))
+os.unlink(os.path.join(e.OCUPADO, "pid"))
+caso("aplicar: sin nadie más, sí", e.aplicar("%s/rapido" % B), 0)
+
 caso("medir: la versión que se pide es la del equipo",
      e.medir(["%s/sin325" % B], "v3.24", "x86_64")[0]["url"], "%s/sin325" % B)
 sys.exit(1 if fallos else 0)
 EOF
-if python3 "$TMP/prueba.py" "$PROG" > "$TMP/py.txt" 2>&1; then
+printf '%s\n' "$B/lento/v3.25/main" > "$TMP/repos-py"
+export LAZARO_ESPEJO_CANDADO="$TMP/candado" LAZARO_ESPEJO_OCUPADO="$TMP/actualizando"
+if LAZARO_ESPEJO_REPOS="$TMP/repos-py" LAZARO_ESPEJO_ARQ=x86_64 python3 "$TMP/prueba.py" "$PROG" > "$TMP/py.txt" 2>&1; then
 	ok "funciones de lazaro-espejo"
 else
 	mal "funciones de lazaro-espejo"

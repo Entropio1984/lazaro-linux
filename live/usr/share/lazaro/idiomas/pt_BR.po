@@ -1588,3 +1588,15 @@ msgstr "Testar"
 
 msgid "Prueba desde qué servidor de Alpine se descargan más rápido los programas y las actualizaciones con tu conexión, y lo usa."
 msgstr "Testa de qual servidor do Alpine os programas e as atualizações baixam mais rápido pela sua conexão, e passa a usá-lo."
+
+msgid "Se está actualizando el sistema: cambia el espejo cuando termine."
+msgstr "O sistema está sendo atualizado: troque o espelho quando terminar."
+
+msgid "No se pudo medir la velocidad de ningún espejo: no se cambia nada."
+msgstr "Não foi possível medir a velocidade de nenhum espelho: nada é alterado."
+
+msgid "No se pudo medir la velocidad de ningún espejo (la conexión está muy inestable). Están ordenados por lo que tardan en responder: mejor vuelve a buscar más tarde."
+msgstr "Não foi possível medir a velocidade de nenhum espelho (a conexão está muito instável). Estão ordenados pelo tempo de resposta: é melhor procurar de novo mais tarde."
+
+msgid "Otro programa está instalando paquetes: vuelve a intentar en un rato."
+msgstr "Outro programa está instalando pacotes: tente de novo daqui a pouco."

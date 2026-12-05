@@ -1588,3 +1588,15 @@ msgstr "Test"
 
 msgid "Prueba desde qué servidor de Alpine se descargan más rápido los programas y las actualizaciones con tu conexión, y lo usa."
 msgstr "Tests which Alpine server downloads programs and updates fastest over your connection, and uses it."
+
+msgid "Se está actualizando el sistema: cambia el espejo cuando termine."
+msgstr "The system is being updated: change the mirror when it finishes."
+
+msgid "No se pudo medir la velocidad de ningún espejo: no se cambia nada."
+msgstr "The speed of no mirror could be measured: nothing is changed."
+
+msgid "No se pudo medir la velocidad de ningún espejo (la conexión está muy inestable). Están ordenados por lo que tardan en responder: mejor vuelve a buscar más tarde."
+msgstr "The speed of no mirror could be measured (the connection is very unstable). They are sorted by how long they take to answer: better search again later."
+
+msgid "Otro programa está instalando paquetes: vuelve a intentar en un rato."
+msgstr "Another program is installing packages: try again in a while."

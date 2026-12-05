@@ -567,6 +567,10 @@ msgid "La dirección del espejo no es válida."
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
+msgid "Se está actualizando el sistema: cambia el espejo cuando termine."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
 msgid "No se sabe qué versión de Alpine usa este equipo."
 msgstr ""
 
@@ -619,6 +623,10 @@ msgid "Cambiando el espejo y leyendo su lista de paquetes…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
+msgid "No se pudo medir la velocidad de ningún espejo: no se cambia nada."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
 msgid "Midiendo la velocidad (%d de %d)…"
 msgstr ""
 
@@ -631,11 +639,7 @@ msgid "Ningún espejo respondió. Revisa la conexión a internet y vuelve a inte
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
-msgid "Ya usas el espejo más rápido. No hace falta cambiar nada."
-msgstr ""
-
-#: live/usr/sbin/lazaro-espejo
-msgid "El más rápido está primero y ya está elegido. Pulsa «Usar el elegido» para cambiar (pide tu contraseña)."
+msgid "No se pudo medir la velocidad de ningún espejo (la conexión está muy inestable). Están ordenados por lo que tardan en responder: mejor vuelve a buscar más tarde."
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
@@ -644,6 +648,14 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
 msgid "(el que usas)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Ya usas el espejo más rápido. No hace falta cambiar nada."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "El más rápido está primero y ya está elegido. Pulsa «Usar el elegido» para cambiar (pide tu contraseña)."
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
@@ -664,6 +676,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
 msgid "Midiendo la velocidad: %d de %d"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Otro programa está instalando paquetes: vuelve a intentar en un rato."
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo

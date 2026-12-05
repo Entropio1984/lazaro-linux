@@ -37,9 +37,12 @@
 #   LAZARO_ESPEJO_APK       orden en vez de "apk update" ("" = no correr nada)
 #   LAZARO_ESPEJO_ARQ       arquitectura (en vez de la de apk)
 #   LAZARO_ESPEJO_ORDEN     orden que reemplaza a "pkexec lazaro-espejo --aplicar"
+#   LAZARO_ESPEJO_CANDADO   candado de apk (en vez de /run/lazaro-apk.lock)
+#   LAZARO_ESPEJO_OCUPADO   carpeta de "Actualizar el sistema" en curso
 
 import concurrent.futures
 import email.utils
+import fcntl
 import os
 import re
 import shlex
@@ -67,6 +70,12 @@ ALPINE = os.environ.get("LAZARO_ESPEJO_ALPINE") or "/etc/alpine-release"
 LISTA = os.environ.get("LAZARO_ESPEJO_LISTA") or "https://mirrors.alpinelinux.org/mirrors.txt"
 PRINCIPAL = "https://dl-cdn.alpinelinux.org/alpine"
 ANTES = ".lazaro-espejo-antes"
+# El mismo candado que usan los programas de Lázaro que instalan paquetes
+# (lazaro-repositorio, Controladores...): mientras uno trabaja con apk,
+# la lista de repositorios no cambia.
+CANDADO = os.environ.get("LAZARO_ESPEJO_CANDADO") or "/run/lazaro-apk.lock"
+# "Actualizar el sistema" en curso (puede estar cambiando de versión).
+OCUPADO = os.environ.get("LAZARO_ESPEJO_OCUPADO") or "/run/alpine-update.lock"
 AGENTE = "lazaro-espejo"
 LOGOS = [
     "/etc/lazaro/bienvenida/logo.png",
@@ -309,11 +318,13 @@ def medir(espejos, rama, arq, avisar=None, parar=None, probador=probar):
                 resultados.append({"url": url, "ms": int(t * 1000), "kbs": None, "fecha": fecha})
     if parar.is_set():
         return []
-    # Atrasados: su índice es bastante más viejo que el más nuevo.
+    # Atrasados: su índice es bastante más viejo que el más nuevo. Si los
+    # demás dicen la fecha de su índice, el que no la dice tampoco se usa:
+    # no hay cómo saber si está al día.
     fechas = [r["fecha"] for r in resultados if r["fecha"]]
     if fechas:
         nueva = max(fechas)
-        resultados = [r for r in resultados if not r["fecha"] or nueva - r["fecha"] <= ATRASO]
+        resultados = [r for r in resultados if r["fecha"] and nueva - r["fecha"] <= ATRASO]
     resultados.sort(key=lambda r: r["ms"])
     # Velocidad de los que mejor responden, de a uno.
     finalistas = resultados[:FINALISTAS]
@@ -346,12 +357,56 @@ def escribir(ruta, lineas):
     os.replace(nuevo, ruta)
 
 
-def aplicar(url, comprobar=True, probador=probar):
-    """Pone el espejo. 0 si quedó, otro número si no (y no cambia nada)."""
+def actualizando():
+    """Sí si "Actualizar el sistema" está trabajando ahora."""
+    try:
+        with open(os.path.join(OCUPADO, "pid"), encoding="utf-8") as f:
+            os.kill(int(f.read().strip()), 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def aplicar(url, comprobar=True, probador=probar, espera=300):
+    """Pone el espejo. 0 si quedó, otro número si no (y no cambia nada).
+    Todo (leer la lista, cambiarla, apk update y volver atrás) se hace con
+    el candado de apk tomado, para no pisar a otro programa que esté
+    instalando o a otro cambio de espejo."""
     url = normalizar(url)
     if not url:
         print(_("La dirección del espejo no es válida."), file=sys.stderr)
         return 2
+    if actualizando():
+        print(_("Se está actualizando el sistema: cambia el espejo cuando termine."), file=sys.stderr)
+        return 75
+    try:
+        candado = open(CANDADO, "a")
+    except OSError:
+        candado = None
+    try:
+        if candado:
+            limite = time.monotonic() + espera
+            while True:
+                try:
+                    fcntl.flock(candado, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except OSError:
+                    if time.monotonic() > limite:
+                        print(_("Otro programa está instalando paquetes: vuelve a intentar en un rato."),
+                              file=sys.stderr)
+                        return 75
+                    time.sleep(2)
+        # Pudo empezar mientras se esperaba el candado.
+        if actualizando():
+            print(_("Se está actualizando el sistema: cambia el espejo cuando termine."), file=sys.stderr)
+            return 75
+        return aplicar_con_candado(url, comprobar, probador)
+    finally:
+        if candado:
+            candado.close()
+
+
+def aplicar_con_candado(url, comprobar, probador):
     lineas = leer_lineas()
     usados = lo_que_se_usa(lineas)
     if not usados:
@@ -564,7 +619,11 @@ def ventana():
             rollo.show()
             lista.show_all()
             lista.get_selection().select_path(Gtk.TreePath.new_first())
-            if resultados[0]["url"] == estado.get("actual"):
+            if not resultados[0]["kbs"]:
+                aviso(_("No se pudo medir la velocidad de ningún espejo (la conexión está muy "
+                        "inestable). Están ordenados por lo que tardan en responder: mejor "
+                        "vuelve a buscar más tarde."))
+            elif resultados[0]["url"] == estado.get("actual"):
                 aviso(_("Ya usas el espejo más rápido. No hace falta cambiar nada."))
             else:
                 aviso(_("El más rápido está primero y ya está elegido. Pulsa «Usar el elegido» "
@@ -668,6 +727,9 @@ def principal(args):
             return 1
         resultados = medir_en_terminal()
         if not resultados:
+            return 1
+        if not resultados[0]["kbs"]:
+            print(_("No se pudo medir la velocidad de ningún espejo: no se cambia nada."), file=sys.stderr)
             return 1
         return aplicar(resultados[0]["url"])
     print("Uso: lazaro-espejo [--medir | --actual | --aplicar URL | --mejor]", file=sys.stderr)
