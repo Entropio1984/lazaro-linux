@@ -496,8 +496,10 @@ jobs:
           ETIQUETA: ${{ needs.revisar.outputs.etiqueta }}
           LAZARO_APK_KEY: ${{ secrets.LAZARO_APK_KEY }}
         run: |
-          otras="$(gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[].tag_name' |
-            grep -E '^repo-v[0-9]+\.[0-9]+$' | grep -vx "$ETIQUETA" || true)"
+          # Si GitHub no responde, el paso falla (no se toma como "no hay").
+          todas="$(gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[].tag_name')"
+          # También edge: sus herramientas son las mismas (noarch).
+          otras="$(printf '%s\n' "$todas" | grep -E '^repo-(v[0-9]+\.[0-9]+|edge)$' | grep -vx "$ETIQUETA" || true)"
           [ -n "$otras" ] || { echo "No hay Releases de versiones anteriores."; exit 0; }
           for e in $otras; do
             rama="${e#repo-}"
