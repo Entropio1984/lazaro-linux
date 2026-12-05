@@ -1495,3 +1495,6 @@ msgstr "Sway: o ícone de volume abre um pequeno controle deslizante em vez do m
 
 msgid "Sway tiene explorador de archivos: Thunar, que se abre con Windows + E"
 msgstr "O Sway tem um gerenciador de arquivos: Thunar, que abre com Windows + E"
+
+msgid "El servicio de permisos (polkit) ya no aparece como fallido al encender con GNOME y otras pantallas de inicio"
+msgstr "O serviço de permissões (polkit) não aparece mais como falho ao ligar com o GNOME e outras telas de login"

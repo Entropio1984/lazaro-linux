@@ -62,5 +62,37 @@ Reglas:
   agrega a los archivos de idiomas; hay que traducirlo ahí.
 - **Una prueba** en `pruebas/arreglos.sh`.
 
+## Cuando cambia la versión de Alpine
+
+Cambiar `ALPINE_BRANCH` en `config.env` (v3.24 → v3.25) cambia las ISO
+nuevas, pero los equipos ya instalados siguen con lo que hizo su
+instalación vieja. "Actualizar el sistema" los hace saltar de versión de
+Alpine; lo que la instalación nueva hace distinto (un servicio en otro
+orden, un archivo de configuración) tiene que llegarles con un arreglo.
+
+En cada cambio de versión:
+
+1. Mirar qué cambió en la instalación (`lazaro-instalar`,
+   `desktop-postinstall.sh`, la ISO) para que funcione con la versión
+   nueva, y escribir el arreglo de cada cosa.
+2. Anotar la versión y sus arreglos en `VERSIONES-ALPINE` (o "-" si no
+   cambió nada). `pruebas/arreglos.sh` falla mientras la versión de
+   `config.env` no tenga su línea, y también si un orden de arranque
+   (`rc_before`) que pone `lazaro-instalar` no lo pone ningún arreglo.
+3. Cambiar la versión de respaldo de `lazaro-repositorio` (la prueba lo
+   revisa).
+
+Lo demás es automático:
+
+- `lazaro-repositorio` usa la Release de la versión de Alpine que el
+  equipo tiene de verdad (`/etc/alpine-release`), no la de su ISO. Si esa
+  Release todavía no existe, usa la de la ISO.
+- Al sacar una versión de Lázaro, las herramientas (con los arreglos) se
+  publican en la Release de la versión nueva y también en las de las
+  anteriores, para los equipos que todavía no saltaron.
+- Cuando "Actualizar el sistema" salta de versión de Alpine, vuelve a
+  traer el repositorio de Lázaro (ya el de la versión nueva) e instala lo
+  de ahí antes de aplicar los arreglos.
+
 Lo grande (cambiar de kernel, los ajustes del Afinador) no va aquí: sigue
 siendo decisión de la persona, desde su propio botón.

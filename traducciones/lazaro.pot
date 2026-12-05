@@ -1456,3 +1456,7 @@ msgstr ""
 #: live/usr/share/lazaro/arreglos/013-sway-thunar.sh
 msgid "Sway tiene explorador de archivos: Thunar, que se abre con Windows + E"
 msgstr ""
+
+#: live/usr/share/lazaro/arreglos/014-polkit-pantallas.sh
+msgid "El servicio de permisos (polkit) ya no aparece como fallido al encender con GNOME y otras pantallas de inicio"
+msgstr ""
