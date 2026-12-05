@@ -331,7 +331,11 @@ es "sddm-consola: ya puesto, no hace falta" '[ "$rc" = 10 ]'
 instalado="$(sed -n '/^paso_sddm_consola()/,/^}/p' "$DIR/live/usr/sbin/lazaro-instalar" | sed -n '/<<-EOF$/,/^	EOF$/p' | sed '1d;$d' | sed 's/^		//')"
 igual "sddm-consola: el arreglo escribe lo mismo que lazaro-instalar" "$(cat "$SC/etc/sddm.conf.d/40-lazaro-consola.conf")" "$instalado"
 es "sddm-consola: el programa compila" 'python3 -m py_compile "$DIR/live/usr/share/lazaro/sddm-consola"'
-es "sddm-consola: va en lazaro-herramientas" 'grep -q "usr/share/lazaro/sddm-consola" "$DIR/repo/herramientas.sh"'
+es "sddm-consola: va en lazaro-herramientas, ejecutable" 'grep -q "^install -Dm755 \"\$L/usr/share/lazaro/sddm-consola\" \"\$A/usr/share/lazaro/sddm-consola\"$" "$DIR/repo/herramientas.sh"'
+# Un archivo con lo mismo pero fuera de [X11] se reescribe.
+printf '[General]\nDisplayStopCommand=/usr/share/lazaro/sddm-consola\n' > "$SC/etc/sddm.conf.d/40-lazaro-consola.conf"
+sddmconsola
+es "sddm-consola: si el archivo no está igual, lo deja bien" '[ "$rc" = 0 ] && [ "$(cat "$SC/etc/sddm.conf.d/40-lazaro-consola.conf")" = "$instalado" ]'
 
 # --- Regla: cada versión de Alpine con sus arreglos ---------------------------
 # Lo que la instalación de una ISO nueva hace distinto tiene que llegar

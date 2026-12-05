@@ -75,27 +75,36 @@ def describir(n, kd, vt):
                             "auto" if vt == VT_AUTO else "proceso")
 
 
-def sesion_viva(n):
-    """¿Hay una sesión gráfica abierta (no cerrándose) en ttyN?"""
+def sesion_viva(n, hasta):
+    """¿Hay una sesión gráfica abierta (no cerrándose) en ttyN?
+
+    True también si no se pudo saber (loginctl falló o no alcanzó el
+    tiempo): ante la duda, la consola no se toca. "hasta" es el límite
+    total (time.monotonic()): SDDM mata este programa a los 5 segundos.
+    """
+    def loginctl(*args):
+        quedan = hasta - time.monotonic()
+        if quedan <= 0:
+            raise subprocess.TimeoutExpired("loginctl", 0)
+        r = subprocess.run(["loginctl"] + list(args), capture_output=True,
+                           text=True, timeout=quedan)
+        if r.returncode != 0:
+            raise subprocess.CalledProcessError(r.returncode, "loginctl")
+        return r.stdout
     try:
-        lista = subprocess.run(["loginctl", "list-sessions", "--no-legend"],
-                               capture_output=True, text=True, timeout=2).stdout
+        for linea in loginctl("list-sessions", "--no-legend").splitlines():
+            if not linea.split():
+                continue
+            props = loginctl("show-session", linea.split()[0],
+                             "-p", "TTY", "-p", "State", "-p", "Type")
+            p = dict(l.split("=", 1) for l in props.splitlines() if "=" in l)
+            if not {"TTY", "State", "Type"} <= p.keys():
+                return True
+            if (p["TTY"] == "tty%d" % n and p["State"] in ("active", "online")
+                    and p["Type"] in ("x11", "wayland", "mir")):
+                return True
     except (OSError, subprocess.SubprocessError):
-        return False
-    for linea in lista.splitlines():
-        if not linea.split():
-            continue
-        sid = linea.split()[0]
-        try:
-            props = subprocess.run(
-                ["loginctl", "show-session", sid, "-p", "TTY", "-p", "State", "-p", "Type"],
-                capture_output=True, text=True, timeout=2).stdout
-        except (OSError, subprocess.SubprocessError):
-            continue
-        p = dict(l.split("=", 1) for l in props.splitlines() if "=" in l)
-        if (p.get("TTY") == "tty%d" % n and p.get("State") in ("active", "online")
-                and p.get("Type") in ("x11", "wayland", "mir")):
-            return True
+        return True
     return False
 
 
@@ -126,8 +135,8 @@ def main():
         time.sleep(0.25)
     # elogind no la devolvió a tiempo. Si es de una sesión que sigue
     # abierta (otra persona en otra consola), es suya: no se toca.
-    if sesion_viva(n):
-        syslog.syslog("al frente %s: sesion abierta, no se toca" % describir(n, kd, vt))
+    if sesion_viva(n, fin + 1.5):
+        syslog.syslog("al frente %s: sesion abierta (o no se pudo saber), no se toca" % describir(n, kd, vt))
         return 0
     devolver(n)
     syslog.syslog(syslog.LOG_WARNING, "al frente %s sin sesion: se devolvio a texto/auto (ahora %s)"

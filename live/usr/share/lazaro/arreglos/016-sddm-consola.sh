@@ -18,12 +18,13 @@ R="${LAZARO_ARREGLO_RAIZ:-}"
 # El programa llega con lazaro-herramientas: sin él, en la próxima.
 [ -x "$R/usr/share/lazaro/sddm-consola" ] || exit 1
 
+# El archivo es solo de Lázaro: si no está igual, se escribe entero.
 F="$R/etc/sddm.conf.d/40-lazaro-consola.conf"
-grep -qs '^DisplayStopCommand=/usr/share/lazaro/sddm-consola$' "$F" && exit 10
+CONTENIDO='# Lázaro: deja la consola lista para que la pantalla de inicio vuelva al cerrar sesión.
+[X11]
+DisplayStopCommand=/usr/share/lazaro/sddm-consola'
+[ "$(cat "$F" 2>/dev/null)" = "$CONTENIDO" ] && exit 10
 
 mkdir -p "$R/etc/sddm.conf.d" || exit 1
-printf '%s\n' \
-	'# Lázaro: deja la consola lista para que la pantalla de inicio vuelva al cerrar sesión.' \
-	'[X11]' \
-	'DisplayStopCommand=/usr/share/lazaro/sddm-consola' > "$F" || exit 1
+printf '%s\n' "$CONTENIDO" > "$F" || exit 1
 exit 0
