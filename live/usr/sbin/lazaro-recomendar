@@ -9,7 +9,14 @@
 #     NVIDIA en modo seguro) se desaconsejan GNOME, Plasma, Sway y XFCE
 #     Wayland, que irían lentos;
 #   - disco: con 32 GB o menos se desmarca Flatpak (las aplicaciones de
-#     Flathub ocupan varios cientos de MB cada una).
+#     Flathub ocupan varios cientos de MB cada una);
+#   - NVIDIA (docs/nvidia/ARQUITECTURA.md, 4.6): GNOME, Plasma, Sway y
+#     XFCE Wayland no pueden usar el controlador oficial (su compositor es
+#     un programa musl). Con la NVIDIA en modo seguro (como las Kepler,
+#     que nouveau cuelga) se ocultan: irían a 640x480 y sin aceleración.
+#     Si no, se avisa según la tarjeta: con una Maxwell o Pascal el
+#     controlador libre va lento; con una que tendría el oficial en la
+#     Completa, que con XFCE, MATE o LXQt lo tendría.
 #
 # Corre después de lazaro-graficas (usa su decisión) y antes de la
 # pantalla de inicio. Reescribe, a partir de una copia del original:
@@ -21,7 +28,9 @@
 # Variables para las pruebas: LAZARO_SYS (en vez de /sys), LAZARO_MEMINFO
 # (en vez de /proc/meminfo), LAZARO_MOUNTS (en vez de /proc/mounts),
 # LAZARO_GRAFICAS (decisión de lazaro-graficas), LAZARO_CALAMARES (en vez
-# de /etc/calamares/modules) y LAZARO_RECOMENDACION (archivo resultado).
+# de /etc/calamares/modules), LAZARO_RECOMENDACION (archivo resultado),
+# LAZARO_VERSION_ENV (la edición de la ISO) y LAZARO_NVIDIA_PROG
+# (lazaro-nvidia).
 
 set -eu
 
@@ -32,6 +41,9 @@ GRAFICAS="${LAZARO_GRAFICAS:-/run/lazaro/graficas}"
 MODULOS="${LAZARO_CALAMARES:-/etc/calamares/modules}"
 SALIDA="${LAZARO_RECOMENDACION:-/run/lazaro/recomendacion}"
 ORIGINAL="$(dirname "$SALIDA")/calamares-original"
+VERSION_ENV="${LAZARO_VERSION_ENV:-/usr/share/lazaro/version.env}"
+NVIDIA_PROG="${LAZARO_NVIDIA_PROG:-lazaro-nvidia}"
+CMDLINE="${LAZARO_CMDLINE:-/proc/cmdline}"
 
 ESCRITORIOS_PESADOS="gnome plasma sway xfce-wayland"
 # 32 GB tal como lo anuncia el fabricante (un disco "de 32 GB" trae algo
@@ -113,17 +125,22 @@ original() {
 # Reescribe la pantalla "Escritorio": opción por defecto, nombre con
 # "(recomendado para tu equipo)" y una frase al principio de cada
 # descripción en español (vacía = no se toca).
-escribir_escritorios() { # RECOMENDADO FRASE_RECOMENDADO FRASE_PESADOS
+escribir_escritorios() { # RECOMENDADO FRASE_RECOMENDADO FRASE_PESADOS [OCULTOS]
 	conf=packagechooser-escritorio.conf
 	orig="$(original "$conf")"
-	awk -v rec="$1" -v frase="$2" -v pesada="$3" -v pesados=" $ESCRITORIOS_PESADOS " '
+	awk -v rec="$1" -v frase="$2" -v pesada="$3" -v pesados=" $ESCRITORIOS_PESADOS " \
+		-v ocultos=" ${4:-} " '
 		function anteponer(linea, texto) {
 			if (texto == "") return linea
 			sub(/: "/, ": \"" texto " ", linea)
 			return linea
 		}
 		/^default:/ { print "default: " rec; next }
-		/^    - id:/ { id = $3 }
+		# Cada opción empieza en "    - id:" y llega hasta la siguiente
+		# (o hasta una línea sin sangría): las ocultas no se escriben.
+		/^    - id:/ { id = $3; oculta = index(ocultos, " " id " ") > 0 }
+		/^[^ ]/ { oculta = 0 }
+		oculta { next }
 		/^      name(\[es\])?:/ {
 			sub(/ \((recomendado|recommended)\)"$/, "\"")
 			if (id == rec) {
@@ -197,6 +214,52 @@ elif [ "$mb" -gt 0 ] && [ "$mb" -lt 3300 ]; then
 	pesada="No recomendado para este equipo: necesita 4 GB de RAM o más."
 fi
 
+# NVIDIA: qué controlador le daría el instalador (lazaro-nvidia --rama)
+# y si la live la dejó en modo seguro.
+valor() { # VARIABLE ARCHIVO
+	sed -n "s/^$1=//p" "$2" 2>/dev/null | head -n 1 | tr -d '"'
+}
+nv_decision="$(valor DECISION "$GRAFICAS")"
+nv_gens="$(valor GENERACIONES "$GRAFICAS")"
+[ -n "$nv_gens" ] || nv_gens="$(valor GENERACION "$GRAFICAS")"
+nv_optimus="$(valor OPTIMUS "$GRAFICAS")"
+edicion="$(valor LAZARO_EDICION "$VERSION_ENV")"
+nv_ctl="" nv_rama=""
+if [ -n "$nv_gens" ] && [ "$nv_gens" != ninguna ] && command -v "$NVIDIA_PROG" >/dev/null 2>&1; then
+	nv_tabla="$("$NVIDIA_PROG" --rama "$(echo "$nv_gens" | tr ' ' ',')" "${nv_optimus:-no}" 2>/dev/null || true)"
+	nv_ctl="$(printf '%s\n' "$nv_tabla" | sed -n 's/^CONTROLADOR=//p')"
+	nv_rama="$(printf '%s\n' "$nv_tabla" | sed -n 's/^RAMA=//p')"
+fi
+# El instalador pone el controlador oficial con XFCE, MATE, LXQt e IceWM
+# en la Completa de 64 bits (lazaro-nvidia --rama ya descarta 32 bits).
+nv_oficial=no
+if [ "$nv_ctl" = propietario ] && [ "$edicion" = completa ]; then
+	case "$nv_rama" in actual|470) nv_oficial=si ;; esac
+	# Si la live arrancó en modo gráfico seguro, el instalador solo pone
+	# la 470 (paso_nvidia en lazaro-instalar): las demás quedan con nouveau.
+	if [ "$nv_rama" != 470 ] && grep -qwE 'nomodeset|lazaro\.nvidia=seguro' "$CMDLINE" 2>/dev/null; then
+		nv_oficial=no
+	fi
+fi
+ocultos=""
+nv_aviso=""
+if [ "$nv_decision" = seguro ]; then
+	ocultos="$ESCRITORIOS_PESADOS"
+	frase="$frase Con tu NVIDIA en modo gráfico seguro no se ofrecen GNOME, Plasma, Sway ni XFCE Wayland: irían a baja resolución y muy lentos."
+	[ "$nv_oficial" = no ] || frase="$frase Con XFCE, MATE o LXQt se instala el controlador oficial de NVIDIA."
+elif [ "$nv_ctl" = propietario ]; then
+	case "$nv_rama" in
+		580) nv_aviso="Con tu NVIDIA (Maxwell, Pascal o Volta), el controlador libre no sube la frecuencia de la tarjeta: irá lento." ;;
+		470) nv_aviso="Con tu NVIDIA Kepler, el controlador libre va lento." ;;
+		*) nv_aviso="Con tu NVIDIA usará el controlador libre (nouveau)." ;;
+	esac
+	[ "$nv_oficial" = no ] || nv_aviso="$nv_aviso Con XFCE, MATE o LXQt se instala el controlador oficial de NVIDIA."
+fi
+case "$nv_rama" in
+	580|470) [ -n "$pesada" ] || pesada="No recomendado para este equipo." ;;
+esac
+pesada="$pesada${pesada:+${nv_aviso:+ }}$nv_aviso"
+
 pequeno=no
 disco_txt=desconocido
 if [ "$disco" -gt 0 ]; then
@@ -204,7 +267,7 @@ if [ "$disco" -gt 0 ]; then
 	[ "$disco" -ge "$DISCO_PEQUENO" ] || pequeno=si
 fi
 
-escribir_escritorios "$escritorio" "$frase" "$pesada"
+escribir_escritorios "$escritorio" "$frase" "$pesada" "$ocultos"
 escribir_programas "$pequeno" "$disco_txt"
 
 mkdir -p "$(dirname "$SALIDA")"
@@ -216,7 +279,9 @@ ACELERACION=$acel
 DISCO="$disco_txt"
 DISCO_PEQUENO=$pequeno
 MOTIVO="$motivo"
+OCULTOS="$ocultos"
+NVIDIA="${nv_ctl:-ninguna}${nv_rama:+/$nv_rama}"
 EOF
-resumen="escritorio=$escritorio memoria=${mb}MB 3d=$acel disco=$(echo "$disco_txt" | tr -d ' ') flatpak=$([ "$pequeno" = si ] && echo no || echo si)"
+resumen="escritorio=$escritorio memoria=${mb}MB 3d=$acel disco=$(echo "$disco_txt" | tr -d ' ') flatpak=$([ "$pequeno" = si ] && echo no || echo si) nvidia=${nv_ctl:-ninguna}${nv_rama:+/$nv_rama} ocultos=$(echo "${ocultos:-ninguno}" | tr ' ' ',')"
 echo "lazaro-recomendar: $resumen"
 serie "LAZARO-RECOMENDACION $resumen"

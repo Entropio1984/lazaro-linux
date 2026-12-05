@@ -491,7 +491,7 @@ Lázaro maneja una NVIDIA de una de dos maneras:
 
 - Con el **controlador oficial de NVIDIA** (propietario): resolución del
   monitor, aceleración 3D para juegos y la tarjeta a su ritmo. Lo instala
-  la **Completa de 64 bits**, sin internet, con XFCE, MATE o IceWM.
+  la **Completa de 64 bits**, sin internet, con XFCE, MATE o LXQt.
 - Con el **controlador libre** (nouveau), en el resto de los casos.
 
 #### Qué controlador recibe cada tarjeta
@@ -506,8 +506,9 @@ Lázaro maneja una NVIDIA de una de dos maneras:
 
 Lo que cuenta es el chip, no el nombre comercial: la GT 630, la GT 640 o
 la GT 730 salieron con chip Kepler o Fermi según el modelo, y el
-instalador decide por el chip. Con Plasma, GNOME, LXQt o Sway queda
-nouveau (ver más abajo).
+instalador decide por el chip. El oficial necesita un escritorio con
+Xorg (XFCE, MATE o LXQt); con Plasma, GNOME, Sway o XFCE Wayland queda
+nouveau (ver [Y los escritorios Wayland](#y-los-escritorios-wayland)).
 
 #### Qué es el sysroot y por qué hace falta
 
@@ -531,8 +532,8 @@ equipo con las herramientas de Alpine.
   (unos 5 minutos), copia el sysroot desde el USB y lo activa. No
   descarga nada.
 - **Al arrancar:** el servicio `lazaro-nvidia` carga el módulo y prepara
-  el sysroot, y LightDM arranca el Xorg del sysroot en lugar del de
-  Alpine.
+  el sysroot, y la pantalla de inicio (LightDM, o SDDM en LXQt) arranca
+  el Xorg del sysroot en lugar del de Alpine.
 - **Si algo falla:** si el módulo no carga o Xorg no arranca en 2
   minutos, vuelve solo a nouveau (o al modo seguro, en las Kepler) y el
   escritorio aparece igual. Queda escrito en `/var/log/lazaro-nvidia.log`.
@@ -550,9 +551,26 @@ equipo con las herramientas de Alpine.
   LibreOffice y los juegos de Alpine dibujan el 3D con el procesador
   (llvmpipe), y el video también lo decodifica el procesador. En el uso
   diario no se nota; un juego 3D, mejor desde Flathub.
-- **Escritorios que dibujan con 3D:** Plasma y GNOME componen las ventanas
-  con 3D desde un programa de Alpine, así que con el controlador oficial
-  irían muy lentos. Por eso con ellos queda nouveau.
+
+#### Y los escritorios Wayland
+
+Plasma, GNOME, Sway y XFCE Wayland usan Wayland: ahí el programa que
+dibuja la pantalla es el propio gestor de ventanas (KWin, Mutter), un
+programa de Alpine que no puede cargar el controlador de NVIDIA. Con
+ellos el instalador deja el controlador libre:
+
+- **GTX 16, RTX 20 y más nuevas:** nouveau con NVK y Zink da aceleración
+  3D (OpenGL 4.6 y Vulkan 1.4 en la RTX 3060). Menos rápido que el
+  oficial en juegos, pero el escritorio va bien.
+- **Maxwell y Pascal (GTX 750 a 1080):** nouveau no sube la frecuencia de
+  la tarjeta; Plasma y GNOME van lentos.
+- **Kepler (GT 740):** nouveau suele colgar la tarjeta y queda el modo
+  seguro, sin aceleración.
+
+El instalador avisa al elegir uno de esos escritorios con una NVIDIA, y
+si la sesión de prueba arrancó en modo seguro no los ofrece. Llevar el
+oficial a Plasma o GNOME exigiría meter el escritorio entero en el
+sysroot.
 
 #### Abrir un programa con aceleración 3D
 

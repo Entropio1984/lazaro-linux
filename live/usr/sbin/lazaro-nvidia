@@ -166,6 +166,7 @@ DESTINO="${LAZARO_DESTINO:-}"   # raíz del sistema (para las pruebas)
 RAIZ_NV="$DESTINO/opt/lazaro-nvidia/raiz"
 MODPROBE_NV="$DESTINO/etc/modprobe.d/lazaro-nvidia.conf"
 LIGHTDM_NV="$DESTINO/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf"
+SDDM_NV="$DESTINO/etc/sddm.conf.d/60-lazaro-nvidia.conf"
 
 die() { echo "lazaro-nvidia: $*" >&2; exit 1; }
 
@@ -196,7 +197,7 @@ activar() {
 			# rm -rf con /dev, /run o /tmp/.X11-unix todavía montados dentro
 			# borraría los del sistema.
 			! grep -qF " $RAIZ_NV/" "${LAZARO_PROC:-/proc}/mounts" 2>/dev/null \
-				|| { rm -rf "$RAIZ_NV.nuevo"; die "siguen montadas carpetas dentro de $RAIZ_NV (cierra LightDM y nvidia-persistenced, o reinicia, y vuelve a intentarlo)"; }
+				|| { rm -rf "$RAIZ_NV.nuevo"; die "siguen montadas carpetas dentro de $RAIZ_NV (cierra la pantalla de inicio y nvidia-persistenced, o reinicia, y vuelve a intentarlo)"; }
 			rm -rf "$RAIZ_NV"
 		fi
 		mv "$RAIZ_NV.nuevo" "$RAIZ_NV"
@@ -213,7 +214,12 @@ activar() {
 	install -Dm755 "$DATOS/lazaro-nvidia.initd" "$DESTINO/etc/init.d/lazaro-nvidia"
 	install -Dm755 "$DATOS/nvidia-persistenced.initd" "$DESTINO/etc/init.d/nvidia-persistenced"
 	install -Dm644 "$DATOS/60-lazaro-nvidia.rules" "$DESTINO/etc/udev/rules.d/60-lazaro-nvidia.rules"
+	# SDDM (LXQt) llama a nvidia-raiz con estos nombres.
+	ln -sf nvidia-raiz "$DESTINO/usr/libexec/lazaro/nvidia-xorg"
+	ln -sf nvidia-raiz "$DESTINO/usr/libexec/lazaro/nvidia-listo"
+	# Las dos pantallas de inicio: la que esté instalada lo usa.
 	install -Dm644 "$DATOS/60-lazaro-nvidia.conf" "$LIGHTDM_NV"
+	install -Dm644 "$DATOS/60-lazaro-nvidia-sddm.conf" "$SDDM_NV"
 	rm -f "${LIGHTDM_NV%/*}/50-lazaro-nvidia.conf"
 	mkdir -p "$(dirname "$MODPROBE_NV")"
 	cat > "$MODPROBE_NV" <<-EOF2
@@ -237,7 +243,7 @@ desactivar() {
 		rm -f "$DESTINO/etc/runlevels/default/$s"
 	done
 	# 50-lazaro-nvidia.conf: el nombre que tenía antes.
-	rm -f "$LIGHTDM_NV" "${LIGHTDM_NV%/*}/50-lazaro-nvidia.conf" "$MODPROBE_NV"
+	rm -f "$LIGHTDM_NV" "${LIGHTDM_NV%/*}/50-lazaro-nvidia.conf" "$SDDM_NV" "$MODPROBE_NV"
 	rehacer_initramfs
 	echo "Vuelve nouveau en el próximo arranque. El sysroot ($RAIZ_NV) y el módulo siguen instalados."
 }
