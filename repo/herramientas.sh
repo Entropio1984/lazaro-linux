@@ -49,13 +49,17 @@ L="$LAZARO_DIR/live"
 # tienen sueltos).
 for p in lazaro-diagnostico lazaro-controladores lazaro-afinador lazaro-kernel lazaro-repositorio \
 	lazaro-bienvenida lazaro-flatpak lazaro-nubes lazaro-actualizador lazaro-arreglos lazaro-actualizar-raiz \
-	lazaro-espejo; do
+	lazaro-nvidia lazaro-espejo; do
 	install -Dm755 "$L/usr/sbin/$p" "$A/usr/share/lazaro/programas/$p"
 done
 for f in lazaro-controladores.initd lazaro-afinador.initd lazaro-kernel.initd; do
 	install -Dm755 "$L/usr/share/lazaro/$f" "$A/usr/share/lazaro/$f"
 done
 install -Dm644 "$L/usr/share/lazaro/firmware-paquetes.tsv" "$A/usr/share/lazaro/firmware-paquetes.tsv"
+# NVIDIA: lo que lazaro-nvidia instala con --activar (servicios,
+# nvidia-raiz...). Con el paquete, los equipos que ya lo tienen activado
+# reciben las versiones nuevas (con un arreglo, si cambia algo instalado).
+cp -r "$L/usr/share/lazaro/nvidia" "$A/usr/share/lazaro/"
 # Mejoras para los equipos ya instalados (lazaro-arreglos las corre una
 # vez en cada uno).
 cp -r "$L/usr/share/lazaro/arreglos" "$A/usr/share/lazaro/"

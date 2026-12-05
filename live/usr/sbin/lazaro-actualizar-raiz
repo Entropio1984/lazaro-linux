@@ -12,20 +12,25 @@
 #      a traer el repositorio de Lázaro, ahora el de la versión nueva
 #      (lazaro-repositorio sigue la versión de /etc/alpine-release), e
 #      instala lo que cambió ahí (el kernel Lázaro, las herramientas);
-#   4. aplica las mejoras de Lázaro que falten (lazaro-arreglos).
+#   4. con el controlador propietario de NVIDIA, aplica a su sysroot de
+#      Debian los parches de seguridad (lazaro-nvidia --parches);
+#   5. aplica las mejoras de Lázaro que falten (lazaro-arreglos).
 #
 # Cada línea que imprime lleva "# " al principio, como las del
 # actualizador: es lo que la ventana muestra como paso en curso.
 #
 # Variables para las pruebas: LAZARO_ACTUALIZAR_REPOSITORIO,
 # LAZARO_ACTUALIZAR_SISTEMA, LAZARO_ACTUALIZAR_ARREGLOS,
-# LAZARO_ACTUALIZAR_ALPINE (/etc/alpine-release), LAZARO_ACTUALIZAR_APK.
+# LAZARO_ACTUALIZAR_ALPINE (/etc/alpine-release), LAZARO_ACTUALIZAR_APK,
+# LAZARO_ACTUALIZAR_NVIDIA, LAZARO_ACTUALIZAR_RAIZ_NV.
 
 REPOSITORIO="${LAZARO_ACTUALIZAR_REPOSITORIO:-/usr/local/sbin/lazaro-repositorio}"
 SISTEMA="${LAZARO_ACTUALIZAR_SISTEMA:-/usr/local/bin/alpine-update-root.sh}"
 ARREGLOS="${LAZARO_ACTUALIZAR_ARREGLOS:-/usr/local/sbin/lazaro-arreglos}"
 ALPINE="${LAZARO_ACTUALIZAR_ALPINE:-/etc/alpine-release}"
 APK="${LAZARO_ACTUALIZAR_APK:-apk}"
+NVIDIA="${LAZARO_ACTUALIZAR_NVIDIA:-/usr/local/sbin/lazaro-nvidia}"
+RAIZ_NV="${LAZARO_ACTUALIZAR_RAIZ_NV:-/opt/lazaro-nvidia/raiz}"
 
 version_alpine() { cut -d. -f1,2 "$ALPINE" 2>/dev/null; }
 
@@ -59,6 +64,15 @@ if [ "$rc" = 0 ] && [ -n "$antes" ] && [ -n "$despues" ] && [ "$antes" != "$desp
 	else
 		echo "# No se pudo consultar el repositorio de Lázaro; se intenta en la próxima actualización."
 	fi
+fi
+
+# El sysroot de NVIDIA es un Debian aparte: apk no lo actualiza. Sus
+# parches de seguridad llegan aquí, con cada actualización. Si fallan
+# (sin internet), el sistema ya quedó actualizado igual.
+if [ "$rc" = 0 ] && [ -x "$RAIZ_NV/usr/bin/apt-get" ] && [ -x "$NVIDIA" ]; then
+	echo "# Parches de seguridad del sistema de NVIDIA…"
+	timeout 1800 "$NVIDIA" --parches >/dev/null 2>&1 ||
+		echo "# No se pudieron aplicar los parches del sistema de NVIDIA; se intenta en la próxima actualización."
 fi
 
 # El programa de arreglos puede ser más nuevo que este archivo: acaba de
