@@ -816,10 +816,12 @@ paso_base() {
 	# los servicios de OpenRC de los dos chocan con esos y quedan
 	# "failed" (Acer Aspire 4739). Lo mismo hace ordenar_polkit de
 	# desktop-postinstall.sh, y el arreglo 004 en equipos ya instalados.
+	# También antes que las pantallas de inicio: con Alpine 3.25, GDM
+	# despierta a polkit por D-Bus y pasaba lo mismo con GNOME.
 	mkdir -p "$ovl/etc/conf.d"
 	printf '%s\n' '# Lázaro: polkit arranca antes que quienes lo despiertan por D-Bus;' \
 		'# si no, su servicio choca con ese polkit y queda "failed".' \
-		'rc_before="networkmanager fwupd"' > "$ovl/etc/conf.d/polkit"
+		'rc_before="networkmanager fwupd gdm sddm lightdm greetd"' > "$ovl/etc/conf.d/polkit"
 	printf '%s\n' '# Lázaro: ModemManager arranca antes que NetworkManager, que si no' \
 		'# lo despierta por D-Bus y su servicio queda "failed".' \
 		'rc_before="networkmanager"' > "$ovl/etc/conf.d/modemmanager"
