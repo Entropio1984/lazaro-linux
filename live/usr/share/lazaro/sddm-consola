@@ -1,0 +1,151 @@
+#!/usr/bin/python3
+# Lázaro Linux: deja la consola lista para que SDDM vuelva a aparecer.
+#
+# SDDM lo corre como DisplayStopCommand (40-lazaro-consola.conf), cuando
+# ya cerró su Xorg y justo antes de arrancar el Xorg nuevo de la pantalla
+# de inicio.
+#
+# El problema (Plasma Wayland, diciembre de 2026): la sesión de Plasma
+# corre en su propia consola (tty1), aparte del Xorg de SDDM (tty2). Al
+# cerrar sesión, esa consola puede quedar todavía en modo gráfico o en
+# "cambio por proceso" (VT_PROCESS) a nombre de alguien que ya no la
+# suelta. El Xorg nuevo pide pasar a su consola (VT_ACTIVATE) y el kernel
+# ignora el pedido; Xorg espera para siempre (VT_WAITACTIVE) sin abrir la
+# pantalla, y SDDM, que lo espera leyendo su número de pantalla, queda
+# trabado: pantalla negra. Lo mismo que SDDM arregla solo cuando le queda
+# otra pantalla abierta (VirtualTerminal::fixVtMode), pero no cuando era
+# la única. Se ve en KDE: bugs.kde.org 478819 y 467547.
+#
+# Qué hace: mira la consola que está al frente. Si sigue en modo gráfico
+# o por proceso, espera un momento a que elogind la devuelva y, si no y
+# no hay una sesión gráfica abierta en ella, la devuelve él: modo texto
+# y cambio automático (VT_AUTO). Nunca toca la consola de una sesión
+# abierta. Anota lo que encontró en el registro (lazaro-sddm-consola).
+#
+# Uso: sddm-consola            (desde SDDM)
+#      sddm-consola --estado   (solo muestra la consola del frente)
+
+import fcntl
+import os
+import struct
+import subprocess
+import sys
+import syslog
+import time
+
+KDGETMODE = 0x4B3B
+KDSETMODE = 0x4B3A
+KD_TEXT = 0
+VT_GETMODE = 0x5601
+VT_SETMODE = 0x5602
+VT_GETSTATE = 0x5603
+VT_AUTO = 0
+VT_MODE = "bbhhh"  # struct vt_mode: mode, waitv, relsig, acqsig, frsig
+
+# SDDM mata el DisplayStopCommand a los 5 segundos.
+ESPERA = 2.0
+
+
+def abrir(ruta):
+    return os.open(ruta, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+
+
+def consola_activa():
+    fd = abrir("/dev/tty0")
+    try:
+        datos = fcntl.ioctl(fd, VT_GETSTATE, bytes(6))
+        return struct.unpack("HHH", datos)[0]
+    finally:
+        os.close(fd)
+
+
+def estado(n):
+    """(modo de pantalla, modo de cambio) de /dev/ttyN: 0 = texto/auto."""
+    fd = abrir("/dev/tty%d" % n)
+    try:
+        kd = struct.unpack("i", fcntl.ioctl(fd, KDGETMODE, bytes(4)))[0]
+        vt = struct.unpack(VT_MODE, fcntl.ioctl(fd, VT_GETMODE, bytes(8)))[0]
+        return kd, vt
+    finally:
+        os.close(fd)
+
+
+def describir(n, kd, vt):
+    return "tty%d %s %s" % (n, "texto" if kd == KD_TEXT else "grafico",
+                            "auto" if vt == VT_AUTO else "proceso")
+
+
+def sesion_viva(n):
+    """¿Hay una sesión gráfica abierta (no cerrándose) en ttyN?"""
+    try:
+        lista = subprocess.run(["loginctl", "list-sessions", "--no-legend"],
+                               capture_output=True, text=True, timeout=2).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    for linea in lista.splitlines():
+        if not linea.split():
+            continue
+        sid = linea.split()[0]
+        try:
+            props = subprocess.run(
+                ["loginctl", "show-session", sid, "-p", "TTY", "-p", "State", "-p", "Type"],
+                capture_output=True, text=True, timeout=2).stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+        p = dict(l.split("=", 1) for l in props.splitlines() if "=" in l)
+        if (p.get("TTY") == "tty%d" % n and p.get("State") in ("active", "online")
+                and p.get("Type") in ("x11", "wayland", "mir")):
+            return True
+    return False
+
+
+def devolver(n):
+    fd = abrir("/dev/tty%d" % n)
+    try:
+        fcntl.ioctl(fd, KDSETMODE, KD_TEXT)
+        fcntl.ioctl(fd, VT_SETMODE, struct.pack(VT_MODE, VT_AUTO, 0, 0, 0, 0))
+    finally:
+        os.close(fd)
+
+
+def main():
+    if "--estado" in sys.argv[1:]:
+        n = consola_activa()
+        print(describir(n, *estado(n)))
+        return 0
+    syslog.openlog("lazaro-sddm-consola")
+    fin = time.monotonic() + ESPERA
+    while True:
+        n = consola_activa()
+        kd, vt = estado(n)
+        if kd == KD_TEXT and vt == VT_AUTO:
+            syslog.syslog("al frente %s: lista" % describir(n, kd, vt))
+            return 0
+        if time.monotonic() >= fin:
+            break
+        time.sleep(0.25)
+    # elogind no la devolvió a tiempo. Si es de una sesión que sigue
+    # abierta (otra persona en otra consola), es suya: no se toca.
+    if sesion_viva(n):
+        syslog.syslog("al frente %s: sesion abierta, no se toca" % describir(n, kd, vt))
+        return 0
+    devolver(n)
+    syslog.syslog(syslog.LOG_WARNING, "al frente %s sin sesion: se devolvio a texto/auto (ahora %s)"
+                  % (describir(n, kd, vt), describir(n, *estado(n))))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        r = main()
+    except OSError as e:
+        syslog.syslog(syslog.LOG_ERR, "no se pudo revisar la consola: %s" % e)
+        r = 0
+    # El Xstop de SDDM (si alguien le puso algo), como sin este archivo.
+    xstop = "/usr/share/sddm/scripts/Xstop"
+    if "--estado" not in sys.argv[1:] and os.access(xstop, os.X_OK):
+        try:
+            subprocess.run([xstop], timeout=2, check=False)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    sys.exit(r)

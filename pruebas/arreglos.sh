@@ -313,6 +313,26 @@ es "polkit y pantallas: a lo que puso 004 le suma las pantallas" '[ "$rc" = 0 ] 
 LAZARO_ARREGLO_RAIZ="$P" sh "$REALES/004-orden-polkit.sh" > /dev/null 2>&1
 es "polkit y pantallas: 004 después no quita las pantallas" '[ "$(ultimo_orden)" = "networkmanager fwupd gdm sddm lightdm greetd" ]'
 
+# 016-sddm-consola en un sistema de mentira.
+SC="$TMP/sddm-consola"
+mkdir -p "$SC/usr/bin" "$SC/usr/share/lazaro"
+sddmconsola() { rc=0; LAZARO_ARREGLO_RAIZ="$SC" sh "$REALES/016-sddm-consola.sh" > /dev/null 2>&1 || rc=$?; }
+sddmconsola
+es "sddm-consola: sin SDDM no hace nada, y se vuelve a mirar" '[ "$rc" = 11 ] && [ ! -e "$SC/etc" ]'
+: > "$SC/usr/bin/sddm"
+sddmconsola
+es "sddm-consola: sin el programa (lazaro-herramientas) espera a la próxima" '[ "$rc" = 1 ] && [ ! -e "$SC/etc" ]'
+install -m755 "$DIR/live/usr/share/lazaro/sddm-consola" "$SC/usr/share/lazaro/sddm-consola"
+sddmconsola
+es "sddm-consola: SDDM lo corre al cerrar su Xorg" '[ "$rc" = 0 ] && grep -qx "DisplayStopCommand=/usr/share/lazaro/sddm-consola" "$SC/etc/sddm.conf.d/40-lazaro-consola.conf"'
+sddmconsola
+es "sddm-consola: ya puesto, no hace falta" '[ "$rc" = 10 ]'
+# Lo mismo que escribe lazaro-instalar (paso_sddm_consola).
+instalado="$(sed -n '/^paso_sddm_consola()/,/^}/p' "$DIR/live/usr/sbin/lazaro-instalar" | sed -n '/<<-EOF$/,/^	EOF$/p' | sed '1d;$d' | sed 's/^		//')"
+igual "sddm-consola: el arreglo escribe lo mismo que lazaro-instalar" "$(cat "$SC/etc/sddm.conf.d/40-lazaro-consola.conf")" "$instalado"
+es "sddm-consola: el programa compila" 'python3 -m py_compile "$DIR/live/usr/share/lazaro/sddm-consola"'
+es "sddm-consola: va en lazaro-herramientas" 'grep -q "usr/share/lazaro/sddm-consola" "$DIR/repo/herramientas.sh"'
+
 # --- Regla: cada versión de Alpine con sus arreglos ---------------------------
 # Lo que la instalación de una ISO nueva hace distinto tiene que llegar
 # también a los equipos ya instalados (que saltan de versión de Alpine

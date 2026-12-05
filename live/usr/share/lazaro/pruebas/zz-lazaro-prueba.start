@@ -438,6 +438,18 @@ idioma_sesion() {
 				| awk '$2 == "connected" { for (i = 3; i <= NF; i++) if ($i ~ /^[0-9]+x[0-9]+[+]/) { sub(/[+].*/, "", $i); print $i; exit } }')"
 		done
 		echo "LAZARO-PANTALLA-${modo:-desconocida}"
+		# SDDM corre sddm-consola al cerrar su Xorg: debe estar puesto, y
+		# lo que encontró queda en el registro (consola de la sesión en
+		# modo gráfico = la pantalla negra que evita).
+		if [ "$pdm" = sddm ]; then
+			if grep -qs '^DisplayStopCommand=/usr/share/lazaro/sddm-consola$' /etc/sddm.conf.d/40-lazaro-consola.conf \
+				&& [ -x /usr/share/lazaro/sddm-consola ]; then
+				echo "LAZARO-SDDM-CONSOLA-OK"
+			else
+				echo "LAZARO-SDDM-CONSOLA-FALTA"
+			fi
+			grep lazaro-sddm-consola /var/log/messages 2>/dev/null | tail -n 3 | sed 's/^.*lazaro-sddm-consola[^:]*: /LAZARO-SDDM-CONSOLA-REGISTRO /'
+		fi
 		if [ "$modo" != 800x600 ]; then
 			echo "--- diagnóstico de la resolución ---"
 			command -v xrandr || echo "sin xrandr"
@@ -450,6 +462,15 @@ idioma_sesion() {
 			grep pantalla-inicio /var/log/messages 2>/dev/null | tail -n 5
 			tail -n 25 /var/log/lightdm/lightdm.log 2>/dev/null
 			grep -i sddm /var/log/messages 2>/dev/null | tail -n 25
+			# Dónde espera el Xorg nuevo (vt_waitactive = esperando su
+			# consola) y cómo está la consola del frente.
+			/usr/share/lazaro/sddm-consola --estado 2>&1 | sed 's/^/consola al frente: /'
+			for p in $(ps -eo pid,args | awk -v viejos="$viejos" '/[X]org/ && index(viejos, " " $1 " ") == 0 { print $1 }'); do
+				echo "Xorg $p espera en: $(cat "/proc/$p/wchan" 2>/dev/null)"
+				head -n 8 "/proc/$p/stack" 2>/dev/null
+			done
+			tail -n 15 /var/log/Xorg.0.log 2>/dev/null
+			grep -iE 'elogind|lazaro-sddm-consola' /var/log/messages 2>/dev/null | tail -n 15
 			echo "--- fin del diagnóstico ---"
 		fi
 	else
