@@ -19,15 +19,24 @@ R="${LAZARO_ARREGLO_RAIZ:-}"
 [ -e "$R/etc/init.d/polkit" ] || exit 11
 
 F="$R/etc/conf.d/polkit"
-# Vale la última línea POLKIT_OPTS, como en OpenRC. Si alguien ya puso
-# sus propias opciones, se les suma --replace; sin ninguna, las de
-# Alpine (--no-debug).
-actual="$(sed -n 's/^POLKIT_OPTS="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$F" 2>/dev/null | tail -n 1)"
-case " $actual " in *" --replace "* | *" -r "*) exit 10 ;; esac
-[ -n "$actual" ] || actual="--no-debug"
+# Vale la última línea POLKIT_OPTS, como en OpenRC: si ya trae
+# --replace, no hace falta.
+case "$(grep '^[[:space:]]*POLKIT_OPTS=' "$F" 2>/dev/null | tail -n 1)" in
+*--replace* | *" -r"*) exit 10 ;;
+esac
 
+# conf.d se lee como shell: la línea nueva suma --replace a las opciones
+# que haya (con las comillas que sean) o, sin ninguna, a las de Alpine.
 mkdir -p "$R/etc/conf.d" || exit 1
-printf '%s\nPOLKIT_OPTS="%s"\n' \
+printf '%s\n%s\n' \
 	'# Lázaro: si D-Bus lanzó otro polkit antes que OpenRC, este le quita el nombre; si no, su servicio queda "failed".' \
-	"$actual --replace" >> "$F" || exit 1
+	'POLKIT_OPTS="${POLKIT_OPTS:---no-debug} --replace"' >> "$F" || exit 1
+
+# Si polkit ya quedó fallido en este arranque, se enciende de nuevo (con
+# --replace le quita el nombre al otro). Si está andando no se toca: el
+# cambio vale desde el próximo arranque.
+if [ -z "$R" ] && ls /etc/runlevels/*/polkit >/dev/null 2>&1 \
+	&& ! rc-service polkit status >/dev/null 2>&1; then
+	rc-service polkit start >/dev/null 2>&1 || true
+fi
 exit 0
