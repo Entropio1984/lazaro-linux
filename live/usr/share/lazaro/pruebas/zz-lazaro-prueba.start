@@ -427,8 +427,21 @@ idioma_sesion() {
 			sleep 3
 			t=$((t + 3))
 			[ $((t % 30)) -ne 0 ] || echo "LAZARO-ESPERANDO-PANTALLA $t s: $(ps -eo pid,args | grep -E '[X]org|[s]ddm-greeter' | cut -c1-70 | tr '\n' ';')"
-			x="$(ps -eo pid,args | awk -v viejos="$viejos" '/[X]org/ && index(viejos, " " $1 " ") == 0 { for (i = 3; i <= NF; i++) { if ($i ~ /^:[0-9]+$/) d = $i; if ($i == "-auth") a = $(i + 1) } } END { print d, a }')"
+			x="$(ps -eo pid,args | awk -v viejos="$viejos" '/[X]org/ && index(viejos, " " $1 " ") == 0 { p = $1; for (i = 3; i <= NF; i++) { if ($i ~ /^:[0-9]+$/) d = $i; if ($i == "-auth") a = $(i + 1) } } END { print p, d, a }')"
+			pid_x="${x%% *}"
+			x="${x#* }"
 			pantalla="${x%% *}"
+			# SDDM arranca Xorg con -displayfd, sin ":N": la pantalla
+			# sale del archivo de bloqueo con su PID. Antes se suponía
+			# :0, y si el Xorg de la sesión que se cerró todavía tenía :0,
+			# el saludo quedaba en :1 y nunca se encontraba (Plasma,
+			# diciembre de 2026).
+			if [ -z "$pantalla" ] && [ -n "$pid_x" ]; then
+				for b in /tmp/.X[0-9]*-lock; do
+					[ "$(tr -d ' \n' < "$b" 2>/dev/null)" = "$pid_x" ] || continue
+					pantalla=":$(echo "$b" | sed 's|^/tmp/.X||; s|-lock$||')"
+				done
+			fi
 			rm -f "$llave"
 			# Con tiempo límite: un X que se está cerrando puede dejar a
 			# xauth o xrandr esperando para siempre (Plasma con Alpine 3.25).
@@ -441,12 +454,13 @@ idioma_sesion() {
 		if [ "$modo" != 800x600 ]; then
 			echo "--- diagnóstico de la resolución ---"
 			command -v xrandr || echo "sin xrandr"
-			echo "Xorg: $x"
+			echo "Xorg: $pid_x $x (pantalla ${pantalla:-sin dato})"
+			ls -la /tmp/.X11-unix /tmp/.X*-lock 2>&1
 			ls -la /usr/local/libexec/pantalla-inicio 2>&1
 			cat /etc/lightdm/lightdm.conf.d/50-pantalla-inicio.conf /etc/sddm.conf.d/50-pantalla-inicio.conf 2>/dev/null
 			ps -ef 2>/dev/null | grep -E '[X]org|[l]ightdm|[s]ddm'
 			command -v xauth || echo "sin xauth"
-			DISPLAY="${pantalla:-:0}" XAUTHORITY="$llave" xrandr --current 2>&1 | head -n 5
+			DISPLAY="${pantalla:-:0}" XAUTHORITY="$llave" timeout 10 xrandr --current 2>&1 | head -n 5
 			grep pantalla-inicio /var/log/messages 2>/dev/null | tail -n 5
 			tail -n 25 /var/log/lightdm/lightdm.log 2>/dev/null
 			grep -i sddm /var/log/messages 2>/dev/null | tail -n 25
