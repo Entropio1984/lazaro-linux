@@ -128,6 +128,13 @@ bajar() { # URL DESTINO
 	fi
 }
 
+# ¿El servidor responde 404 (la Release no existe)? Solo con curl: el
+# wget de busybox no dice el código y ahí se sigue reintentando.
+no_publicado() { # URL
+	command -v curl >/dev/null 2>&1 || return 1
+	[ "$(curl -sL -o /dev/null --connect-timeout 20 -m 60 -w '%{http_code}' "$1" 2>/dev/null)" = 404 ]
+}
+
 poner_llave() {
 	mkdir -p "$RAIZ/etc/apk/keys"
 	printf '%s\n' "$LLAVE" > "$RAIZ/etc/apk/keys/$LLAVE_NOMBRE"
@@ -169,7 +176,7 @@ sincronizar() {
 		# todavía no existe (se publica con la próxima versión de Lázaro).
 		# Reintentar cada 30 s no sirve de nada (GT 740 con la ISO de
 		# 3.25, 6 de diciembre de 2026: 45 intentos seguidos).
-		if [ "$e_indice" = 22 ]; then
+		if [ "$e_indice" = 22 ] && no_publicado "$(url_base)/$(indice)"; then
 			aviso "El repositorio de Lázaro para Alpine ${RAMA#v} todavía no está publicado ($(url_base)/$(indice)); llega con la próxima versión de Lázaro."
 			return 3
 		fi
