@@ -349,6 +349,31 @@ es "persistenced: pone el servicio nuevo (--user)" '[ "$rc" = 0 ] && [ -x "$NP/e
 persistenced
 es "persistenced: ya puesto, no hace falta" '[ "$rc" = 10 ]'
 
+# 016-sddm-consola en un sistema de mentira.
+SC="$TMP/sddm-consola"
+mkdir -p "$SC/usr/bin" "$SC/usr/share/lazaro"
+sddmconsola() { rc=0; LAZARO_ARREGLO_RAIZ="$SC" sh "$REALES/016-sddm-consola.sh" > /dev/null 2>&1 || rc=$?; }
+sddmconsola
+es "sddm-consola: sin SDDM no hace nada, y se vuelve a mirar" '[ "$rc" = 11 ] && [ ! -e "$SC/etc" ]'
+: > "$SC/usr/bin/sddm"
+sddmconsola
+es "sddm-consola: sin el programa (lazaro-herramientas) espera a la próxima" '[ "$rc" = 1 ] && [ ! -e "$SC/etc" ]'
+install -m755 "$DIR/live/usr/share/lazaro/sddm-consola" "$SC/usr/share/lazaro/sddm-consola"
+sddmconsola
+es "sddm-consola: SDDM lo corre al cerrar su Xorg" '[ "$rc" = 0 ] && grep -qx "DisplayStopCommand=/usr/share/lazaro/sddm-consola" "$SC/etc/sddm.conf.d/40-lazaro-consola.conf"'
+sddmconsola
+es "sddm-consola: ya puesto, no hace falta" '[ "$rc" = 10 ]'
+# Lo mismo que escribe lazaro-instalar (paso_sddm_consola).
+instalado="$(sed -n '/^paso_sddm_consola()/,/^}/p' "$DIR/live/usr/sbin/lazaro-instalar" | sed -n '/<<-EOF$/,/^	EOF$/p' | sed '1d;$d' | sed 's/^		//')"
+igual "sddm-consola: el arreglo escribe lo mismo que lazaro-instalar" "$(cat "$SC/etc/sddm.conf.d/40-lazaro-consola.conf")" "$instalado"
+# Sin escribir nada junto al programa: en Docker el repositorio es de solo lectura.
+es "sddm-consola: el programa compila" 'python3 -c "import sys; compile(open(sys.argv[1]).read(), sys.argv[1], \"exec\")" "$DIR/live/usr/share/lazaro/sddm-consola"'
+es "sddm-consola: va en lazaro-herramientas, ejecutable" 'grep -q "^install -Dm755 \"\$L/usr/share/lazaro/sddm-consola\" \"\$A/usr/share/lazaro/sddm-consola\"$" "$DIR/repo/herramientas.sh"'
+# Un archivo con lo mismo pero fuera de [X11] se reescribe.
+printf '[General]\nDisplayStopCommand=/usr/share/lazaro/sddm-consola\n' > "$SC/etc/sddm.conf.d/40-lazaro-consola.conf"
+sddmconsola
+es "sddm-consola: si el archivo no está igual, lo deja bien" '[ "$rc" = 0 ] && [ "$(cat "$SC/etc/sddm.conf.d/40-lazaro-consola.conf")" = "$instalado" ]'
+
 # --- Regla: cada versión de Alpine con sus arreglos ---------------------------
 # Lo que la instalación de una ISO nueva hace distinto tiene que llegar
 # también a los equipos ya instalados (que saltan de versión de Alpine

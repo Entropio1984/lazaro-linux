@@ -55,6 +55,8 @@ done
 for f in lazaro-controladores.initd lazaro-afinador.initd lazaro-kernel.initd; do
 	install -Dm755 "$L/usr/share/lazaro/$f" "$A/usr/share/lazaro/$f"
 done
+# SDDM lo corre al cerrar sesión (arreglo 016, 40-lazaro-consola.conf).
+install -Dm755 "$L/usr/share/lazaro/sddm-consola" "$A/usr/share/lazaro/sddm-consola"
 install -Dm644 "$L/usr/share/lazaro/firmware-paquetes.tsv" "$A/usr/share/lazaro/firmware-paquetes.tsv"
 # NVIDIA: lo que lazaro-nvidia instala con --activar (servicios,
 # nvidia-raiz...). Con el paquete, los equipos que ya lo tienen activado

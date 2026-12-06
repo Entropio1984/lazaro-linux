@@ -1600,3 +1600,7 @@ msgstr ""
 #: live/usr/share/lazaro/arreglos/015-persistenced-sin-root.sh
 msgid "El servicio de NVIDIA que mantiene lista la tarjeta ya no corre como administrador"
 msgstr ""
+
+#: live/usr/share/lazaro/arreglos/016-sddm-consola.sh
+msgid "Al cerrar sesión en Plasma vuelve la pantalla de inicio, en vez de quedar en negro"
+msgstr ""

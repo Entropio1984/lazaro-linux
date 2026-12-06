@@ -1603,3 +1603,6 @@ msgstr "The speed of no mirror could be measured (the connection is very unstabl
 
 msgid "Otro programa está instalando paquetes: vuelve a intentar en un rato."
 msgstr "Another program is installing packages: try again in a while."
+
+msgid "Al cerrar sesión en Plasma vuelve la pantalla de inicio, en vez de quedar en negro"
+msgstr "Logging out of Plasma brings back the login screen instead of a black screen"
