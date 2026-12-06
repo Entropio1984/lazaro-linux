@@ -49,6 +49,36 @@ for p in $parches; do
 		{ echo "FALLO: no se aplica $p" >&2; exit 1; }
 done
 
+# objtool de linux-lts-dev con musl: su pila de señales mide SIGSTKSZ
+# (8 KiB) y en los procesadores con AMX (los Xeon de GitHub Actions)
+# sigaltstack falla con "Out of memory" (ver kernel/objtool-pila.sh, el
+# mismo problema en el kernel Lázaro). En un equipo de escritorio no pasa.
+# Aquí, solo con AMX, una biblioteca precargada le da a sigaltstack una
+# pila de 256 KiB.
+if grep -qw amx_tile /proc/cpuinfo 2>/dev/null; then
+	echo "== El procesador tiene AMX: pila de señales grande para objtool"
+	cat > "$TRABAJO/pila.c" <<'EOF'
+#include <signal.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/syscall.h>
+int sigaltstack(const stack_t *ss, stack_t *old)
+{
+	stack_t n;
+	if (ss && !(ss->ss_flags & SS_DISABLE) && ss->ss_size < 262144) {
+		n = *ss;
+		n.ss_size = 262144;
+		n.ss_sp = malloc(n.ss_size);
+		if (n.ss_sp)
+			ss = &n;
+	}
+	return syscall(SYS_sigaltstack, ss, old);
+}
+EOF
+	gcc -O2 -shared -fPIC -o "$TRABAJO/pila.so" "$TRABAJO/pila.c"
+	export LD_PRELOAD="$TRABAJO/pila.so"
+fi
+
 fallos=0
 for b in /usr/src/linux-headers-*; do
 	[ -f "$b/Makefile" ] || continue
