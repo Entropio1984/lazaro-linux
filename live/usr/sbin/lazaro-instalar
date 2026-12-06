@@ -1235,8 +1235,16 @@ paso_bienvenida() { # RAIZ
 	install -Dm755 /usr/sbin/lazaro-actualizador "$1/usr/local/sbin/lazaro-actualizador"
 	# Botón "Espejo más rápido": elige el servidor de Alpine que mejor
 	# descarga con la conexión de este equipo.
-	[ ! -x /usr/sbin/lazaro-espejo ] ||
+	# También en el menú de aplicaciones (Julián, 6 de diciembre de 2026),
+	# con la ruta completa, como el Afinador.
+	if [ -x /usr/sbin/lazaro-espejo ]; then
 		install -Dm755 /usr/sbin/lazaro-espejo "$1/usr/local/sbin/lazaro-espejo"
+		if [ -f "$DATOS/lazaro-espejo.desktop" ]; then
+			install -Dm644 "$DATOS/lazaro-espejo.desktop" "$1/usr/share/applications/lazaro-espejo.desktop"
+			sed -i 's|^Exec=lazaro-espejo|Exec=/usr/local/sbin/lazaro-espejo|' \
+				"$1/usr/share/applications/lazaro-espejo.desktop"
+		fi
+	fi
 	mkdir -p "$1/usr/share/lazaro"
 	rm -rf "$1/usr/share/lazaro/bienvenida"
 	cp -a "$DATOS/bienvenida" "$1/usr/share/lazaro/"

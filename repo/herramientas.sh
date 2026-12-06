@@ -71,6 +71,7 @@ install -Dm644 "$L/usr/share/lazaro/lazaro_texto.py" "$A/usr/share/lazaro/lazaro
 cp -r "$L/usr/share/lazaro/idiomas" "$A/usr/share/lazaro/"
 install -Dm644 "$L/usr/share/applications/lazaro-controladores.desktop" "$A/usr/share/applications/lazaro-controladores.desktop"
 install -Dm644 "$L/usr/share/lazaro/lazaro-afinador.desktop" "$A/usr/share/applications/lazaro-afinador.desktop"
+install -Dm644 "$L/usr/share/lazaro/lazaro-espejo.desktop" "$A/usr/share/applications/lazaro-espejo.desktop"
 install -Dm644 "$L/etc/xdg/autostart/lazaro-controladores.desktop" "$A/usr/share/lazaro/lazaro-controladores-sesion.desktop"
 # Bienvenida: botones (un archivo por función), menú, icono y arranque
 # con la sesión.
@@ -94,9 +95,12 @@ sed -i 's|^Exec=lazaro-controladores|Exec=/usr/local/sbin/lazaro-controladores|'
 	"$A/usr/share/lazaro/lazaro-controladores-sesion.desktop"
 sed -i 's|^Exec=lazaro-afinador|Exec=/usr/local/sbin/lazaro-afinador|' \
 	"$A/usr/share/applications/lazaro-afinador.desktop"
+sed -i 's|^Exec=lazaro-espejo|Exec=/usr/local/sbin/lazaro-espejo|' \
+	"$A/usr/share/applications/lazaro-espejo.desktop"
 for f in "$A/usr/share/applications/lazaro-controladores.desktop" \
 	"$A/usr/share/lazaro/lazaro-controladores-sesion.desktop" \
-	"$A/usr/share/applications/lazaro-afinador.desktop"; do
+	"$A/usr/share/applications/lazaro-afinador.desktop" \
+	"$A/usr/share/applications/lazaro-espejo.desktop"; do
 	grep -q '^Exec=/usr/local/sbin/' "$f" || die "${f##*/} no quedó con la ruta completa"
 done
 for t in 64x64 256x256; do
