@@ -1526,6 +1526,7 @@ paso_ajustes() {
 		EOF
 		log "LAZARO-SDDM-SOFTWARE"
 	fi
+	paso_sddm_consola "$raiz"
 	paso_afinador "$raiz"
 	paso_bienvenida "$raiz"
 
@@ -1893,6 +1894,23 @@ auto_revisar_flatpak() {
 		echo "LAZARO-FLATPAK-NO"
 		grep -n -i -A6 "flatpak" "$raiz/var/log/desktop-postinstall.log" 2>&1 | head -n 40
 	fi
+}
+
+# SDDM: al cerrar sesión, la consola de la sesión (Plasma Wayland) puede
+# quedar en modo gráfico y el Xorg nuevo de la pantalla de inicio se
+# queda esperando para siempre: pantalla negra. sddm-consola la deja
+# lista antes (ver su encabezado). Los equipos ya instalados lo reciben
+# con el arreglo 016-sddm-consola, que escribe este mismo archivo. Va
+# siempre, haya SDDM o no: sin internet el escritorio se instala recién
+# en el primer arranque, y sin SDDM nadie lee el archivo.
+paso_sddm_consola() { # RAÍZ
+	install -Dm755 "$DATOS/sddm-consola" "$1/usr/share/lazaro/sddm-consola"
+	mkdir -p "$1/etc/sddm.conf.d"
+	cat > "$1/etc/sddm.conf.d/40-lazaro-consola.conf" <<-EOF
+		# Lázaro: deja la consola lista para que la pantalla de inicio vuelva al cerrar sesión.
+		[X11]
+		DisplayStopCommand=/usr/share/lazaro/sddm-consola
+	EOF
 }
 
 # Recorrido real de la resolución: "prueba" entra sola a su sesión,

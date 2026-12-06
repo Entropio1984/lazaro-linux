@@ -689,6 +689,8 @@ prueba_instalar() {
 		captura "$mon" "$RES/$nombre-instalado"
 		# Peso de las traducciones instaladas (solo informativo).
 		sed -n '/LAZARO-LANG-TAMANO/,+10p' "$serie2" | tr -d '\r'
+		# Lo que encontró sddm-consola al cerrar la sesión (informativo).
+		grep 'LAZARO-SDDM-CONSOLA-REGISTRO' "$serie2" | tr -d '\r' || true
 		tam=""
 		if [ -f "$RES/$nombre-instalado.png" ]; then
 			tam="$(identify -format '%wx%h' "$RES/$nombre-instalado.png" 2>/dev/null)" || tam=""
@@ -816,6 +818,9 @@ prueba_instalar() {
 				echo "FALLO: la sesión del usuario no anotó la resolución que eligió (800x600)." >&2
 			fi
 			tramo "$serie2" '--- diagnóstico del guardado' '--- fin del diagnóstico'
+			ok=1
+		elif grep -q LAZARO-SDDM-CONSOLA-FALTA "$serie2"; then
+			echo "FALLO: SDDM quedó sin sddm-consola (40-lazaro-consola.conf): al cerrar sesión la pantalla de inicio puede no volver." >&2
 			ok=1
 		elif [ "$resolucion" = dm ] && ! grep -q LAZARO-PANTALLA-800x600 "$serie2"; then
 			echo "FALLO: la pantalla de inicio no usó la resolución guardada del usuario (800x600)." >&2
