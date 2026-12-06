@@ -218,7 +218,7 @@ _ 'Reuniendo información... (suele tardar menos de un minuto)'; echo
 	# Sin el paquete, el motivo está en el registro del repositorio de
 	# Lázaro. Lo normal en una ISO en desarrollo: trae herramientas más
 	# nuevas que las publicadas y espera a la próxima versión.
-	if herr="$(apk info -e -v lazaro-herramientas 2>/dev/null)" && [ -n "$herr" ]; then
+	if herr="$(timeout 30 apk --no-network info -e -v lazaro-herramientas 2>/dev/null)" && [ -n "$herr" ]; then
 		echo "Herramientas de Lázaro: $herr"
 	elif grep -q 'se instalan con la próxima versión' /var/log/lazaro-repositorio.log 2>/dev/null; then
 		echo "Herramientas de Lázaro: las de la ISO (más nuevas que las publicadas; el paquete llega con la próxima versión)"
@@ -394,8 +394,10 @@ _ 'Reuniendo información... (suele tardar menos de un minuto)'; echo
 
 	seccion "Aplicaciones"
 	corre flatpak list --columns=application,version,origin
-	echo "Paquetes instalados: $(apk info 2>/dev/null | wc -l)"
-	echo "Actualizaciones pendientes: $(apk list -u 2>/dev/null | wc -l)"
+	# Sin red y con tiempo límite: en la GT 740 (Alpine 3.25, wifi mala)
+	# "apk info" se quedó más de media hora y el informe nunca salió.
+	echo "Paquetes instalados: $(timeout 30 apk --no-network info 2>/dev/null | wc -l)"
+	echo "Actualizaciones pendientes: $(timeout 30 apk --no-network list -u 2>/dev/null | wc -l)"
 
 	seccion "Temperatura y batería"
 	corre sensors

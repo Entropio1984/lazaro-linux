@@ -149,6 +149,30 @@ else
 fi
 [ -s "$L/APKINDEX.tar.gz" ] && [ -s "$L/lazaro-herramientas-0.1-r501.apk" ] &&
 	ok "sin internet: el repositorio anterior sigue" || mal "sin internet: perdió el repositorio"
+# Release sin publicar (404: curl -f sale con 22): --arranque no
+# reintenta cada 30 s durante media hora (la ISO de Alpine 3.25 antes de
+# publicar repo-v3.25).
+mkdir -p "$TMP/bin404"
+# curl falso: con -w (la pregunta por el código) responde 404; si no,
+# falla como curl -f ante un 404.
+cat > "$TMP/bin404/curl" <<'EOF'
+#!/bin/sh
+case " $* " in *" -w "*) printf 404; exit 0 ;; esac
+echo "curl: (22) The requested URL returned error: 404" >&2
+exit 22
+EOF
+chmod +x "$TMP/bin404/curl"
+rc=0
+PATH="$TMP/bin404:$PATH" env LAZARO_REPO_RAIZ="$R" LAZARO_REPO_URL="https://ejemplo.invalido/repo" \
+	timeout 20 sh "$REPO_PROG" --sincronizar 2>/dev/null || rc=$?
+espera "Release sin publicar: --sincronizar sale con 3" "$rc" 3
+: > "$R/var/log/lazaro-repositorio.log"
+rc=0
+PATH="$TMP/bin404:$PATH" env LAZARO_REPO_RAIZ="$R" LAZARO_REPO_URL="https://ejemplo.invalido/repo" \
+	timeout 20 sh "$REPO_PROG" --arranque >/dev/null 2>&1 || rc=$?
+espera "Release sin publicar: --arranque termina sin esperar" "$rc" 0
+contiene "Release sin publicar: lo dice en el registro" "todavía no está publicado" "$R/var/log/lazaro-repositorio.log"
+[ -s "$L/APKINDEX.tar.gz" ] && ok "Release sin publicar: el repositorio anterior sigue" || mal "Release sin publicar: perdió el repositorio"
 
 # --- Repositorio: índice con nombres tramposos ------------------------------------
 # Antes de que apk revise la firma, los nombres del índice se usan para

@@ -726,12 +726,43 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  # Módulo de NVIDIA 470 (Kepler): compila nvidia.ko y nvidia-modeset.ko,
+  # con los parches de paquetes/nvidia-470, contra el linux-lts-dev de la
+  # versión de Alpine de config.env. Las pruebas en QEMU no tienen una
+  # NVIDIA: sin esto, un kernel nuevo que rompe la 470 recién se nota en
+  # la GT 740 (pasó con Alpine 3.25 y Linux 7.3).
+  nvidia-470:
+    name: Módulo NVIDIA 470 (compilar)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Versión de Alpine y del controlador
+        id: version
+        run: |
+          . ./config.env
+          case "$ALPINE_BRANCH" in edge) t=edge ;; *) t="${ALPINE_BRANCH#v}" ;; esac
+          echo "ALPINE_TAG=$t" >> "$GITHUB_ENV"
+          echo "nvidia=$(sed -n 's/^pkgver=//p' paquetes/nvidia-470/APKBUILD)" >> "$GITHUB_OUTPUT"
+      - name: Caché del .run de NVIDIA
+        uses: actions/cache@v5
+        with:
+          path: nv-run
+          key: nvidia-470-run-${{ steps.version.outputs.nvidia }}
+      - name: Compilar
+        run: |
+          mkdir -p nv-run
+          v='${{ steps.version.outputs.nvidia }}'
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/nv-run:/nv-run" -w /src \
+            -e NV_RUN="/nv-run/NVIDIA-Linux-x86_64-$v.run" \
+            "alpine:$ALPINE_TAG" sh pruebas/nvidia-470-compilar.sh
+
   # Un solo resultado para la regla que protege main: queda en verde solo
   # si todo lo demás pasó (lo de edge no cuenta: sus fallas solo avisan).
   todo-en-verde:
     name: Todo en verde
     if: always()
-    needs: [manual, iso, pruebas, graficas, nvidia-raiz, iso-completa, pruebas-completa, iso-32, pruebas-32]
+    needs: [manual, iso, pruebas, graficas, nvidia-raiz, nvidia-470, iso-completa, pruebas-completa, iso-32, pruebas-32]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

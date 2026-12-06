@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Espejo más rápido
+Name[en]=Fastest mirror
+Name[pt_BR]=Espelho mais rápido
+GenericName=Servidor de descargas de Alpine
+GenericName[en]=Alpine download server
+GenericName[pt_BR]=Servidor de downloads do Alpine
+Comment=Prueba desde qué servidor de Alpine se descargan más rápido los programas y las actualizaciones, y lo usa
+Comment[en]=Tests which Alpine server downloads programs and updates fastest on your connection, and uses it
+Comment[pt_BR]=Testa de qual servidor do Alpine os programas e atualizações baixam mais rápido e passa a usá-lo
+Exec=lazaro-espejo
+Icon=network-server
+Terminal=false
+Categories=System;Settings;Network;
+Keywords=espejo;mirror;repositorio;descargas;apk;velocidad;
+Keywords[en]=mirror;repository;downloads;apk;speed;
+Keywords[pt_BR]=espelho;repositório;downloads;apk;velocidade;

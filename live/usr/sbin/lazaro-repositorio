@@ -128,6 +128,13 @@ bajar() { # URL DESTINO
 	fi
 }
 
+# ¿El servidor responde 404 (la Release no existe)? Solo con curl: el
+# wget de busybox no dice el código y ahí se sigue reintentando.
+no_publicado() { # URL
+	command -v curl >/dev/null 2>&1 || return 1
+	[ "$(curl -sL -o /dev/null --connect-timeout 20 -m 60 -w '%{http_code}' "$1" 2>/dev/null)" = 404 ]
+}
+
 poner_llave() {
 	mkdir -p "$RAIZ/etc/apk/keys"
 	printf '%s\n' "$LLAVE" > "$RAIZ/etc/apk/keys/$LLAVE_NOMBRE"
@@ -148,19 +155,31 @@ sincronizar() {
 	trap 'exit 130' INT TERM HUP
 	RAMA="$(rama)"
 	ok_indice=no
+	e_indice=0
 	if bajar "$(url_base)/$(indice)" "$t/APKINDEX.tar.gz"; then
 		ok_indice=si
 	else
+		e_indice=$?
 		r="$(rama_respaldo)"
 		if [ -z "${LAZARO_REPO_URL:-}" ] && [ -n "$r" ]; then
 			registrar "No se pudo bajar repo-$RAMA; se prueba con repo-$r (la de la ISO)."
 			RAMA="$r"
 			rm -f "$t/APKINDEX.tar.gz"
-			bajar "$(url_base)/$(indice)" "$t/APKINDEX.tar.gz" && ok_indice=si
+			e_indice=0
+			bajar "$(url_base)/$(indice)" "$t/APKINDEX.tar.gz" && ok_indice=si || e_indice=$?
 		fi
 	fi
 	if [ "$ok_indice" = no ]; then
 		rm -rf "$t"
+		# curl -f sale con 22 cuando el servidor responde con un error
+		# (404): hay internet, pero la Release de esta versión de Alpine
+		# todavía no existe (se publica con la próxima versión de Lázaro).
+		# Reintentar cada 30 s no sirve de nada (GT 740 con la ISO de
+		# 3.25, 6 de diciembre de 2026: 45 intentos seguidos).
+		if [ "$e_indice" = 22 ] && no_publicado "$(url_base)/$(indice)"; then
+			aviso "El repositorio de Lázaro para Alpine ${RAMA#v} todavía no está publicado ($(url_base)/$(indice)); llega con la próxima versión de Lázaro."
+			return 3
+		fi
 		aviso "No se pudo descargar el índice del repositorio de Lázaro ($(url_base)/$(indice)). ¿Hay internet?"
 		return 1
 	fi
@@ -382,6 +401,8 @@ sincronizar_con_candado() {
 arranque() {
 	i=0
 	until sincronizar_con_candado 2>/dev/null; do
+		# 3: la Release no está publicada; no cambia en media hora.
+		[ $? != 3 ] || return 0
 		i=$((i + 1))
 		[ "$i" -lt 60 ] || { registrar "Sin internet en 30 minutos; se intenta en el próximo arranque."; return 0; }
 		sleep 30
