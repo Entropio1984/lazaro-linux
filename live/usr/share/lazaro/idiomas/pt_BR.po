@@ -1606,3 +1606,6 @@ msgstr "Outro programa está instalando pacotes: tente de novo daqui a pouco."
 
 msgid "Al cerrar sesión en Plasma vuelve la pantalla de inicio, en vez de quedar en negro"
 msgstr "Ao sair da sessão do Plasma, a tela de login volta em vez de ficar preta"
+
+msgid "El servicio de permisos (polkit) ya no queda fallido cuando otro programa lo despierta al encender"
+msgstr "O serviço de permissões (polkit) não fica mais com falha quando outro programa o desperta ao ligar"

@@ -334,6 +334,37 @@ es "polkit y pantallas: a lo que puso 004 le suma las pantallas" '[ "$rc" = 0 ] 
 LAZARO_ARREGLO_RAIZ="$P" sh "$REALES/004-orden-polkit.sh" > /dev/null 2>&1
 es "polkit y pantallas: 004 después no quita las pantallas" '[ "$(ultimo_orden)" = "networkmanager fwupd gdm sddm lightdm greetd" ]'
 
+# 017-polkit-reemplaza en un sistema de mentira.
+P="$TMP/polkit-reemplaza"
+mkdir -p "$P/etc/init.d"
+reemplaza() { rc=0; LAZARO_ARREGLO_RAIZ="$P" sh "$REALES/017-polkit-reemplaza.sh" > /dev/null 2>&1 || rc=$?; }
+ultimas_opts() { ( POLKIT_OPTS=""; . "$P/etc/conf.d/polkit"; echo "$POLKIT_OPTS" ); }
+reemplaza
+es "polkit reemplaza: sin polkit no hace nada, y se vuelve a mirar" '[ "$rc" = 11 ] && [ ! -e "$P/etc/conf.d" ]'
+: > "$P/etc/init.d/polkit"
+mkdir -p "$P/etc/conf.d"
+printf '# Lázaro: ...\nrc_before="networkmanager fwupd gdm sddm lightdm greetd"\n' > "$P/etc/conf.d/polkit"
+reemplaza
+es "polkit reemplaza: sin opciones, las de Alpine con --replace" '[ "$rc" = 0 ] && [ "$(ultimas_opts)" = "--no-debug --replace" ]'
+es "polkit reemplaza: el orden de arranque se queda" 'grep -qx "rc_before=\"networkmanager fwupd gdm sddm lightdm greetd\"" "$P/etc/conf.d/polkit"'
+reemplaza
+es "polkit reemplaza: ya puesto, no hace falta ni repite líneas" '[ "$rc" = 10 ] && [ "$(grep -c POLKIT_OPTS "$P/etc/conf.d/polkit")" = 1 ]'
+echo 'POLKIT_OPTS="--log-level=info"' > "$P/etc/conf.d/polkit"
+reemplaza
+es "polkit reemplaza: a opciones propias les suma --replace" '[ "$rc" = 0 ] && [ "$(ultimas_opts)" = "--log-level=info --replace" ]'
+echo "POLKIT_OPTS='--no-debug --log-level=info'" > "$P/etc/conf.d/polkit"
+reemplaza
+es "polkit reemplaza: con comillas simples también" '[ "$rc" = 0 ] && [ "$(ultimas_opts)" = "--no-debug --log-level=info --replace" ]'
+# La orden de lazaro-instalar que escribe /etc/conf.d/polkit, corrida
+# de verdad sobre un destino de mentira.
+ovl="$TMP/polkit-instalar"
+mkdir -p "$ovl/etc/conf.d"
+awk '/printf .*polkit arranca antes/ { d = 1 } d { print } d && /> "\$ovl\/etc\/conf\.d\/[a-z]*"$/ { exit }' \
+	"$DIR/live/usr/sbin/lazaro-instalar" > "$TMP/polkit-instalar.sh"
+( . "$TMP/polkit-instalar.sh" )
+igual "polkit reemplaza: lo mismo que pone lazaro-instalar" \
+	"$( ( POLKIT_OPTS=""; . "$ovl/etc/conf.d/polkit"; echo "$POLKIT_OPTS" ) 2>&1)" "--no-debug --replace"
+
 # 015-persistenced-sin-root en un sistema de mentira.
 NP="$TMP/persistenced"
 mkdir -p "$NP/etc/init.d" "$NP/usr/share/lazaro/nvidia"

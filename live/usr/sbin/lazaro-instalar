@@ -822,10 +822,18 @@ paso_base() {
 	# despierta a polkit por D-Bus y pasaba lo mismo con GNOME (arreglo
 	# 014 en equipos ya instalados). Cada nombre de aquí tiene que estar en
 	# un arreglo: lo revisa pruebas/arreglos.sh.
+	# El orden no alcanza: OpenRC lanza polkitd y sigue sin esperar a que
+	# tome su nombre en D-Bus, y si mientras tanto ModemManager (o GDM)
+	# lo pide, D-Bus lanza otro polkitd que gana (visto en la prueba de
+	# GNOME con 3.25: polkit de OpenRC arrancó primero y quedó "failed"
+	# igual). Con --replace el de OpenRC le quita el nombre al otro, que
+	# se cierra solo. Arreglo 017 en equipos ya instalados.
 	mkdir -p "$ovl/etc/conf.d"
 	printf '%s\n' '# Lázaro: polkit arranca antes que quienes lo despiertan por D-Bus;' \
 		'# si no, su servicio choca con ese polkit y queda "failed".' \
-		'rc_before="networkmanager fwupd gdm sddm lightdm greetd"' > "$ovl/etc/conf.d/polkit"
+		'rc_before="networkmanager fwupd gdm sddm lightdm greetd"' \
+		'# Lázaro: y si igual D-Bus lanzó otro polkit antes, este le quita el nombre.' \
+		'POLKIT_OPTS="--no-debug --replace"' > "$ovl/etc/conf.d/polkit"
 	printf '%s\n' '# Lázaro: ModemManager arranca antes que NetworkManager, que si no' \
 		'# lo despierta por D-Bus y su servicio queda "failed".' \
 		'rc_before="networkmanager"' > "$ovl/etc/conf.d/modemmanager"

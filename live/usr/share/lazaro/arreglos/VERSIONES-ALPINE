@@ -6,4 +6,4 @@
 # pensar en los equipos que saltan de versión con "Actualizar el sistema".
 # Ver LEEME.md, "Cuando cambia la versión de Alpine".
 v3.24 -
-v3.25 014-polkit-pantallas 016-sddm-consola
+v3.25 014-polkit-pantallas 016-sddm-consola 017-polkit-reemplaza
