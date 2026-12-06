@@ -2,13 +2,23 @@
 #
 # nvidia-470: el módulo cerrado del kernel de NVIDIA, rama 470 (la última
 # para las Kepler: GT 640/710/730/740, GTX 650-780, Titan). Es una rama ya
-# sin soporte de NVIDIA, así que lleva parches de Lázaro para los kernels
-# nuevos (kernel-6.18-gcc15.patch).
+# sin soporte de NVIDIA, así que lleva parches para los kernels nuevos: los
+# de nvidia-470xx-linux-mainline (Joan Bruguera, los mismos que el paquete
+# nvidia-470xx-dkms de Arch), copiados de
+# https://github.com/joanbm/nvidia-470xx-linux-mainline (patches/, en el
+# orden de su extract_and_patch, sin los de staging/) el 2026-12-06, con
+# los arreglos hasta Linux 7.4. Antes Lázaro llevaba su propio parche
+# (kernel-6.18-gcc15.patch), que con el 7.3 de Alpine 3.25 ya no compilaba:
+# desde 6.19 los encabezados del kernel necesitan -fms-extensions y, sin
+# esa opción, todas las pruebas de conftest fallaban.
 #
-# Probado a mano: compila con gcc 15.2 y musl contra linux-lts 6.18.66 de
-# Alpine y funciona en una GT 740 con Xorg, OpenGL 4.6 y Vulkan del sysroot
-# (2026-12-03). Solo nvidia.ko y nvidia-modeset.ko: nvidia-drm y
-# nvidia-uvm (CUDA) no están adaptados al 6.18 y Xorg no los necesita.
+# Para cambiarlos: copiar los nuevos con el número de orden delante,
+# actualizar source y las sumas, y dejar que CI los compile contra el
+# linux-lts-dev de Alpine (pruebas/nvidia-470-compilar.sh).
+#
+# Probado en una GT 740 con la 6.18.66 (parche anterior): Xorg, OpenGL 4.6
+# y Vulkan del sysroot (2026-12-03). Solo nvidia.ko y nvidia-modeset.ko:
+# nvidia-drm y nvidia-uvm (CUDA) no se compilan y Xorg no los necesita.
 #
 # Como nvidia-open: va como código y lo compila akms en el equipo (y otra
 # vez con cada kernel nuevo). Instalar este paquete NO activa NVIDIA (los
@@ -17,7 +27,7 @@
 # --espacio-usuario 470.256.02). Ver docs/nvidia/ARQUITECTURA.md.
 pkgname=nvidia-470
 pkgver=470.256.02
-pkgrel=0
+pkgrel=1
 pkgdesc="Módulo cerrado del kernel de NVIDIA, rama 470 (Kepler)"
 url="https://www.nvidia.com/en-us/drivers/unix/"
 arch="x86_64"
@@ -27,7 +37,28 @@ options="!check !strip !tracedeps"
 subpackages="$pkgname-src:_src"
 _run="NVIDIA-Linux-x86_64-$pkgver.run"
 source="$_run::https://us.download.nvidia.com/XFree86/Linux-x86_64/$pkgver/$_run
-	kernel-6.18-gcc15.patch
+	01-0001-Fix-conftest-to-ignore-implicit-function-declaration.patch
+	02-0002-Fix-conftest-to-use-a-short-wchar_t.patch
+	03-0003-Fix-conftest-to-use-nv_drm_gem_vmap-which-has-the-se.patch
+	04-kernel-6.10.patch
+	05-kernel-6.12.patch
+	06-nvidia-470xx-fix-gcc-15.patch
+	07-nvidia-470xx-fix-linux-6.13.patch
+	08-nvidia-470xx-fix-linux-6.14.patch
+	09-nvidia-470xx-fix-linux-6.15.patch
+	10-nvidia-470xx-fix-linux-6.17.patch
+	11-nvidia-470xx-fix-linux-6.19-part1.patch
+	12-nvidia-470xx-fix-linux-6.19-part2.patch
+	13-nvidia-470xx-fix-linux-7.0.patch
+	14-nvidia-470xx-fix-linux-7.2-part1.patch
+	15-nvidia-470xx-fix-linux-7.2-part2.patch
+	16-nvidia-470xx-fix-linux-7.2-part3.patch
+	17-nvidia-470xx-fix-linux-7.3.patch
+	18-nvidia-470xx-fix-linux-7.4.patch
+	19-nvidia-470xx-fix-clang.patch
+	20-disable-objtool-override.patch
+	21-enable-drm-modeset-by-default.patch
+	22-nvidia-470xx-fix-linux-6.15-followup.patch
 	$pkgname-src.modprobe
 	"
 builddir="$srcdir/nv/kernel"
@@ -39,7 +70,7 @@ unpack() {
 }
 
 prepare() {
-	# Aplica kernel-6.18-gcc15.patch en $builddir (el directorio kernel).
+	# Aplica los parches (source) en $builddir (el directorio kernel).
 	default_prepare
 	[ -f "$builddir/Makefile" ]
 	[ -f "$builddir/nvidia/nv-kernel.o_binary" ]
@@ -76,6 +107,27 @@ _src() {
 
 sha512sums="
 a837946dd24d7945c1962a695f1f31965f3ceb6927f52cd08fd51b8db138b7a888bbeab69243f5c8468a7bd7ccd47f5dbdb48a1ca81264866c1ebb7d88628f88  NVIDIA-Linux-x86_64-470.256.02.run
-c0fb35da06ea17e06e1eca4e2051f2738324d18b45dfd7c3122d5f79dc7a0aa014bae0e9c2e9458424fb1bb68725ce1b97b990717d0c95c5ec750229ea0bf852  kernel-6.18-gcc15.patch
+b4dc0282a431dfde2bcbd1f3a13eccd9d34c71fccb803f3ddf739b570ac6e129178f6eed370f78529f7757b405668fbd29d36aa530c9d0fc79eb19092725bcd7  01-0001-Fix-conftest-to-ignore-implicit-function-declaration.patch
+dbdd609247740079446faf38482c7c14c03fbd71f816812d26c803b2619de7b7d7f034048fc8f662c5b864dd43b8e75aa7c09a837b31dd08655e6622f00ee1e3  02-0002-Fix-conftest-to-use-a-short-wchar_t.patch
+e1371e2ed622d642b0242a2be34438fae97fa33ef42afc1e7897177c10dc8831f20b9a8b37d25d9dc079743df03b10221decfb23577650233af8981a4ffb813c  03-0003-Fix-conftest-to-use-nv_drm_gem_vmap-which-has-the-se.patch
+4ab58f1eb2d48c4d24c86a120dfd0989da0f56fd5f85dad0c7960fabe9e19ac1d594775d3d4a3044ac6ceb9425cd7c840320503aa01252574ed12ce62445796e  04-kernel-6.10.patch
+ef84759e29869c0663b7a026d62d53196575eb633fa7a80935bcd8f1e64da94ef1a386facca313c36f306f591de094c4e36f42e453c0e9421755df68f18ae1f0  05-kernel-6.12.patch
+c83fea809e2343a58f2f06a61cbc2f0254a803aa41f5bd1609b7889af0cb162bed1fa779ac3c8c959798bea8d758d966dee7009d6f486f872c20dd2d7f138ac1  06-nvidia-470xx-fix-gcc-15.patch
+c577d422799580e6a7b12670439dd7d68f9474ae17e96355144b7037d9a36228f22e53682f317ec7ca0f6a83d2520ede376350d02a2c072d0d195768f4115cba  07-nvidia-470xx-fix-linux-6.13.patch
+7f0ab1d27d08fc091e8190ff040115607eb2d0c4a6ab710f8083899c3ed44a30eb4479c0bae8a072ee54409734f9c78a10f0c2555157526e153b4578ccf8aea6  08-nvidia-470xx-fix-linux-6.14.patch
+768f3801121f7184df11d3cfeac717f27298dde860ba7d34bf76e0317216df63f629eb6c4f9d350d19a34abc3c59db1713163a3968c0d109effeef9f8af9e0e1  09-nvidia-470xx-fix-linux-6.15.patch
+7d68cfc8d088e53a7724104d4093c7b43b863caa0a937598cc4ad22161d69f2e2c15e0c9fc65813c05685d0995966a9f40cdfe86949bb921acfb3de51200453f  10-nvidia-470xx-fix-linux-6.17.patch
+9267dfcefbfd1e4e0f7a6661c151aa1626c15b6091766876a23e7e0dd20068a7279b0af2b38153f6ab219ccd5239ee7df0eeecaf754b5ab5dd8286508cb3be34  11-nvidia-470xx-fix-linux-6.19-part1.patch
+9962feaf22b32b3fe7e3125eaafe7319a2bb45ab11482260701b06c6994104e64110466156b22ecc6cd9f493f18575ca56365ede90162b6f7d03877e7c679167  12-nvidia-470xx-fix-linux-6.19-part2.patch
+e66049ce8928359059d7c278b4d71b8706455ddf4397e12f43bd3781bc3451c9320268e46f99c6420743aa8accaae7fac89c7c85099971a69cb977f0fbcdee70  13-nvidia-470xx-fix-linux-7.0.patch
+b4388084217055cd0b1100c44aaf9ec5671f6bccc69f0371404331c86402368e04c7e8fb2d9c4135f83d2d33ce219db21a9225eb8e6247c85ae11df10120ccba  14-nvidia-470xx-fix-linux-7.2-part1.patch
+89049dd8482e4bea5d79b56301c6e47c86e9e3a766ffbac7a4800511bb1f3f48dff6c8f41270956258ffeccc29da2eb9fdf9abd6a46f681de8201dbdfe49e920  15-nvidia-470xx-fix-linux-7.2-part2.patch
+cd3cad8e7de596b16330a38679f927685dc97ff82349604093801268eb5fcb8d28c8fea6acf8c755c6fc0aaed9e96426137ae9c9003baab494b4b57451a24d14  16-nvidia-470xx-fix-linux-7.2-part3.patch
+ae0f86c6f0b30e4a0ff5a241e6f7ffe15af0ee7bec7cebb8ac18c7f41a0701e09730c8c3dd7cadb265c2a434e5fb48c86305d41837c816b49ecb0db911f9f261  17-nvidia-470xx-fix-linux-7.3.patch
+405c867ff52d835d1f00997a06cbb4f5882dcfd9f9af07bcbef7206e36b66ab90da71af48549f097d682d7aeb42c6d2e099593cb90956418811ed5700d64edf6  18-nvidia-470xx-fix-linux-7.4.patch
+b436d5fa3a0744e37f6426dfaa95c783c5345e9f03e92a3efaf7f7d30087ec091bd12e040610ea0994bc93d26c194437f621ec39b93acf030d2e05e31a9d4399  19-nvidia-470xx-fix-clang.patch
+2ced920b879b9c64e3f57269bda5803f25109bd9d0bfeb53a780329beeccb974dac614e9915d798a9678136eee3415b27b7027a7da4b1889fe1286b64ccbeafc  20-disable-objtool-override.patch
+b753ccf7ee39231e07aad908f907e1a8314f4c055af317b21add6a438dcc1c8b21da027debe5ddda5229f5c250a724a2bb46b739bd2e70633dd08dca19ea7d99  21-enable-drm-modeset-by-default.patch
+c26381b9dfb46eb3025e8bace7844b366bd404b4758020d0df9f6afa67b338e11239c016f42c26746af4cf81f1d947da15501d6a1efb5fb52babbe4967d64eee  22-nvidia-470xx-fix-linux-6.15-followup.patch
 4319ebfbd992caeec6a2ba5deac476bded53aeb3883014d2aae3a40fe55409ba28b9d129d3015c4c09b381195c2bb13549083c373f9d8f59d50f5444f90d6e13  nvidia-470-src.modprobe
 "

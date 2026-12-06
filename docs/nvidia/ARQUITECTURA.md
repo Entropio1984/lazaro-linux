@@ -135,19 +135,23 @@ salvo la GT 540M, que no lo soporta.
   RTX 3060. Si el equipo tiene varias NVIDIA a las que no les toca la
   misma rama, o no es x86_64 (la ISO de 32 bits), queda `nouveau`.
 - Paquete `paquetes/nvidia-470` (Kepler): `nvidia-470-src`, el módulo
-  cerrado de la 470.256.02 con `kernel-6.18-gcc15.patch`, para akms. Solo
-  `nvidia.ko` y `nvidia-modeset.ko`: `nvidia-drm` y `nvidia-uvm` (CUDA) no
-  están adaptados y Xorg no los necesita. Lo que arregla el parche:
-  - kbuild 6.15+ ya no añade `EXTRA_CFLAGS`; desde 6.10 `$(src)` es
-    relativo y el enlace a `nv-kernel.o_binary` quedaba roto.
-  - **gcc 14/15 invertía las pruebas (`conftest`)**: las de funciones
-    esperan que una llamada a una función inexistente compile (declaración
-    implícita) y con gcc 14+ eso es un error, así que todas daban la
-    función por presente. Se compilan con `-std=gnu11 -fpermissive`.
-  - `del_timer_sync` → `timer_delete_sync`; `follow_pfn()` ya no existe
-    (su sustituto es solo GPL: falla limpio, como la 550); y
-    `vm_flags_set()` arrastra `__vma_start_write`, solo GPL (los
-    indicadores se escriben directo, solo dentro de `mmap()`).
+  cerrado de la 470.256.02 con los parches de
+  [nvidia-470xx-linux-mainline](https://github.com/joanbm/nvidia-470xx-linux-mainline)
+  (Joan Bruguera; los mismos que `nvidia-470xx-dkms` de Arch), para akms.
+  Solo `nvidia.ko` y `nvidia-modeset.ko`: `nvidia-drm` y `nvidia-uvm`
+  (CUDA) no se compilan y Xorg no los necesita.
+  - Hasta el 05-12-2026 Lázaro llevaba un parche propio
+    (`kernel-6.18-gcc15.patch`, probado en la 6.18). Con Linux 7.3
+    (Alpine 3.25) ya no compilaba: desde 6.19 los encabezados del kernel
+    necesitan `-fms-extensions` y sin esa opción fallaban todas las
+    pruebas de `conftest` (el módulo se armaba con las interfaces de los
+    kernels más viejos), y 7.3 quitó `struct acpi_driver`. Los parches de
+    Joan Bruguera siguen cada versión del kernel (ya llegan a la 7.4).
+  - CI compila el módulo contra el `linux-lts-dev` de la versión de Alpine
+    de `config.env` (trabajo `nvidia-470`, `pruebas/nvidia-470-compilar.sh`).
+    Para actualizar los parches: copiar los nuevos de su carpeta `patches/`
+    con el número de orden de su `extract_and_patch` delante, cambiar
+    `source` y las sumas del APKBUILD y subir `pkgrel`.
   - El módulo es un binario sin marcas IBT: en una CPU con IBT activo
     (Intel 11.ª gen. o posterior) el kernel lo pararía. `lazaro-nvidia`
     deja esas Kepler en `nouveau` (`MOTIVO=470-cpu-con-ibt`) salvo que el
@@ -396,7 +400,7 @@ el 4 o el 5, se pasa a la opción C.
 
 ### GT 740 (GK107, Kepler), i7 870, Alpine v3.24, kernel 6.18.66-0-lts
 
-Con la 470.256.02 y `kernel-6.18-gcc15.patch` (03-12-2026):
+Con la 470.256.02 y el parche anterior, `kernel-6.18-gcc15.patch` (03-12-2026):
 
 | Criterio | Resultado |
 |---|---|
