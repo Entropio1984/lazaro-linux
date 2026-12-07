@@ -47,10 +47,14 @@ makedepends="
 	jemalloc-dev
 	"
 options="!check"
-source="quickshell-$pkgver.tar.gz::https://git.outfoxxed.me/quickshell/quickshell/archive/v$pkgver.tar.gz
+# El servidor del proyecto (git.outfoxxed.me) respondió con error 500 durante
+# horas el 6 y 7 de diciembre de 2026 y la ISO Completa no se pudo armar: se
+# usa su espejo oficial en GitHub (quickshell-mirror), que trae las mismas
+# etiquetas.
+source="quickshell-$pkgver.tar.gz::https://github.com/quickshell-mirror/quickshell/archive/refs/tags/v$pkgver.tar.gz
 	CLI11-$_cli11ver.tar.gz::https://github.com/CLIUtils/CLI11/archive/refs/tags/v$_cli11ver.tar.gz
 	"
-builddir="$srcdir/quickshell"
+builddir="$srcdir/quickshell-$pkgver"
 
 prepare() {
 	default_prepare
@@ -87,6 +91,6 @@ package() {
 }
 
 sha512sums="
-c1f945af518bcdde69eb3084e4c845da2bf63b9396f197d6d97d3c71b3651e6b457adbf6b6e988bfd478d5b3963bb902cb1e3d2897a1407e260456a0afe2c99f  quickshell-0.3.2.tar.gz
+c435f2f05352cb4faec6a4f7bf9f6a21c2009b30f403dc41712eefc633a082b580cbecba02750044d53ca6528223b25dd8f542e00294387291fdda1c0620753a  quickshell-0.3.2.tar.gz
 895fb61e4c9974ee8e8d4681fb880a10126a412f24bb147d558d465d78fe784a044c5443edf1ce20fc9936901073073d795b034e0c02bdb3c8aa74c9d6ac811c  CLI11-2.5.0.tar.gz
 "
