@@ -153,25 +153,35 @@ es "con otra actualización en curso no se aplican arreglos" '[ "$rc" = 75 ] && 
 falso sistema 0
 falso repositorio 3
 actualizar
-es "Release sin publicar: lo dice y actualiza igual" '[ "$rc" = 0 ] && grep -q "^sistema" "$TMP/llamadas" && grep -q "^# Las mejoras de Lázaro para esta versión de Alpine todavía no están publicadas" "$TMP/act.txt"'
+es "Release sin publicar: lo dice y actualiza igual" '[ "$rc" = 0 ] && grep -q "^sistema" "$TMP/llamadas" && grep -q "^# Las mejoras de Lázaro para esta versión de Alpine todavía no están publicadas" "$TMP/act.txt" && ! grep -q "No se pudo consultar" "$TMP/act.txt"'
 falso repositorio 0
 # Otro programa con apk tomado (Espejo más rápido): se espera a que lo
-# suelte y recién entonces se actualiza.
+# suelte y recién entonces se actualiza. El sistema falso anota si el
+# candado estaba libre cuando le tocó.
 if command -v flock >/dev/null 2>&1; then
-	: > "$TMP/apk-ocupado"
-	( flock 9; sleep 3 ) 9>"$TMP/apk-ocupado" &
-	sleep 1
-	LAZARO_ACTUALIZAR_CANDADOS="$TMP/apk-ocupado" actualizar
-	es "con apk ocupado, espera y actualiza después" '[ "$rc" = 0 ] && grep -qx "# Esperando a que termine otra instalación…" "$TMP/act.txt" && grep -q "^sistema" "$TMP/llamadas"'
-	wait
-	LAZARO_ACTUALIZAR_CANDADOS="$TMP/apk-ocupado" actualizar
-	es "con apk libre, no espera" '! grep -q "Esperando" "$TMP/act.txt"'
-	( flock 9; sleep 30 ) 9>"$TMP/apk-ocupado" &
-	ocupa=$!
-	sleep 1
-	LAZARO_ACTUALIZAR_CANDADOS="$TMP/apk-ocupado" LAZARO_ACTUALIZAR_ESPERA=5 actualizar
-	es "si apk no se libera, deja de esperar y sigue" '[ "$rc" = 0 ] && grep -q "^sistema" "$TMP/llamadas"'
-	kill "$ocupa" 2>/dev/null; wait 2>/dev/null
+	C="$TMP/apk-ocupado"
+	: > "$C"
+	printf '#!/bin/sh\nif flock -n "%s" true; then echo "sistema libre" >> "%s/llamadas"; else echo "sistema ocupado" >> "%s/llamadas"; fi\n' "$C" "$TMP" "$TMP" > "$B/sistema"
+	chmod 755 "$B/sistema"
+	tomar() { # SEGUNDOS: toma el candado y vuelve cuando ya lo tiene
+		rm -f "$TMP/tomado"
+		( flock 9; : > "$TMP/tomado"; sleep "$1" ) 9>"$C" &
+		ocupa=$!
+		k=0; until [ -e "$TMP/tomado" ] || [ "$k" -ge 100 ]; do sleep 0.1; k=$((k + 1)); done
+	}
+	tomar 3
+	LAZARO_ACTUALIZAR_CANDADOS="$C" actualizar
+	es "con apk ocupado, espera a que se libere y recién entonces actualiza" '[ "$rc" = 0 ] && grep -qx "# Esperando a que termine otra instalación…" "$TMP/act.txt" && grep -qx "sistema libre" "$TMP/llamadas"'
+	wait "$ocupa"
+	LAZARO_ACTUALIZAR_CANDADOS="$C" actualizar
+	es "con apk libre, no espera y actualiza" '! grep -q "Esperando" "$TMP/act.txt" && grep -qx "sistema libre" "$TMP/llamadas"'
+	tomar 30
+	inicio=$(date +%s)
+	LAZARO_ACTUALIZAR_CANDADOS="$C" LAZARO_ACTUALIZAR_ESPERA=5 actualizar
+	tardo=$(( $(date +%s) - inicio ))
+	es "si apk no se libera, espera el plazo y sigue" '[ "$rc" = 0 ] && [ "$tardo" -ge 4 ] && grep -qx "sistema ocupado" "$TMP/llamadas"'
+	kill "$ocupa" 2>/dev/null; wait 2>/dev/null || true
+	falso sistema 0
 fi
 
 # Salto de versión de Alpine: el repositorio de la versión nueva, después
@@ -182,6 +192,12 @@ actualizar --nueva-version
 igual "al saltar de versión de Alpine, trae el repositorio nuevo e instala lo de ahí" "$(tr '\n' ';' < "$TMP/llamadas")" \
 	"repositorio --sincronizar;sistema --nueva-version;repositorio --sincronizar;apk-act upgrade --no-interactive;arreglos --aplicar;"
 es "lo dice en la ventana" 'grep -qx "# Trayendo lo de Lázaro para Alpine 3.25…" "$TMP/act.txt"'
+# La Release de la versión nueva todavía no está: lo dice así.
+echo 3.24.2 > "$TMP/alpine-release"
+printf '#!/bin/sh\necho "repositorio $*" >> "%s/llamadas"\ngrep -q 3.25 "%s/alpine-release" && exit 3\nexit 0\n' "$TMP" "$TMP" > "$B/repositorio"
+actualizar --nueva-version
+es "al saltar de versión, sin Release publicada lo dice y no instala" 'grep -qx "# Las mejoras de Lázaro para Alpine 3.25 todavía no están publicadas; llegan en una próxima actualización." "$TMP/act.txt" && ! grep -q "No se pudo consultar" "$TMP/act.txt" && ! grep -q "^apk-act" "$TMP/llamadas"'
+falso repositorio 0
 falso sistema 0
 actualizar
 es "sin salto de versión, el repositorio una sola vez" '[ "$(grep -c "^repositorio" "$TMP/llamadas")" = 1 ] && ! grep -q "^apk-act" "$TMP/llamadas"'

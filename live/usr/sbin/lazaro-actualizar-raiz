@@ -53,9 +53,9 @@ esperar_apk() {
 		n=0
 		until flock -n "$c" true 2>/dev/null; do
 			[ "$avisado" = si ] || { echo "# Esperando a que termine otra instalación…"; avisado=si; }
-			n=$((n + 5))
 			[ "$n" -lt "$ESPERA" ] || return 0
 			sleep 5
+			n=$((n + 5))
 		done
 	done
 }
@@ -92,12 +92,14 @@ despues="$(version_alpine)"
 if [ "$rc" = 0 ] && [ -n "$antes" ] && [ -n "$despues" ] && [ "$antes" != "$despues" ] &&
 	[ -x "$REPOSITORIO" ]; then
 	echo "# Trayendo lo de Lázaro para Alpine $despues…"
-	if timeout 1800 "$REPOSITORIO" --sincronizar >/dev/null 2>&1; then
-		"$APK" upgrade --no-interactive >/dev/null 2>&1 ||
-			echo "# No se pudo instalar todo lo de Lázaro para Alpine $despues; se intenta en la próxima actualización."
-	else
-		echo "# No se pudo consultar el repositorio de Lázaro; se intenta en la próxima actualización."
-	fi
+	e=0
+	timeout 1800 "$REPOSITORIO" --sincronizar >/dev/null 2>&1 || e=$?
+	case "$e" in
+		0) "$APK" upgrade --no-interactive >/dev/null 2>&1 ||
+			echo "# No se pudo instalar todo lo de Lázaro para Alpine $despues; se intenta en la próxima actualización." ;;
+		3) echo "# Las mejoras de Lázaro para Alpine $despues todavía no están publicadas; llegan en una próxima actualización." ;;
+		*) echo "# No se pudo consultar el repositorio de Lázaro; se intenta en la próxima actualización." ;;
+	esac
 fi
 
 # El sysroot de NVIDIA es un Debian aparte: apk no lo actualiza. Sus
