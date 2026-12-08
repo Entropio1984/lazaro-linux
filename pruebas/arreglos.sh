@@ -125,7 +125,8 @@ actualizar() {
 	LAZARO_ACTUALIZAR_REPOSITORIO="$B/repositorio" LAZARO_ACTUALIZAR_SISTEMA="$B/sistema" \
 		LAZARO_ACTUALIZAR_ARREGLOS="$B/arreglos" LAZARO_ACTUALIZAR_ALPINE="$TMP/alpine-release" \
 		LAZARO_ACTUALIZAR_APK="$B/apk-act" LAZARO_ACTUALIZAR_NVIDIA="$B/nvidia" \
-		LAZARO_ACTUALIZAR_RAIZ_NV="$TMP/raiz-nv" sh "$RAIZ_PROG" "$@" > "$TMP/act.txt" 2>&1 || rc=$?
+		LAZARO_ACTUALIZAR_RAIZ_NV="$TMP/raiz-nv" \
+		LAZARO_ACTUALIZAR_CANDADOS="${LAZARO_ACTUALIZAR_CANDADOS:-$TMP/sin-candado}" sh "$RAIZ_PROG" "$@" > "$TMP/act.txt" 2>&1 || rc=$?
 }
 echo 3.24.2 > "$TMP/alpine-release"
 falso repositorio 0
@@ -148,6 +149,30 @@ es "si la actualización falla, se dice (y los arreglos se intentan)" '[ "$rc" =
 falso sistema 75
 actualizar
 es "con otra actualización en curso no se aplican arreglos" '[ "$rc" = 75 ] && ! grep -q "^arreglos" "$TMP/llamadas"'
+# Release de Lázaro sin publicar (3): lo dice así, no como falta de internet.
+falso sistema 0
+falso repositorio 3
+actualizar
+es "Release sin publicar: lo dice y actualiza igual" '[ "$rc" = 0 ] && grep -q "^sistema" "$TMP/llamadas" && grep -q "^# Las mejoras de Lázaro para esta versión de Alpine todavía no están publicadas" "$TMP/act.txt"'
+falso repositorio 0
+# Otro programa con apk tomado (Espejo más rápido): se espera a que lo
+# suelte y recién entonces se actualiza.
+if command -v flock >/dev/null 2>&1; then
+	: > "$TMP/apk-ocupado"
+	( flock 9; sleep 3 ) 9>"$TMP/apk-ocupado" &
+	sleep 1
+	LAZARO_ACTUALIZAR_CANDADOS="$TMP/apk-ocupado" actualizar
+	es "con apk ocupado, espera y actualiza después" '[ "$rc" = 0 ] && grep -qx "# Esperando a que termine otra instalación…" "$TMP/act.txt" && grep -q "^sistema" "$TMP/llamadas"'
+	wait
+	LAZARO_ACTUALIZAR_CANDADOS="$TMP/apk-ocupado" actualizar
+	es "con apk libre, no espera" '! grep -q "Esperando" "$TMP/act.txt"'
+	( flock 9; sleep 30 ) 9>"$TMP/apk-ocupado" &
+	ocupa=$!
+	sleep 1
+	LAZARO_ACTUALIZAR_CANDADOS="$TMP/apk-ocupado" LAZARO_ACTUALIZAR_ESPERA=5 actualizar
+	es "si apk no se libera, deja de esperar y sigue" '[ "$rc" = 0 ] && grep -q "^sistema" "$TMP/llamadas"'
+	kill "$ocupa" 2>/dev/null; wait 2>/dev/null
+fi
 
 # Salto de versión de Alpine: el repositorio de la versión nueva, después
 # del salto y antes de los arreglos.

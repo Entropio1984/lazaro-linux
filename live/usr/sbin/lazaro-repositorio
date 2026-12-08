@@ -118,21 +118,36 @@ indice() {
 	esac
 }
 
+# Sin curl se usa el wget de busybox. Una instalación de la Completa
+# no trae curl (GT 740, 8 de diciembre de 2026). LAZARO_REPO_SIN_CURL
+# simula eso en las pruebas.
+tiene_curl() { [ -z "${LAZARO_REPO_SIN_CURL:-}" ] && command -v curl >/dev/null 2>&1; }
+
 bajar() { # URL DESTINO
-	if command -v curl >/dev/null 2>&1; then
+	if tiene_curl; then
 		# Si la descarga se queda quieta un minuto, se corta (como wget -T).
 		# Sin tiempo total: el kernel pesa ~96 MB y hay conexiones lentas.
 		curl -fsSL --retry 3 --connect-timeout 20 --speed-limit 1 --speed-time 60 -o "$2" "$1"
 	else
-		wget -q -T 30 -O "$2" "$1"
+		# El wget de busybox sale con 1 por cualquier error. Un 404 se
+		# reconoce por su mensaje ("server returned error: HTTP/1.1 404
+		# Not Found") y sale con 22, como curl -f.
+		e_wget="$(wget -q -T 30 -O "$2" "$1" 2>&1)" && return 0
+		[ -z "$e_wget" ] || printf '%s\n' "$e_wget" >&2
+		case "$e_wget" in *" 404"*) return 22 ;; esac
+		return 1
 	fi
 }
 
-# ¿El servidor responde 404 (la Release no existe)? Solo con curl: el
-# wget de busybox no dice el código y ahí se sigue reintentando.
+# ¿El servidor responde 404 (la Release no existe)? Con curl, por el
+# código; con el wget de busybox, por su mensaje de error. Antes solo se
+# miraba con curl, y sin curl se reintentaba media hora en cada arranque.
 no_publicado() { # URL
-	command -v curl >/dev/null 2>&1 || return 1
-	[ "$(curl -sL -o /dev/null --connect-timeout 20 -m 60 -w '%{http_code}' "$1" 2>/dev/null)" = 404 ]
+	if tiene_curl; then
+		[ "$(curl -sL -o /dev/null --connect-timeout 20 -m 60 -w '%{http_code}' "$1" 2>/dev/null)" = 404 ]
+	else
+		wget -q -T 30 -O /dev/null "$1" 2>&1 | grep -q ' 404'
+	fi
 }
 
 poner_llave() {
