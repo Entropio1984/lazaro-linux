@@ -183,7 +183,8 @@ caso("medir: la versión que se pide es la del equipo",
 sys.exit(1 if fallos else 0)
 EOF
 printf '%s\n' "$B/lento/v3.25/main" > "$TMP/repos-py"
-export LAZARO_ESPEJO_CANDADO="$TMP/candado" LAZARO_ESPEJO_OCUPADO="$TMP/actualizando"
+export LAZARO_ESPEJO_CANDADO="$TMP/candado" LAZARO_ESPEJO_OCUPADO="$TMP/actualizando" \
+	LAZARO_ESPEJO_LOG="$TMP/espejo.log"
 if LAZARO_ESPEJO_REPOS="$TMP/repos-py" LAZARO_ESPEJO_ARQ=x86_64 python3 "$TMP/prueba.py" "$PROG" > "$TMP/py.txt" 2>&1; then
 	ok "funciones de lazaro-espejo"
 else
@@ -204,6 +205,10 @@ export LAZARO_ESPEJO_REPOS="$R" LAZARO_ESPEJO_ARQ=x86_64
 rc=0
 LAZARO_ESPEJO_APK="false" python3 "$PROG" --aplicar "$B/rapido/" > "$TMP/s.txt" 2>&1 || rc=$?
 es "si apk update falla, vuelve a la lista anterior" '[ "$rc" = 5 ] && cmp -s "$R" "$TMP/original"'
+# Cada paso, para la ventana ("# …") y para el registro.
+es "aplicar: dice cada paso" 'grep -q "^# Comprobando que $B/rapido tenga Alpine v3.25/main" "$TMP/s.txt" &&
+	grep -q "^# Bajando la lista de paquetes del espejo nuevo" "$TMP/s.txt"'
+es "aplicar: el registro dice que no se cambió" 'grep -q "No se cambió a $B/rapido: apk no pudo leer" "$TMP/espejo.log"'
 
 rc=0
 LAZARO_ESPEJO_APK="" python3 "$PROG" --aplicar "$B/sin325" > "$TMP/s.txt" 2>&1 || rc=$?
@@ -213,12 +218,14 @@ rc=0
 LAZARO_ESPEJO_APK="" python3 "$PROG" --aplicar 'https://x.example/$(reboot)' > "$TMP/s.txt" 2>&1 || rc=$?
 es "una dirección rara no se acepta" '[ "$rc" = 2 ] && cmp -s "$R" "$TMP/original"'
 
+: > "$TMP/espejo.log"
 rc=0
 LAZARO_ESPEJO_APK="true" python3 "$PROG" --aplicar "$B/rapido/" > "$TMP/s.txt" 2>&1 || rc=$?
 es "aplicar: cambia el espejo y deja la versión" '[ "$rc" = 0 ] && grep -q "^LAZARO-ESPEJO-OK $B/rapido$" "$TMP/s.txt" &&
 	[ "$(cat "$R")" = "@lazaro /var/lib/lazaro-repositorio
 $B/rapido/v3.25/main
 $B/rapido/v3.25/community" ]'
+es "aplicar: el registro dice que quedó" 'grep -q "Listo: ahora se usa $B/rapido\.$" "$TMP/espejo.log"'
 es "aplicar: guarda la lista anterior" 'cmp -s "$R.lazaro-espejo-antes" "$TMP/original"'
 es "aplicar: el archivo queda legible para todos" '[ "$(stat -c %a "$R")" = 644 ]'
 es "--actual" '[ "$(python3 "$PROG" --actual)" = "$B/rapido	v3.25" ]'

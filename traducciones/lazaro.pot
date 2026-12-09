@@ -571,6 +571,10 @@ msgid "Se está actualizando el sistema: cambia el espejo cuando termine."
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
+msgid "Bajando la lista de paquetes del espejo nuevo (puede tardar unos minutos)…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
 msgid "No se sabe qué versión de Alpine usa este equipo."
 msgstr ""
 
@@ -580,6 +584,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
 msgid "Los programas y las actualizaciones se descargan de un espejo: una copia de Alpine en algún lugar del mundo. Aquí se prueba cuál descarga más rápido desde tu conexión."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Esperando la contraseña…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
@@ -619,11 +627,11 @@ msgid "Buscando la lista de espejos…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
-msgid "Cambiando el espejo y leyendo su lista de paquetes…"
+msgid "No se pudo medir la velocidad de ningún espejo: no se cambia nada."
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
-msgid "No se pudo medir la velocidad de ningún espejo: no se cambia nada."
+msgid "Comprobando que %s tenga Alpine %s/%s…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
@@ -640,6 +648,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
 msgid "No se pudo medir la velocidad de ningún espejo (la conexión está muy inestable). Están ordenados por lo que tardan en responder: mejor vuelve a buscar más tarde."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "El cambio de espejo sigue en segundo plano. Te aviso cuando termine."
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
@@ -676,6 +688,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-espejo
 msgid "Midiendo la velocidad: %d de %d"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espejo
+msgid "Otro programa está instalando paquetes; se espera a que termine…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo

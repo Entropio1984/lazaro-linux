@@ -1544,8 +1544,20 @@ msgstr "Search again"
 msgid "Buscando la lista de espejos…"
 msgstr "Getting the list of mirrors…"
 
-msgid "Cambiando el espejo y leyendo su lista de paquetes…"
-msgstr "Changing the mirror and reading its package list…"
+msgid "Esperando la contraseña…"
+msgstr "Waiting for the password…"
+
+msgid "Comprobando que %s tenga Alpine %s/%s…"
+msgstr "Checking that %s has Alpine %s/%s…"
+
+msgid "Bajando la lista de paquetes del espejo nuevo (puede tardar unos minutos)…"
+msgstr "Downloading the new mirror's package list (this can take a few minutes)…"
+
+msgid "El cambio de espejo sigue en segundo plano. Te aviso cuando termine."
+msgstr "The mirror change keeps going in the background. You'll get a notice when it's done."
+
+msgid "Otro programa está instalando paquetes; se espera a que termine…"
+msgstr "Another program is installing packages; waiting for it to finish…"
 
 msgid "Midiendo la velocidad (%d de %d)…"
 msgstr "Measuring speed (%d of %d)…"
