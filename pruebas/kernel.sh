@@ -173,6 +173,38 @@ PATH="$TMP/bin404:$PATH" env LAZARO_REPO_RAIZ="$R" LAZARO_REPO_URL="https://ejem
 espera "Release sin publicar: --arranque termina sin esperar" "$rc" 0
 contiene "Release sin publicar: lo dice en el registro" "todavía no está publicado" "$R/var/log/lazaro-repositorio.log"
 [ -s "$L/APKINDEX.tar.gz" ] && ok "Release sin publicar: el repositorio anterior sigue" || mal "Release sin publicar: perdió el repositorio"
+# Lo mismo sin curl, con el wget de busybox: la Completa no trae curl y
+# el 404 solo se ve en el mensaje (GT 740, 8 de diciembre de 2026: media
+# hora de reintentos en cada arranque).
+mkdir -p "$TMP/bin404w"
+cat > "$TMP/bin404w/wget" <<'EOF'
+#!/bin/sh
+echo "wget: server returned error: HTTP/1.1 404 Not Found" >&2
+exit 1
+EOF
+chmod +x "$TMP/bin404w/wget"
+rc=0
+PATH="$TMP/bin404w:$PATH" env LAZARO_REPO_SIN_CURL=1 LAZARO_REPO_RAIZ="$R" LAZARO_REPO_URL="https://ejemplo.invalido/repo" \
+	timeout 20 sh "$REPO_PROG" --sincronizar 2>/dev/null || rc=$?
+espera "Release sin publicar, sin curl: --sincronizar sale con 3" "$rc" 3
+: > "$R/var/log/lazaro-repositorio.log"
+rc=0
+PATH="$TMP/bin404w:$PATH" env LAZARO_REPO_SIN_CURL=1 LAZARO_REPO_RAIZ="$R" LAZARO_REPO_URL="https://ejemplo.invalido/repo" \
+	timeout 20 sh "$REPO_PROG" --arranque >/dev/null 2>&1 || rc=$?
+espera "Release sin publicar, sin curl: --arranque termina sin esperar" "$rc" 0
+contiene "Release sin publicar, sin curl: lo dice en el registro" "todavía no está publicado" "$R/var/log/lazaro-repositorio.log"
+# Sin internet de verdad (wget falla sin 404): sigue siendo un error
+# común, que se reintenta.
+cat > "$TMP/bin404w/wget" <<'EOF'
+#!/bin/sh
+echo "wget: bad address 'github.com'" >&2
+exit 1
+EOF
+rc=0
+PATH="$TMP/bin404w:$PATH" env LAZARO_REPO_SIN_CURL=1 LAZARO_REPO_RAIZ="$R" LAZARO_REPO_URL="https://ejemplo.invalido/repo" \
+	timeout 20 sh "$REPO_PROG" --sincronizar 2>/dev/null || rc=$?
+espera "sin curl y sin internet: --sincronizar sale con 1" "$rc" 1
+[ -s "$L/APKINDEX.tar.gz" ] && ok "sin curl: el repositorio anterior sigue" || mal "sin curl: perdió el repositorio"
 
 # --- Repositorio: índice con nombres tramposos ------------------------------------
 # Antes de que apk revise la firma, los nombres del índice se usan para

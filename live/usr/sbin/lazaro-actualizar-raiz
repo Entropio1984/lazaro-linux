@@ -22,7 +22,8 @@
 # Variables para las pruebas: LAZARO_ACTUALIZAR_REPOSITORIO,
 # LAZARO_ACTUALIZAR_SISTEMA, LAZARO_ACTUALIZAR_ARREGLOS,
 # LAZARO_ACTUALIZAR_ALPINE (/etc/alpine-release), LAZARO_ACTUALIZAR_APK,
-# LAZARO_ACTUALIZAR_NVIDIA, LAZARO_ACTUALIZAR_RAIZ_NV.
+# LAZARO_ACTUALIZAR_NVIDIA, LAZARO_ACTUALIZAR_RAIZ_NV,
+# LAZARO_ACTUALIZAR_CANDADOS, LAZARO_ACTUALIZAR_ESPERA.
 
 REPOSITORIO="${LAZARO_ACTUALIZAR_REPOSITORIO:-/usr/local/sbin/lazaro-repositorio}"
 SISTEMA="${LAZARO_ACTUALIZAR_SISTEMA:-/usr/local/bin/alpine-update-root.sh}"
@@ -32,7 +33,32 @@ APK="${LAZARO_ACTUALIZAR_APK:-apk}"
 NVIDIA="${LAZARO_ACTUALIZAR_NVIDIA:-/usr/local/sbin/lazaro-nvidia}"
 RAIZ_NV="${LAZARO_ACTUALIZAR_RAIZ_NV:-/opt/lazaro-nvidia/raiz}"
 
+# Los candados de apk: el de Lázaro (Espejo más rápido, Controladores) y
+# el de la base de datos de apk (cualquier apk que esté corriendo).
+CANDADOS="${LAZARO_ACTUALIZAR_CANDADOS:-/run/lazaro-apk.lock /lib/apk/db/lock}"
+ESPERA="${LAZARO_ACTUALIZAR_ESPERA:-900}"
+
 version_alpine() { cut -d. -f1,2 "$ALPINE" 2>/dev/null; }
+
+# Si otro programa está instalando algo, se espera a que termine. Antes
+# el actualizador fallaba enseguida con "Unable to lock database" (GT 740,
+# 8 de diciembre de 2026: "Espejo más rápido" seguía probando el espejo
+# nuevo con apk update). Se espera como mucho 15 minutos; después se
+# sigue y, si apk sigue ocupado, el actualizador lo dice.
+esperar_apk() {
+	command -v flock >/dev/null 2>&1 || return 0
+	avisado=no
+	for c in $CANDADOS; do
+		[ -e "$c" ] || continue
+		n=0
+		until flock -n "$c" true 2>/dev/null; do
+			[ "$avisado" = si ] || { echo "# Esperando a que termine otra instalación…"; avisado=si; }
+			[ "$n" -lt "$ESPERA" ] || return 0
+			sleep 5
+			n=$((n + 5))
+		done
+	done
+}
 
 # Si ya hay una actualización en curso, que lo diga el actualizador sin
 # tocar nada antes.
@@ -43,9 +69,17 @@ if [ "$ocupado" = no ] && [ -x "$REPOSITORIO" ]; then
 	echo "# Buscando las mejoras de Lázaro…"
 	# Sin internet o con GitHub caído se sigue igual: el sistema se
 	# actualiza con lo que haya.
-	timeout 1800 "$REPOSITORIO" --sincronizar >/dev/null 2>&1 ||
-		echo "# No se pudo consultar el repositorio de Lázaro; se sigue con el resto."
+	e=0
+	timeout 1800 "$REPOSITORIO" --sincronizar >/dev/null 2>&1 || e=$?
+	# 3: la Release de esta versión de Alpine todavía no está publicada.
+	case "$e" in
+		0) ;;
+		3) echo "# Las mejoras de Lázaro para esta versión de Alpine todavía no están publicadas; se sigue con el resto." ;;
+		*) echo "# No se pudo consultar el repositorio de Lázaro; se sigue con el resto." ;;
+	esac
 fi
+
+[ "$ocupado" = si ] || esperar_apk
 
 rc=0
 antes="$(version_alpine)"
@@ -58,12 +92,14 @@ despues="$(version_alpine)"
 if [ "$rc" = 0 ] && [ -n "$antes" ] && [ -n "$despues" ] && [ "$antes" != "$despues" ] &&
 	[ -x "$REPOSITORIO" ]; then
 	echo "# Trayendo lo de Lázaro para Alpine $despues…"
-	if timeout 1800 "$REPOSITORIO" --sincronizar >/dev/null 2>&1; then
-		"$APK" upgrade --no-interactive >/dev/null 2>&1 ||
-			echo "# No se pudo instalar todo lo de Lázaro para Alpine $despues; se intenta en la próxima actualización."
-	else
-		echo "# No se pudo consultar el repositorio de Lázaro; se intenta en la próxima actualización."
-	fi
+	e=0
+	timeout 1800 "$REPOSITORIO" --sincronizar >/dev/null 2>&1 || e=$?
+	case "$e" in
+		0) "$APK" upgrade --no-interactive >/dev/null 2>&1 ||
+			echo "# No se pudo instalar todo lo de Lázaro para Alpine $despues; se intenta en la próxima actualización." ;;
+		3) echo "# Las mejoras de Lázaro para Alpine $despues todavía no están publicadas; llegan en una próxima actualización." ;;
+		*) echo "# No se pudo consultar el repositorio de Lázaro; se intenta en la próxima actualización." ;;
+	esac
 fi
 
 # El sysroot de NVIDIA es un Debian aparte: apk no lo actualiza. Sus
