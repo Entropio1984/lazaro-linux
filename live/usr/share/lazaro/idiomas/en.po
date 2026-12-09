@@ -1621,3 +1621,6 @@ msgstr "Logging out of Plasma brings back the login screen instead of a black sc
 
 msgid "El servicio de permisos (polkit) ya no queda fallido cuando otro programa lo despierta al encender"
 msgstr "The permissions service (polkit) no longer ends up failed when another program wakes it at startup"
+
+msgid "Con NVIDIA y LightDM (XFCE, MATE) el escritorio vuelve a arrancar con Alpine 3.25"
+msgstr "With NVIDIA and LightDM (XFCE, MATE) the desktop starts again on Alpine 3.25"

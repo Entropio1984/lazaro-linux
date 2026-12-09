@@ -1621,3 +1621,6 @@ msgstr "Ao sair da sessão do Plasma, a tela de login volta em vez de ficar pret
 
 msgid "El servicio de permisos (polkit) ya no queda fallido cuando otro programa lo despierta al encender"
 msgstr "O serviço de permissões (polkit) não fica mais com falha quando outro programa o desperta ao ligar"
+
+msgid "Con NVIDIA y LightDM (XFCE, MATE) el escritorio vuelve a arrancar con Alpine 3.25"
+msgstr "Com NVIDIA e LightDM (XFCE, MATE) o desktop volta a iniciar no Alpine 3.25"

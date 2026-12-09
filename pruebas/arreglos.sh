@@ -406,6 +406,31 @@ awk '/printf .*polkit arranca antes/ { d = 1 } d { print } d && /> "\$ovl\/etc\/
 igual "polkit reemplaza: lo mismo que pone lazaro-instalar" \
 	"$( ( POLKIT_OPTS=""; . "$ovl/etc/conf.d/polkit"; echo "$POLKIT_OPTS" ) 2>&1)" "--no-debug --replace"
 
+# 018-lightdm-nvidia-xorg en un sistema de mentira.
+L="$TMP/lightdm-nv"
+mkdir -p "$L/etc/lightdm/lightdm.conf.d" "$L/usr/libexec/lazaro"
+lightdm_nv() { rc=0; LAZARO_ARREGLO_RAIZ="$L" sh "$REALES/018-lightdm-nvidia-xorg.sh" > /dev/null 2>&1 || rc=$?; }
+lightdm_nv
+es "LightDM y NVIDIA: sin NVIDIA activado no hace nada" '[ "$rc" = 10 ] && [ ! -e "$L/usr/libexec/lazaro/nvidia-xorg" ]'
+printf '[Seat:*]\nxserver-command=/usr/libexec/lazaro/nvidia-raiz xorg\ndisplay-setup-script=/usr/libexec/lazaro/nvidia-raiz listo\n' \
+	> "$L/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf"
+lightdm_nv
+es "LightDM y NVIDIA: pasa a nvidia-xorg y deja el enlace" '[ "$rc" = 0 ] &&
+	grep -qx "xserver-command=/usr/libexec/lazaro/nvidia-xorg" "$L/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf" &&
+	grep -qx "display-setup-script=/usr/libexec/lazaro/nvidia-raiz listo" "$L/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf" &&
+	[ "$(readlink "$L/usr/libexec/lazaro/nvidia-xorg")" = nvidia-raiz ]'
+es "LightDM y NVIDIA: igual a la de una instalación nueva" '[ "$(grep -v "^#" "$L/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf")" = "$(grep -v "^#" "$DIR/live/usr/share/lazaro/nvidia/60-lazaro-nvidia.conf")" ]'
+lightdm_nv
+es "LightDM y NVIDIA: dos veces, nada que hacer" '[ "$rc" = 10 ]'
+# grep que no puede leer el archivo (sale con 2, como con un error de E/S).
+mkdir -p "$TMP/grep-roto"
+printf '#!/bin/sh\necho "grep: error de lectura" >&2\nexit 2\n' > "$TMP/grep-roto/grep"
+chmod +x "$TMP/grep-roto/grep"
+rm -f "$L/usr/libexec/lazaro/nvidia-xorg"
+printf '[Seat:*]\nxserver-command=/usr/libexec/lazaro/nvidia-raiz xorg\n' > "$L/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf"
+rc=0; PATH="$TMP/grep-roto:$PATH" LAZARO_ARREGLO_RAIZ="$L" sh "$REALES/018-lightdm-nvidia-xorg.sh" > /dev/null 2>&1 || rc=$?
+es "LightDM y NVIDIA: si no se puede leer, se reintenta" '[ "$rc" = 1 ] && [ ! -e "$L/usr/libexec/lazaro/nvidia-xorg" ]'
+
 # 015-persistenced-sin-root en un sistema de mentira.
 NP="$TMP/persistenced"
 mkdir -p "$NP/etc/init.d" "$NP/usr/share/lazaro/nvidia"
