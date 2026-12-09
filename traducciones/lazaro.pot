@@ -1624,3 +1624,7 @@ msgstr ""
 #: live/usr/share/lazaro/arreglos/017-polkit-reemplaza.sh
 msgid "El servicio de permisos (polkit) ya no queda fallido cuando otro programa lo despierta al encender"
 msgstr ""
+
+#: live/usr/share/lazaro/arreglos/018-lightdm-nvidia-xorg.sh
+msgid "Con NVIDIA y LightDM (XFCE, MATE) el escritorio vuelve a arrancar con Alpine 3.25"
+msgstr ""
