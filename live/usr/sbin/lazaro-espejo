@@ -39,6 +39,11 @@
 #   LAZARO_ESPEJO_ORDEN     orden que reemplaza a "pkexec lazaro-espejo --aplicar"
 #   LAZARO_ESPEJO_CANDADO   candado de apk (en vez de /run/lazaro-apk.lock)
 #   LAZARO_ESPEJO_OCUPADO   carpeta de "Actualizar el sistema" en curso
+#   LAZARO_ESPEJO_LOG       registro (en vez de /var/log/lazaro-espejo.log)
+#
+# --aplicar escribe cada paso en una línea que empieza con "# " (como
+# "Actualizar el sistema") y en /var/log/lazaro-espejo.log: la ventana
+# los muestra mientras trabaja, y el registro queda para el diagnóstico.
 
 import concurrent.futures
 import email.utils
@@ -77,6 +82,7 @@ CANDADO = os.environ.get("LAZARO_ESPEJO_CANDADO") or "/run/lazaro-apk.lock"
 # "Actualizar el sistema" en curso (puede estar cambiando de versión).
 OCUPADO = os.environ.get("LAZARO_ESPEJO_OCUPADO") or "/run/alpine-update.lock"
 AGENTE = "lazaro-espejo"
+LOG = os.environ.get("LAZARO_ESPEJO_LOG") or "/var/log/lazaro-espejo.log"
 LOGOS = [
     "/etc/lazaro/bienvenida/logo.png",
     "/usr/local/share/lazaro/bienvenida/logo.png",
@@ -357,6 +363,20 @@ def escribir(ruta, lineas):
     os.replace(nuevo, ruta)
 
 
+def registrar(texto):
+    try:
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), texto))
+    except OSError:
+        pass
+
+
+def paso(texto):
+    """Un paso de --aplicar: para la ventana (stdout) y para el registro."""
+    print("# " + texto, flush=True)
+    registrar(texto)
+
+
 def actualizando():
     """Sí si "Actualizar el sistema" está trabajando ahora."""
     try:
@@ -378,6 +398,7 @@ def aplicar(url, comprobar=True, probador=probar, espera=300):
         return 2
     if actualizando():
         print(_("Se está actualizando el sistema: cambia el espejo cuando termine."), file=sys.stderr)
+        registrar("No se cambió a %s: se está actualizando el sistema." % url)
         return 75
     try:
         candado = open(CANDADO, "a")
@@ -386,19 +407,25 @@ def aplicar(url, comprobar=True, probador=probar, espera=300):
     try:
         if candado:
             limite = time.monotonic() + espera
+            avisado = False
             while True:
                 try:
                     fcntl.flock(candado, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     break
                 except OSError:
+                    if not avisado:
+                        paso(_("Otro programa está instalando paquetes; se espera a que termine…"))
+                        avisado = True
                     if time.monotonic() > limite:
                         print(_("Otro programa está instalando paquetes: vuelve a intentar en un rato."),
                               file=sys.stderr)
+                        registrar("No se cambió a %s: otro programa seguía instalando paquetes." % url)
                         return 75
                     time.sleep(2)
         # Pudo empezar mientras se esperaba el candado.
         if actualizando():
             print(_("Se está actualizando el sistema: cambia el espejo cuando termine."), file=sys.stderr)
+            registrar("No se cambió a %s: se está actualizando el sistema." % url)
             return 75
         return aplicar_con_candado(url, comprobar, probador)
     finally:
@@ -416,14 +443,17 @@ def aplicar_con_candado(url, comprobar, probador):
     if comprobar:
         arq = arquitectura()
         for rama, repo in usados:
+            paso(_("Comprobando que %s tenga Alpine %s/%s…") % (url, rama, repo))
             try:
                 probador(indice(url, rama, arq, repo), 1024, espera=20)
             except Exception as e:
                 print(_("El espejo no tiene %s/%s (%s): no se cambia nada.") % (rama, repo, e),
                       file=sys.stderr)
+                registrar("No se cambió a %s: no tiene %s/%s (%s)." % (url, rama, repo, e))
                 return 4
     nuevas = cambiar_espejo(lineas, url)
     if nuevas == lineas:
+        registrar("Ya se usaba %s." % url)
         print("LAZARO-ESPEJO-OK %s" % url)
         return 0
     shutil.copy2(REPOS, REPOS + ANTES)
@@ -431,6 +461,7 @@ def aplicar_con_candado(url, comprobar, probador):
     orden = os.environ.get("LAZARO_ESPEJO_APK")
     orden = shlex.split(orden) if orden is not None else ["apk", "update"]
     if orden:
+        paso(_("Bajando la lista de paquetes del espejo nuevo (puede tardar unos minutos)…"))
         try:
             p = subprocess.run(orden, capture_output=True, text=True, timeout=900)
             fallo = p.returncode != 0
@@ -443,7 +474,10 @@ def aplicar_con_candado(url, comprobar, probador):
             print(_("apk no pudo leer el espejo nuevo; se dejó el anterior."), file=sys.stderr)
             if detalle:
                 print(detalle[-600:], file=sys.stderr)
+            registrar("No se cambió a %s: apk no pudo leer su lista de paquetes; se dejó el "
+                      "anterior. %s" % (url, " ".join(detalle[-300:].split())))
             return 5
+    registrar("Listo: ahora se usa %s." % url)
     print("LAZARO-ESPEJO-OK %s" % url)
     return 0
 
@@ -502,10 +536,15 @@ def ventana():
         print("Falta GTK 3 para Python (py3-gobject3): usa lazaro-espejo --medir", file=sys.stderr)
         return 1
 
-    estado = {"parar": threading.Event(), "trabajando": False, "resultados": []}
+    estado = {"parar": threading.Event(), "trabajando": False, "resultados": [],
+              "aplicando": False, "oculta": False}
 
     def al_activar(app):
         if app.get_windows():
+            # Abierta otra vez mientras el cambio seguía en segundo plano:
+            # vuelve a mostrar el avance y el resultado sale en la ventana.
+            estado["oculta"] = False
+            app.get_windows()[0].show()
             app.get_windows()[0].present()
             return
         v = Gtk.ApplicationWindow(application=app, title=NOMBRE)
@@ -654,6 +693,21 @@ def ventana():
 
             threading.Thread(target=trabajo, daemon=True).start()
 
+        # Mientras se cambia el espejo: la barra se mueve, dice el paso en
+        # curso y cuánto lleva. Con una conexión mala, "apk update" puede
+        # tardar minutos, y sin esto parecía que no hacía nada.
+        def pulsar():
+            if not estado["aplicando"]:
+                return False
+            barra.pulse()
+            seg = int(time.monotonic() - estado["desde"])
+            barra.set_text("%s (%d:%02d)" % (estado["paso"], seg // 60, seg % 60))
+            return True
+
+        def poner_paso(texto):
+            estado["paso"] = texto
+            return False
+
         def usar(_b):
             modelo_sel, it = lista.get_selection().get_selected()
             if it is None:
@@ -661,19 +715,57 @@ def ventana():
             url = modelo_sel[it][0]
             b_usar.set_sensitive(False)
             b_buscar.set_sensitive(False)
-            aviso(_("Cambiando el espejo y leyendo su lista de paquetes…"))
+            mensaje.hide()
+            estado["aplicando"] = True
+            estado["desde"] = time.monotonic()
+            estado["paso"] = _("Esperando la contraseña…")
+            barra.set_pulse_step(0.05)
+            barra.show()
+            GLib.timeout_add(150, pulsar)
 
             def trabajo():
+                otras = []
                 try:
-                    p = subprocess.run(orden_de_aplicar(url), capture_output=True, text=True)
-                    rc, salida = p.returncode, (p.stderr or p.stdout).strip()
+                    # Los pasos llegan como líneas "# …"; lo demás (los
+                    # errores) se guarda para mostrarlo al final.
+                    p = subprocess.Popen(orden_de_aplicar(url), stdout=subprocess.PIPE,
+                                         stderr=subprocess.STDOUT, text=True, bufsize=1)
+                    for linea in p.stdout:
+                        linea = linea.rstrip("\n")
+                        if linea.startswith("# "):
+                            GLib.idle_add(poner_paso, linea[2:])
+                        elif linea.strip():
+                            otras.append(linea)
+                    rc = p.wait()
+                    salida = "\n".join(otras).strip()
                 except OSError as e:
                     rc, salida = 1, str(e)
                 GLib.idle_add(fin, rc, salida, url)
 
             threading.Thread(target=trabajo, daemon=True).start()
 
+        def notificar(texto):
+            try:
+                subprocess.Popen(["notify-send", "-a", NOMBRE, "-i", "network-server", NOMBRE, texto],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:
+                pass
+
         def fin(rc, salida, url):
+            estado["aplicando"] = False
+            barra.hide()
+            if estado["oculta"]:
+                # Se cerró la ventana mientras trabajaba: el resultado
+                # llega como notificación y recién ahí se sale.
+                if rc == 0:
+                    notificar(_("Listo: ahora los programas y las actualizaciones se descargan de %s.") % url)
+                elif rc in (126, 127):
+                    notificar(_("No se cambió: no se aceptó la contraseña."))
+                else:
+                    notificar(_("No se pudo cambiar el espejo; sigue el de antes.") + "\n" +
+                              (salida.splitlines() or [""])[0])
+                app.quit()
+                return False
             b_usar.set_sensitive(True)
             b_buscar.set_sensitive(True)
             if rc == 0:
@@ -693,12 +785,22 @@ def ventana():
 
         def cerrar(*_a):
             estado["parar"].set()
+            if estado["aplicando"]:
+                # El cambio sigue como administrador aunque se cierre la
+                # ventana: se oculta, y al terminar avisa con una
+                # notificación (antes se cerraba sin decir nada y no se
+                # sabía si había terminado).
+                estado["oculta"] = True
+                v.hide()
+                notificar(_("El cambio de espejo sigue en segundo plano. Te aviso cuando termine."))
+                return True
             app.quit()
+            return False
 
         b_buscar.connect("clicked", buscar)
         b_usar.connect("clicked", usar)
         b_cerrar.connect("clicked", cerrar)
-        v.connect("delete-event", lambda *_a: cerrar() or False)
+        v.connect("delete-event", lambda *_a: cerrar())
         mostrar_actual()
         v.show_all()
 

@@ -261,6 +261,7 @@ _ 'Reuniendo información... (suele tardar menos de un minuto)'; echo
 	fi
 	command -v flatpak >/dev/null 2>&1 && { echo "--- flatpak list --app"; corre flatpak list --app --columns=application,version; }
 	archivo /var/log/lazaro-repositorio.log 15
+	archivo /var/log/lazaro-espejo.log 10
 
 	seccion "Memoria y discos"
 	corre free -m

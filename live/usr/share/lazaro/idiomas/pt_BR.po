@@ -1544,8 +1544,20 @@ msgstr "Procurar de novo"
 msgid "Buscando la lista de espejos…"
 msgstr "Buscando a lista de espelhos…"
 
-msgid "Cambiando el espejo y leyendo su lista de paquetes…"
-msgstr "Trocando o espelho e lendo sua lista de pacotes…"
+msgid "Esperando la contraseña…"
+msgstr "Aguardando a senha…"
+
+msgid "Comprobando que %s tenga Alpine %s/%s…"
+msgstr "Verificando se %s tem o Alpine %s/%s…"
+
+msgid "Bajando la lista de paquetes del espejo nuevo (puede tardar unos minutos)…"
+msgstr "Baixando a lista de pacotes do novo espelho (pode levar alguns minutos)…"
+
+msgid "El cambio de espejo sigue en segundo plano. Te aviso cuando termine."
+msgstr "A troca de espelho continua em segundo plano. Você será avisado quando terminar."
+
+msgid "Otro programa está instalando paquetes; se espera a que termine…"
+msgstr "Outro programa está instalando pacotes; aguardando ele terminar…"
 
 msgid "Midiendo la velocidad (%d de %d)…"
 msgstr "Medindo a velocidade (%d de %d)…"
