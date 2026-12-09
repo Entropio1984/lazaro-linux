@@ -218,6 +218,7 @@ rc=0
 LAZARO_ESPEJO_APK="" python3 "$PROG" --aplicar 'https://x.example/$(reboot)' > "$TMP/s.txt" 2>&1 || rc=$?
 es "una dirección rara no se acepta" '[ "$rc" = 2 ] && cmp -s "$R" "$TMP/original"'
 
+: > "$TMP/espejo.log"
 rc=0
 LAZARO_ESPEJO_APK="true" python3 "$PROG" --aplicar "$B/rapido/" > "$TMP/s.txt" 2>&1 || rc=$?
 es "aplicar: cambia el espejo y deja la versión" '[ "$rc" = 0 ] && grep -q "^LAZARO-ESPEJO-OK $B/rapido$" "$TMP/s.txt" &&
