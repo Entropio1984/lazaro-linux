@@ -149,6 +149,23 @@ if LAZARO_NVIDIA_RAIZ="$TMP/no-hay-raiz" sh "$TMP/bin/nvidia-xorg" -auth x 2>&1 
 else
 	echo "FALLO $n nvidia-xorg (SDDM)" >&2; fallos=$((fallos + 1))
 fi
+# LightDM 1.33 (Alpine 3.25) con la configuración vieja
+# ("xserver-command=nvidia-raiz xorg") llama con "xorg" al final: igual
+# tiene que ir a Xorg, no salir con 2 (GT 740, 9 de diciembre de 2026).
+n=$((n + 1))
+if LAZARO_NVIDIA_RAIZ="$TMP/no-hay-raiz" sh "$PROG" :0 -seat seat0 -auth /var/run/lightdm/root/:0 \
+	-nolisten tcp vt7 -novtswitch xorg 2>&1 | grep -q 'no está el sysroot'; then
+	echo "ok   $n LightDM 1.33: \"xorg\" al final también va a Xorg"
+else
+	echo "FALLO $n LightDM 1.33: \"xorg\" al final no va a Xorg" >&2; fallos=$((fallos + 1))
+fi
+# La configuración de LightDM usa nvidia-xorg, sin argumentos propios.
+n=$((n + 1))
+if grep -qx 'xserver-command=/usr/libexec/lazaro/nvidia-xorg' "$DIR/live/usr/share/lazaro/nvidia/60-lazaro-nvidia.conf"; then
+	echo "ok   $n LightDM: xserver-command es nvidia-xorg"
+else
+	echo "FALLO $n LightDM: xserver-command no es nvidia-xorg" >&2; fallos=$((fallos + 1))
+fi
 
 # El uso sin argumentos devuelve 2.
 n=$((n + 1))

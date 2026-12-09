@@ -262,6 +262,7 @@ _ 'Reuniendo información... (suele tardar menos de un minuto)'; echo
 	command -v flatpak >/dev/null 2>&1 && { echo "--- flatpak list --app"; corre flatpak list --app --columns=application,version; }
 	archivo /var/log/lazaro-repositorio.log 15
 	archivo /var/log/lazaro-espejo.log 10
+	archivo /var/log/alpine-update.log 40
 
 	seccion "Memoria y discos"
 	corre free -m
@@ -389,7 +390,12 @@ _ 'Reuniendo información... (suele tardar menos de un minuto)'; echo
 	seccion "Registro del sistema"
 	errores /var/log/messages
 	archivo /var/log/rc.log 80
-	for d in /var/log/lightdm/lightdm.log /var/log/lightdm/x-0.log /var/log/sddm.log /var/log/gdm/greeter.log /var/log/greetd.log; do
+	# Los .old de LightDM: si la pantalla de inicio falló y el sistema
+	# volvió al modo seguro, el intento fallido quedó ahí (el arranque
+	# siguiente rota el registro). GT 740, 9 de diciembre de 2026.
+	for d in /var/log/lightdm/lightdm.log /var/log/lightdm/x-0.log \
+		/var/log/lightdm/lightdm.log.old /var/log/lightdm/x-0.log.old \
+		/var/log/sddm.log /var/log/gdm/greeter.log /var/log/greetd.log; do
 		[ -r "$d" ] && { errores "$d"; archivo "$d" 30; }
 	done
 

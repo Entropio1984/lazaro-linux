@@ -9,8 +9,8 @@
 #   nvidia-raiz desmontar      deshace lo anterior
 #   nvidia-raiz dispositivos   crea /dev/nvidia* (lo llama udev al cargar
 #                              los módulos; es lo que haría nvidia-modprobe)
-#   nvidia-raiz xorg ARG...    el Xorg del sysroot, para LightDM:
-#                              xserver-command=/usr/libexec/lazaro/nvidia-raiz xorg
+#   nvidia-raiz xorg ARG...    el Xorg del sysroot
+#                              (LightDM y SDDM lo llaman como nvidia-xorg)
 #   nvidia-raiz listo          el Xorg del sysroot arrancó (LightDM lo llama
 #                              con display-setup-script): borra la cuenta
 #                              de intentos de lazaro-nvidia.initd y corre
@@ -54,6 +54,30 @@ sddm=no
 case "${0##*/}" in
 	nvidia-xorg) set -- xorg "$@" ;;
 	nvidia-listo) set -- listo; sddm=si ;;
+esac
+
+# LightDM 1.33 (Alpine 3.25) pone sus argumentos de Xorg justo después
+# del programa, antes de los que trae xserver-command: con
+# "xserver-command=nvidia-raiz xorg" llama a
+# "nvidia-raiz :0 -seat seat0 -auth ... vt7 -novtswitch xorg". Antes
+# eso salía con 2, LightDM se cerraba y el equipo volvía al modo seguro
+# (GT 740 con XFCE, 9 de diciembre de 2026). Ahora se pasa
+# xserver-command=nvidia-xorg, pero un equipo con la configuración
+# vieja sigue arrancando: "xorg" al final se lleva al principio.
+case "${1:-}" in
+	:[0-9]*)
+		eval "ultimo=\${$#}"
+		if [ "$ultimo" = xorg ]; then
+			n=$#
+			i=0
+			for a in "$@"; do
+				i=$((i + 1))
+				if [ "$i" -lt "$n" ]; then set -- "$@" "$a"; fi
+			done
+			shift "$n"
+			set -- xorg "$@"
+		fi
+		;;
 esac
 
 montado() { grep -q " $1 " "$PROC/mounts"; }

@@ -224,7 +224,7 @@ Los archivos están en `live/usr/share/lazaro/nvidia/` y los instala
 | `lazaro-nvidia.initd` | `/etc/init.d/lazaro-nvidia` | antes de LightDM: carga los módulos, crea los dispositivos y monta |
 | `nvidia-persistenced.initd` | `/etc/init.d/nvidia-persistenced` | el demonio de persistencia del sysroot (se separa solo; se para por su archivo de PID) |
 | `60-lazaro-nvidia.rules` | `/etc/udev/rules.d/` | crea `/dev/nvidia*` al cargar los módulos (lo que haría `nvidia-modprobe`, que es glibc) |
-| `60-lazaro-nvidia.conf` | `/etc/lightdm/lightdm.conf.d/` | `xserver-command=/usr/libexec/lazaro/nvidia-raiz xorg` y `display-setup-script=... listo` |
+| `60-lazaro-nvidia.conf` | `/etc/lightdm/lightdm.conf.d/` | `xserver-command=/usr/libexec/lazaro/nvidia-xorg` (LightDM 1.33 pone sus argumentos antes de los de xserver-command, así que no lleva argumentos propios) y `display-setup-script=... listo` |
 | `60-lazaro-nvidia-sddm.conf` | `/etc/sddm.conf.d/60-lazaro-nvidia.conf` | lo mismo para SDDM (LXQt): `ServerPath=/usr/libexec/lazaro/nvidia-xorg` y `DisplayCommand=/usr/libexec/lazaro/nvidia-listo`, enlaces a `nvidia-raiz` (SDDM no pasa argumentos propios); `nvidia-listo` corre después el `DisplayCommand` de `50-pantalla-inicio.conf` o el `Xsetup` de SDDM |
 
 - Montajes hacia el sysroot: `/dev`, `/dev/pts`, `/dev/shm`, `/proc`,
