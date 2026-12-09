@@ -422,9 +422,13 @@ es "LightDM y NVIDIA: pasa a nvidia-xorg y deja el enlace" '[ "$rc" = 0 ] &&
 es "LightDM y NVIDIA: igual a la de una instalación nueva" '[ "$(grep -v "^#" "$L/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf")" = "$(grep -v "^#" "$DIR/live/usr/share/lazaro/nvidia/60-lazaro-nvidia.conf")" ]'
 lightdm_nv
 es "LightDM y NVIDIA: dos veces, nada que hacer" '[ "$rc" = 10 ]'
-L="$TMP/lightdm-nv-ilegible"
-mkdir -p "$L/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf" "$L/usr/libexec/lazaro"
-lightdm_nv
+# grep que no puede leer el archivo (sale con 2, como con un error de E/S).
+mkdir -p "$TMP/grep-roto"
+printf '#!/bin/sh\necho "grep: error de lectura" >&2\nexit 2\n' > "$TMP/grep-roto/grep"
+chmod +x "$TMP/grep-roto/grep"
+rm -f "$L/usr/libexec/lazaro/nvidia-xorg"
+printf '[Seat:*]\nxserver-command=/usr/libexec/lazaro/nvidia-raiz xorg\n' > "$L/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf"
+rc=0; PATH="$TMP/grep-roto:$PATH" LAZARO_ARREGLO_RAIZ="$L" sh "$REALES/018-lightdm-nvidia-xorg.sh" > /dev/null 2>&1 || rc=$?
 es "LightDM y NVIDIA: si no se puede leer, se reintenta" '[ "$rc" = 1 ] && [ ! -e "$L/usr/libexec/lazaro/nvidia-xorg" ]'
 
 # 015-persistenced-sin-root en un sistema de mentira.
