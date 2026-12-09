@@ -17,8 +17,16 @@ F="$R/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf"
 VIEJO='xserver-command=/usr/libexec/lazaro/nvidia-raiz xorg'
 
 # Sin NVIDIA activado con LightDM, o ya cambiado: nada que hacer. Si se
-# activa después, lazaro-nvidia --activar ya pone la forma nueva.
-grep -qx "$VIEJO" "$F" 2>/dev/null || exit 10
+# activa después, lazaro-nvidia --activar ya pone la forma nueva. Si el
+# archivo está pero no se pudo leer, se vuelve a intentar la próxima vez.
+[ -e "$F" ] || exit 10
+r=0
+grep -qx "$VIEJO" "$F" || r=$?
+case $r in
+	0) ;;
+	1) exit 10 ;;
+	*) exit 1 ;;
+esac
 
 ln -sf nvidia-raiz "$R/usr/libexec/lazaro/nvidia-xorg" || exit 1
 sed -i "s|^$VIEJO\$|xserver-command=/usr/libexec/lazaro/nvidia-xorg|" "$F" || exit 1
