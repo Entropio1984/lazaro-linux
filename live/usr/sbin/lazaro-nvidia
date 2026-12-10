@@ -189,6 +189,7 @@ version_modulo() {
 # que van los dos nombres. En /usr/local/lib, que musl revisa también
 # para los programas con permisos especiales (el btop de Lázaro tiene
 # CAP_PERFMON para la GPU Intel), en los que no vale LD_LIBRARY_PATH.
+# Lo que ya haya ahí y no sea nuestro no se toca.
 enlazar_nvml() {
 	ml=$(cd "$RAIZ_NV" 2>/dev/null && find usr/lib -name 'libnvidia-ml.so.1' 2>/dev/null | head -n 1)
 	if [ -z "$ml" ]; then
@@ -197,16 +198,27 @@ enlazar_nvml() {
 	fi
 	mkdir -p "$NVML_DIR"
 	for n in libnvidia-ml.so.1 libnvidia-ml.so; do
+		# Uno de la persona (un archivo o un enlace a otra parte) se queda.
+		if [ -e "$NVML_DIR/$n" ] || [ -L "$NVML_DIR/$n" ]; then
+			nvml_nuestro "$NVML_DIR/$n" || { echo "aviso: $NVML_DIR/$n no es de Lázaro; no se cambia" >&2; continue; }
+		fi
 		ln -sfn "/opt/lazaro-nvidia/raiz/$ml" "$NVML_DIR/$n"
 	done
 }
 
-# Solo los enlaces que puso enlazar_nvml (que apuntan al sysroot).
+# ¿Es un enlace de los que pone enlazar_nvml (a libnvidia-ml.so.1 del
+# sysroot)? El arreglo 019 reconoce los mismos.
+nvml_nuestro() {
+	case "$(readlink "$1" 2>/dev/null)" in
+		/opt/lazaro-nvidia/raiz/usr/lib/libnvidia-ml.so.1 | \
+		/opt/lazaro-nvidia/raiz/usr/lib/*/libnvidia-ml.so.1) return 0 ;;
+	esac
+	return 1
+}
+
 quitar_nvml() {
 	for n in libnvidia-ml.so.1 libnvidia-ml.so; do
-		case "$(readlink "$NVML_DIR/$n" 2>/dev/null)" in
-			/opt/lazaro-nvidia/raiz/*) rm -f "$NVML_DIR/$n" ;;
-		esac
+		! nvml_nuestro "$NVML_DIR/$n" || rm -f "$NVML_DIR/$n"
 	done
 }
 

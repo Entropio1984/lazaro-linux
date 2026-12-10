@@ -163,6 +163,12 @@ ln -sfn /otra/libnvidia-ml.so.1 "$dest/usr/local/lib/libnvidia-ml.so"
 LAZARO_DESTINO="$dest" sh "$PROG" --desactivar >/dev/null
 comprobar "desactivar: quita el enlace de libnvidia-ml al sysroot" [ ! -L "$dest/usr/local/lib/libnvidia-ml.so.1" ]
 comprobar "desactivar: deja un libnvidia-ml que no es del sysroot" [ "$(readlink "$dest/usr/local/lib/libnvidia-ml.so")" = /otra/libnvidia-ml.so.1 ]
+# Activar tampoco lo cambia.
+LAZARO_DESTINO="$dest" sh "$PROG" --activar >/dev/null 2>&1
+comprobar "activar: no cambia un libnvidia-ml que no es del sysroot" [ "$(readlink "$dest/usr/local/lib/libnvidia-ml.so")" = /otra/libnvidia-ml.so.1 ]
+comprobar "activar: pone el otro nombre igual" [ "$(readlink "$dest/usr/local/lib/libnvidia-ml.so.1")" = "$ML" ]
+LAZARO_DESTINO="$dest" sh "$PROG" --desactivar >/dev/null
+comprobar "desactivar: sigue sin tocar el de la persona" [ "$(readlink "$dest/usr/local/lib/libnvidia-ml.so")" = /otra/libnvidia-ml.so.1 ]
 rm -f "$dest/usr/local/lib/libnvidia-ml.so"
 sin_rastro() {
 	[ ! -e "$dest/etc/runlevels/default/lazaro-nvidia" ] &&

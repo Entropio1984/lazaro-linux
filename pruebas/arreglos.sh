@@ -463,6 +463,13 @@ rm -f "$B/usr/local/lib/libnvidia-ml.so"
 echo propio > "$B/usr/local/lib/libnvidia-ml.so"
 btop_nv
 es "btop y NVIDIA: deja un libnvidia-ml.so de la persona" '[ "$rc" = 10 ] && grep -q propio "$B/usr/local/lib/libnvidia-ml.so"'
+# Un find que falla (sale con 1 sin decir nada): se vuelve a intentar.
+mkdir -p "$TMP/find-roto"
+printf '#!/bin/sh\necho "find: error de lectura" >&2\nexit 1\n' > "$TMP/find-roto/find"
+chmod +x "$TMP/find-roto/find"
+rm -f "$B/usr/local/lib/libnvidia-ml.so" "$B/usr/local/lib/libnvidia-ml.so.1"
+rc=0; PATH="$TMP/find-roto:$PATH" LAZARO_ARREGLO_RAIZ="$B" sh "$REALES/019-btop-nvidia.sh" > /dev/null 2>&1 || rc=$?
+es "btop y NVIDIA: si no se puede buscar la biblioteca, se reintenta" '[ "$rc" = 1 ] && [ ! -e "$B/usr/local/lib/libnvidia-ml.so.1" ]'
 
 # 015-persistenced-sin-root en un sistema de mentira.
 NP="$TMP/persistenced"
