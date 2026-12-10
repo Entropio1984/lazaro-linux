@@ -78,10 +78,11 @@ mkdir -p "$TMP/v"
 : > "$TMP/v/APKINDEX"
 tar -czf "$TMP/vacio.tar.gz" -C "$TMP/v" APKINDEX
 
-# Script de mentira: los dos caminos del Bloque 11.
+# Script de mentira: los dos caminos del Bloque 11 (sin pulseaudio-alsa,
+# que tiene que entrar solo, por su install_if).
 cat > "$TMP/script.sh" <<'SCR'
 install_pkgs pipewire wireplumber pipewire-pulse pipewire-alsa
-install_pkgs pulseaudio pulseaudio-alsa
+install_pkgs pulseaudio
 install_pkgs xfce4-pulseaudio-plugin vlc mate-media
 SCR
 
@@ -98,7 +99,7 @@ es "ni su servicio (install_if)" '! grep -qx pipewire-pulse-openrc "$TMP/lista"'
 es "PipeWire en sí sí entra" 'grep -qx pipewire "$TMP/lista" && grep -qx wireplumber "$TMP/lista"'
 
 LAZARO_EXCLUIR="vlc" LAZARO_NUNCA="mate-media" lista openrc
-es "LAZARO_EXCLUIR y LAZARO_NUNCA siguen funcionando" '! grep -qx vlc "$TMP/lista" && ! grep -qx mate-media "$TMP/lista" && ! grep -qx pipewire-pulse "$TMP/lista"'
+es "LAZARO_EXCLUIR y LAZARO_NUNCA siguen funcionando" '! grep -qx vlc "$TMP/lista" && ! grep -qx mate-media "$TMP/lista" && ! grep -qx pipewire-pulse "$TMP/lista" && grep -qx openrc "$TMP/lista" && grep -qx pulseaudio "$TMP/lista"'
 
 echo
 if [ "$fallos" -eq 0 ]; then
