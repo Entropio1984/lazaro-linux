@@ -196,9 +196,15 @@ brave_origin_en() { # CARPETA [USUARIO]
 	[ ! -e "$1/$BRAVE_MARCA" ] || return 0
 	if [ ! -e "$1/$BRAVE_PERFIL/Local State" ]; then
 		mkdir -p "$1/$BRAVE_PERFIL" || return 0
-		# "@1" es "Enabled" en brave://flags.
-		printf '%s\n' '{"browser":{"enabled_labs_experiments":["brave-origin@1"]}}' \
-			> "$1/$BRAVE_PERFIL/Local State" || return 0
+		# "@1" es "Enabled" en brave://flags. Se escribe aparte y se pone
+		# con ln, que no pisa: si Brave creó su archivo en ese momento,
+		# gana el de Brave y no queda uno a medio escribir.
+		bo_tmp="$1/$BRAVE_PERFIL/.lazaro-origin.$$"
+		if printf '%s\n' '{"browser":{"enabled_labs_experiments":["brave-origin@1"]}}' > "$bo_tmp"; then
+			ln "$bo_tmp" "$1/$BRAVE_PERFIL/Local State" 2>/dev/null || true
+		fi
+		rm -f "$bo_tmp"
+		[ -s "$1/$BRAVE_PERFIL/Local State" ] || return 0
 	fi
 	mkdir -p "$1/${BRAVE_MARCA%/*}" && : > "$1/$BRAVE_MARCA" || return 0
 	# Lo creado aquí, de su dueño (USUARIO es "uid:gid").
