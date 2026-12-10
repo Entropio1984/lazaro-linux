@@ -778,7 +778,9 @@ paso_nvidia() { # RAIZ ESCRITORIO
 firefox_flatpak() { # RAIZ
 	[ "$BITS32" = no ] || return 1
 	[ ! -e "$1/etc/lazaro/sin-escritorio" ] || return 1
-	[ -e "$1/etc/runlevels/default/lazaro-nvidia" ] || return 1
+	# -L: el enlace apunta a /etc/init.d/lazaro-nvidia del sistema nuevo,
+	# que desde la sesión live no existe (-e lo seguiría y daría falso).
+	[ -L "$1/etc/runlevels/default/lazaro-nvidia" ] || return 1
 	grep -q 'firefox-flatpak)' "$DATOS/desktop-postinstall.sh" 2>/dev/null
 }
 
@@ -1791,7 +1793,7 @@ flatpak_desde_usb() { # RAIZ EXTRAS
 	# con "Actualizar el sistema" y, hasta entonces, Firefox iba sin
 	# aceleración.
 	if [ -e "$pend" ] && [ -e "$1/etc/local.d/flatpak-pendientes.start" ] &&
-		[ -e "$1/etc/runlevels/default/lazaro-nvidia" ] && fu_gl="$(gl_nvidia_ref "$1")"; then
+		[ -L "$1/etc/runlevels/default/lazaro-nvidia" ] && fu_gl="$(gl_nvidia_ref "$1")"; then
 		grep -qx "$fu_gl" "$pend" || echo "$fu_gl" >>"$pend"
 		log "GL.nvidia ($fu_gl) se descargará sola después del primer arranque, con internet."
 	fi
