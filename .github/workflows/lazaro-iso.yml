@@ -604,6 +604,11 @@ jobs:
       # uno, en orden), lazaro-actualizar-raiz y el arreglo de la tienda.
       - run: sh pruebas/arreglos.sh
       - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/arreglos.sh'
+      # Lista de paquetes de la Completa y de 32 bits: entra el PulseAudio
+      # real, nunca pipewire-pulse (también con el awk de busybox, el que
+      # corre al compilar la ISO).
+      - run: sh pruebas/paquetes-completa.sh
+      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh pruebas/paquetes-completa.sh
       # Traducciones de las herramientas (inglés y portugués de Brasil):
       # completas, con los mismos %s, y leídas igual por el shell y por
       # Python (también con el awk de busybox, el de la ISO).
