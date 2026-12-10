@@ -735,7 +735,7 @@ msgid "Navegador de Google (paquete comunitario, no oficial)."
 msgstr ""
 
 #: live/usr/sbin/lazaro-flatpak
-msgid "Navegador con bloqueo de anuncios."
+msgid "Navegador con bloqueo de anuncios, sin extras."
 msgstr ""
 
 #: live/usr/sbin/lazaro-flatpak

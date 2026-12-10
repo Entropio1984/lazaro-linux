@@ -194,8 +194,19 @@ chmod +x "$FP/bin/flatpak"
 fp() { FP_DIR="$FP" PATH="$FP/bin:$PATH" LAZARO_FLATPAK_SIN_APK=1 LAZARO_FLATPAK_ESPERA=0 sh "$DIR/live/usr/sbin/lazaro-flatpak" "$@"; }
 es "flatpak: sin activar dice falta" '[ "$(fp --estado)" = falta ]'
 es "flatpak: activa e instala OnlyOffice y Brave" 'fp --activar onlyoffice com.brave.Browser > "$TMP/fp1.txt" 2>&1 && [ "$(fp --estado)" = activo ] && [ "$(fp --instaladas | tr "\n" " ")" = "org.onlyoffice.desktopeditors com.brave.Browser " ]'
-es "flatpak: avanza por pasos para la barra" 'grep -qx "# Descargando Brave (paso 3 de 3). Puede tardar varios minutos…" "$TMP/fp1.txt"'
+es "flatpak: avanza por pasos para la barra" 'grep -qx "# Descargando Brave Origin (paso 3 de 3). Puede tardar varios minutos…" "$TMP/fp1.txt"'
 echo org.otra.Aplicacion >> "$FP/apps"
+# Brave Origin: en un sistema con Brave, /etc/skel y las cuentas quedan
+# con la opción encendida; un perfil ya usado no se toca.
+BO="$TMP/brave-origin"; BO_LS=".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser/Local State"
+mkdir -p "$BO/etc/skel" "$BO/home/ana" "$BO/home/beto/$(dirname "$BO_LS")"
+printf 'ana:x:1000:1000::/home/ana:/bin/ash\nbeto:x:1001:1001::/home/beto:/bin/ash\n' > "$BO/etc/passwd"
+echo '{"usado":1}' > "$BO/home/beto/$BO_LS"
+es "brave origin: sin Brave no hace nada" 'sh "$DIR/live/usr/sbin/lazaro-flatpak" --brave-origin "$BO" && [ ! -e "$BO/home/ana/.var" ] && [ ! -e "$BO/etc/skel/.var" ]'
+mkdir -p "$BO/var/lib/flatpak/app/com.brave.Browser"
+es "brave origin: skel y cuenta nueva quedan en modo Origin" 'sh "$DIR/live/usr/sbin/lazaro-flatpak" --brave-origin "$BO" && grep -qF "\"brave-origin@1\"" "$BO/etc/skel/$BO_LS" && grep -qF "\"brave-origin@1\"" "$BO/home/ana/$BO_LS"'
+es "brave origin: un perfil ya usado no se toca" 'grep -qx "{\"usado\":1}" "$BO/home/beto/$BO_LS" && [ -e "$BO/home/beto/.config/lazaro/brave-origin" ]'
+es "brave origin: una sola vez (si lo apagó, no se vuelve a encender)" 'echo "{}" > "$BO/home/ana/$BO_LS" && sh "$DIR/live/usr/sbin/lazaro-flatpak" --brave-origin "$BO" && grep -qx "{}" "$BO/home/ana/$BO_LS"'
 es "flatpak: --instaladas solo nombra las de la lista" '! fp --instaladas | grep -q otra'
 rc=0; FP_FALLA=com.google.Chrome fp --activar chrome > "$TMP/fp2.txt" 2>&1 || rc=$?
 es "flatpak: si una aplicación falla termina con 3" '[ "$rc" = 3 ] && grep -q "No se pudo instalar: Google Chrome" "$TMP/fp2.txt"'

@@ -205,6 +205,21 @@ def archivo_no_mostrar():
     return os.path.join(base, "lazaro", "bienvenida-no-mostrar")
 
 
+def brave_origin():
+    """Deja Brave en modo Origin si se instaló después del último inicio
+    de sesión y todavía no se abrió (ver brave_origin en lazaro-flatpak).
+    Corre en cada inicio de sesión, aunque la ventana no se muestre."""
+    lf = shutil.which("lazaro-flatpak") or "/usr/local/sbin/lazaro-flatpak"
+    if not os.access(lf, os.X_OK):
+        return
+    try:
+        subprocess.run([lf, "--brave-origin"], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       timeout=20, check=False)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def se_muestra_al_iniciar():
     return not os.path.exists(archivo_no_mostrar())
 
@@ -574,6 +589,7 @@ def main(argv):
     if orden == "--comprobar":
         return comprobar()
     if orden == "--sesion":
+        brave_origin()
         if not se_muestra_al_iniciar():
             return 0
     elif orden:
