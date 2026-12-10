@@ -765,6 +765,36 @@ paso_nvidia() { # RAIZ ESCRITORIO
 	echo "LAZARO-NVIDIA-OK $nv_ver$nv_ok"
 }
 
+# --- Firefox de Flathub con el controlador propietario ---------------------
+# Con el controlador propietario de NVIDIA, los programas musl (el Firefox
+# de Alpine) no pueden cargar su OpenGL y dibujan sin la tarjeta: solo las
+# aplicaciones de Flatpak, con la pieza GL.nvidia de Flathub, tienen
+# aceleración 3D y de video (docs/nvidia/ARQUITECTURA.md). Por eso, si
+# paso_nvidia dejó el propietario activado, Firefox se instala de Flathub
+# (org.mozilla.firefox) y no el paquete de Alpine. La Completa (la única
+# que instala el propietario) lo trae en el USB (flatpak/ de la ISO).
+# Necesita un desktop-postinstall.sh que conozca "firefox-flatpak": con
+# uno anterior queda el Firefox de Alpine.
+firefox_flatpak() { # RAIZ
+	[ "$BITS32" = no ] || return 1
+	[ ! -e "$1/etc/lazaro/sin-escritorio" ] || return 1
+	# -L: el enlace apunta a /etc/init.d/lazaro-nvidia del sistema nuevo,
+	# que desde la sesión live no existe (-e lo seguiría y daría falso).
+	[ -L "$1/etc/runlevels/default/lazaro-nvidia" ] || return 1
+	grep -q 'firefox-flatpak)' "$DATOS/desktop-postinstall.sh" 2>/dev/null
+}
+
+# La pieza GL.nvidia de Flathub para la versión del controlador instalado
+# (p. ej. runtime/org.freedesktop.Platform.GL.nvidia-620-73-04/x86_64/1.4),
+# o nada. Viene de NVIDIA (unos 300 MB) y no va en el USB.
+gl_nvidia_ref() { # RAIZ
+	gn_v=$(sed -n 's/^VERSION=//p' "$1/opt/lazaro-nvidia/raiz/etc/lazaro-nvidia" 2>/dev/null)
+	case "$gn_v" in
+		*[!0-9.]* | "") return 1 ;;
+	esac
+	echo "runtime/org.freedesktop.Platform.GL.nvidia-$(echo "$gn_v" | tr . -)/x86_64/1.4"
+}
+
 # --- Paso 1: sistema base -------------------------------------------------
 paso_base() {
 	raiz="${1%/}"
@@ -1349,6 +1379,10 @@ paso_ajustes() {
 			*) log "Aviso: programa adicional desconocido '$e'; se omite." ;;
 		esac
 	done
+	if firefox_flatpak "$raiz"; then
+		con="$(echo "$con" | sed 's/^firefox,/firefox-flatpak,/')"
+		log "NVIDIA con el controlador propietario: Firefox se instala de Flathub, con aceleración de video y 3D."
+	fi
 
 	if [ -e "$raiz/usr/share/zoneinfo/$zona" ]; then
 		ln -sf "/usr/share/zoneinfo/$zona" "$raiz/etc/localtime"
@@ -1681,6 +1715,10 @@ flatpak_desde_usb() { # RAIZ EXTRAS
 	[ -n "$fu_iso" ] && [ -d "$fu_dir/repo" ] || return 0
 	[ ! -e "$1/etc/lazaro/sin-escritorio" ] || return 0
 	fu_apps=""
+	# Con el controlador propietario de NVIDIA, Firefox (ver firefox_flatpak).
+	if firefox_flatpak "$1" && grep -qx org.mozilla.firefox "$fu_dir/aplicaciones" 2>/dev/null; then
+		fu_apps=" org.mozilla.firefox"
+	fi
 	for e in $2; do
 		case "$e" in
 			onlyoffice) fu_app=org.onlyoffice.desktopeditors ;;
@@ -1750,10 +1788,34 @@ flatpak_desde_usb() { # RAIZ EXTRAS
 		{ grep -vx "$a" "$pend" || true; } > "$pend.nuevo"
 		mv "$pend.nuevo" "$pend"
 	done
+	# GL.nvidia no va en el USB: queda pendiente y se descarga sola en
+	# segundo plano al primer arranque con internet. Antes llegaba solo
+	# con "Actualizar el sistema" y, hasta entonces, Firefox iba sin
+	# aceleración.
+	if [ -e "$pend" ] && [ -e "$1/etc/local.d/flatpak-pendientes.start" ] &&
+		[ -L "$1/etc/runlevels/default/lazaro-nvidia" ] && fu_gl="$(gl_nvidia_ref "$1")"; then
+		grep -qx "$fu_gl" "$pend" || echo "$fu_gl" >>"$pend"
+		log "GL.nvidia ($fu_gl) se descargará sola después del primer arranque, con internet."
+	fi
 	if [ -e "$pend" ] && [ ! -s "$pend" ]; then
 		rm -f "$pend" "$1/etc/local.d/flatpak-pendientes.start"
 	fi
 	[ -z "$fu_ok" ] || log "Instaladas desde el USB:$fu_ok"
+	case " $fu_ok " in
+		*" org.mozilla.firefox "*)
+			log "LAZARO-FIREFOX-FLATPAK"
+			# setup-desktop pone el Firefox de Alpine con el escritorio
+			# (antes de saber si habrá NVIDIA): con el de Flathub ya
+			# instalado, se quita. Si Firefox de Flathub no se pudo
+			# instalar ahora, el de Alpine se queda hasta entonces.
+			if [ -e "$1/usr/bin/firefox" ]; then
+				if en_destino "$1" apk del --no-network firefox </dev/null >>"$LOG" 2>&1; then
+					log "Se quitó el Firefox de Alpine: queda el de Flathub."
+				else
+					log "Aviso: no se pudo quitar el Firefox de Alpine; quedan los dos."
+				fi
+			fi ;;
+	esac
 }
 
 # Repositorios definitivos: los de internet (el de la ISO deja de
@@ -2044,7 +2106,27 @@ auto_flathub=""
 [ "$BITS32" = no ] || auto_flathub=" firefox"
 auto_revisar_flatpak_usb() {
 	[ "$LAZARO_EDICION" = completa ] || return 0
-	for a in org.onlyoffice.desktopeditors com.brave.Browser; do
+	ar_apps="org.onlyoffice.desktopeditors com.brave.Browser"
+	# Con el controlador propietario de NVIDIA, también Firefox (y sin el
+	# de Alpine).
+	if firefox_flatpak "$raiz"; then
+		ar_apps="$ar_apps org.mozilla.firefox"
+		if [ -e "$raiz/usr/bin/firefox" ]; then
+			echo "LAZARO-FIREFOX-APK-NO quedó también el Firefox de Alpine"
+		else
+			echo "LAZARO-FIREFOX-APK-OK"
+		fi
+		grep -n 'org.mozilla.firefox' "$raiz/etc/xdg/mimeapps.list" 2>&1 | head -n 4
+		# GL.nvidia, pendiente para el primer arranque con internet.
+		if ar_gl="$(gl_nvidia_ref "$raiz")" && grep -qx "$ar_gl" "$raiz/etc/flatpak-pendientes" 2>/dev/null &&
+			[ -x "$raiz/etc/local.d/flatpak-pendientes.start" ]; then
+			echo "LAZARO-GL-NVIDIA-PENDIENTE-OK $ar_gl"
+		else
+			echo "LAZARO-GL-NVIDIA-PENDIENTE-NO ${ar_gl:-sin-version}"
+			cat "$raiz/etc/flatpak-pendientes" 2>&1 | head -n 10
+		fi
+	fi
+	for a in $ar_apps; do
 		if [ -d "$raiz/var/lib/flatpak/app/$a/current" ] && ! grep -qx "$a" "$raiz/etc/flatpak-pendientes" 2>/dev/null; then
 			echo "LAZARO-FLATPAK-USB-OK $a"
 		else

@@ -572,6 +572,21 @@ si la sesión de prueba arrancó en modo seguro no los ofrece. Llevar el
 oficial a Plasma o GNOME exigiría meter el escritorio entero en el
 sysroot.
 
+#### Firefox con aceleración
+
+Con el controlador oficial, el instalador pone el **Firefox de Flathub**
+en lugar del de Alpine: los programas de Alpine no pueden usar el OpenGL
+de NVIDIA y dibujarían sin la tarjeta (videos y páginas pesadas irían
+con el procesador). La Completa lo trae en el USB; la pieza `GL.nvidia`
+se descarga sola en segundo plano la primera vez que el equipo arranca
+con internet, y desde ahí Firefox usa la tarjeta. Sin NVIDIA, o con
+nouveau, queda el Firefox de Alpine.
+
+Dos diferencias con el de Alpine: la descarga es mayor, y las
+extensiones que hablan con un programa del equipo (gestores de
+contraseñas como KeePassXC) necesitan un ajuste aparte para funcionar
+dentro de Flatpak.
+
 #### Abrir un programa con aceleración 3D
 
 1. Instálalo desde Flathub (por ejemplo, desde la tienda de aplicaciones).

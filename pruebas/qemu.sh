@@ -604,7 +604,8 @@ prueba_instalar() {
 		fi
 		# Firefox en el idioma del sistema sin internet: sus paquetes de
 		# idioma vienen en el USB.
-		if [ "$de" != ninguno ] && ! grep -q '^\[lazaro\] LAZARO-FIREFOX-IDIOMAS [1-9]' "$serie"; then
+		# Con NVIDIA (propietario) Firefox es el de Flathub: se revisa abajo.
+		if [ "$de" != ninguno ] && [ -z "$nvidia" ] && ! grep -q '^\[lazaro\] LAZARO-FIREFOX-IDIOMAS [1-9]' "$serie"; then
 			terminar "$pid"
 			echo "FALLO: en la Completa Firefox quedó sin sus idiomas ($red)." >&2
 			grep -i 'firefox' "$serie" | tail -n 10 >&2 || true
@@ -621,6 +622,20 @@ prueba_instalar() {
 			sed -n '/LAZARO-FLATPAK-USB-NO\|LAZARO-FLATHUB-ORIGEN-NO/,+30p' "$serie" | head -n 80 >&2 || true
 			grep -E 'LAZARO-FLATPAK-USB|LAZARO-FLATHUB-ORIGEN' "$serie" >&2 || true
 			return 1
+		fi
+		# NVIDIA con el controlador propietario: Firefox de Flathub desde
+		# el USB, en lugar del de Alpine (lazaro-instalar, firefox_flatpak).
+		if [ -n "$nvidia" ]; then
+			if ! grep -q 'LAZARO-FLATPAK-USB-OK org.mozilla.firefox' "$serie" \
+				|| ! grep -q 'LAZARO-FIREFOX-APK-OK' "$serie" \
+				|| ! grep -q 'LAZARO-GL-NVIDIA-PENDIENTE-OK' "$serie" \
+				|| ! grep -q '^\[lazaro\] LAZARO-FIREFOX-FLATPAK' "$serie"; then
+				terminar "$pid"
+				echo "FALLO: con NVIDIA, Firefox no quedó instalado de Flathub desde el USB (o quedó también el de Alpine, o GL.nvidia no quedó pendiente)." >&2
+				grep -iE 'firefox|GL\.nvidia' "$serie" | tail -n 30 >&2 || true
+				return 1
+			fi
+			echo "OK: con NVIDIA, Firefox de Flathub desde el USB, sin el de Alpine; $(grep -m1 -o 'LAZARO-GL-NVIDIA-PENDIENTE-OK.*' "$serie")."
 		fi
 	fi
 	# La instalación apaga la máquina sola.
