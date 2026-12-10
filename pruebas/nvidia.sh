@@ -126,8 +126,10 @@ rm -rf "$EU"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP" "$CPU_SIN_IBT" "$CPU_CON_IBT"' EXIT
 dest="$TMP/sistema"
-mkdir -p "$TMP/raiz/usr/bin" "$TMP/raiz/etc"
+mkdir -p "$TMP/raiz/usr/bin" "$TMP/raiz/etc" "$TMP/raiz/usr/lib/x86_64-linux-gnu"
 : > "$TMP/raiz/usr/bin/Xorg"; chmod +x "$TMP/raiz/usr/bin/Xorg"
+: > "$TMP/raiz/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.$VERSION"
+ln -s "libnvidia-ml.so.$VERSION" "$TMP/raiz/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1"
 echo "VERSION=$VERSION" > "$TMP/raiz/etc/lazaro-nvidia"
 comprobar() { # NOMBRE CONDICION...
 	nombre="$1"; shift
@@ -152,7 +154,16 @@ comprobar "activar: SDDM avisa con nvidia-listo" grep -qx 'DisplayCommand=/usr/l
 comprobar "activar: nvidia-xorg y nvidia-listo apuntan a nvidia-raiz" sh -c '[ "$(readlink "$1/usr/libexec/lazaro/nvidia-xorg")" = nvidia-raiz ] && [ "$(readlink "$1/usr/libexec/lazaro/nvidia-listo")" = nvidia-raiz ]' _ "$dest"
 comprobar "activar: nouveau en la lista negra" grep -qx 'blacklist nouveau' "$dest/etc/modprobe.d/lazaro-nvidia.conf"
 comprobar "activar: regla de udev" [ -f "$dest/etc/udev/rules.d/60-lazaro-nvidia.rules" ]
+# btop: libnvidia-ml del sysroot con los dos nombres que busca.
+ML=/opt/lazaro-nvidia/raiz/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1
+comprobar "activar: btop encuentra libnvidia-ml.so.1 y libnvidia-ml.so" sh -c '[ "$(readlink "$1/usr/local/lib/libnvidia-ml.so.1")" = "$2" ] && [ "$(readlink "$1/usr/local/lib/libnvidia-ml.so")" = "$2" ]' _ "$dest" "$ML"
+comprobar "activar: el enlace de libnvidia-ml lleva a la biblioteca" [ -e "$dest/$ML" ]
+# Uno de la persona en /usr/local/lib (no apunta al sysroot) se queda.
+ln -sfn /otra/libnvidia-ml.so.1 "$dest/usr/local/lib/libnvidia-ml.so"
 LAZARO_DESTINO="$dest" sh "$PROG" --desactivar >/dev/null
+comprobar "desactivar: quita el enlace de libnvidia-ml al sysroot" [ ! -L "$dest/usr/local/lib/libnvidia-ml.so.1" ]
+comprobar "desactivar: deja un libnvidia-ml que no es del sysroot" [ "$(readlink "$dest/usr/local/lib/libnvidia-ml.so")" = /otra/libnvidia-ml.so.1 ]
+rm -f "$dest/usr/local/lib/libnvidia-ml.so"
 sin_rastro() {
 	[ ! -e "$dest/etc/runlevels/default/lazaro-nvidia" ] &&
 		[ ! -e "$dest/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf" ] &&

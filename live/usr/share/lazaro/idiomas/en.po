@@ -1624,3 +1624,6 @@ msgstr "The permissions service (polkit) no longer ends up failed when another p
 
 msgid "Con NVIDIA y LightDM (XFCE, MATE) el escritorio vuelve a arrancar con Alpine 3.25"
 msgstr "With NVIDIA and LightDM (XFCE, MATE) the desktop starts again on Alpine 3.25"
+
+msgid "btop muestra la tarjeta NVIDIA junto al procesador y la memoria"
+msgstr "btop shows the NVIDIA card next to the processor and memory"

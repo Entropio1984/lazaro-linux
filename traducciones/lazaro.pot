@@ -1628,3 +1628,7 @@ msgstr ""
 #: live/usr/share/lazaro/arreglos/018-lightdm-nvidia-xorg.sh
 msgid "Con NVIDIA y LightDM (XFCE, MATE) el escritorio vuelve a arrancar con Alpine 3.25"
 msgstr ""
+
+#: live/usr/share/lazaro/arreglos/019-btop-nvidia.sh
+msgid "btop muestra la tarjeta NVIDIA junto al procesador y la memoria"
+msgstr ""
