@@ -628,13 +628,14 @@ prueba_instalar() {
 		if [ -n "$nvidia" ]; then
 			if ! grep -q 'LAZARO-FLATPAK-USB-OK org.mozilla.firefox' "$serie" \
 				|| ! grep -q 'LAZARO-FIREFOX-APK-OK' "$serie" \
+				|| ! grep -q 'LAZARO-GL-NVIDIA-PENDIENTE-OK' "$serie" \
 				|| ! grep -q '^\[lazaro\] LAZARO-FIREFOX-FLATPAK' "$serie"; then
 				terminar "$pid"
-				echo "FALLO: con NVIDIA, Firefox no quedó instalado de Flathub desde el USB (o quedó también el de Alpine)." >&2
+				echo "FALLO: con NVIDIA, Firefox no quedó instalado de Flathub desde el USB (o quedó también el de Alpine, o GL.nvidia no quedó pendiente)." >&2
 				grep -iE 'firefox|GL\.nvidia' "$serie" | tail -n 30 >&2 || true
 				return 1
 			fi
-			echo "OK: con NVIDIA, Firefox de Flathub desde el USB, sin el de Alpine."
+			echo "OK: con NVIDIA, Firefox de Flathub desde el USB, sin el de Alpine; $(grep -m1 -o 'LAZARO-GL-NVIDIA-PENDIENTE-OK.*' "$serie")."
 		fi
 	fi
 	# La instalación apaga la máquina sola.

@@ -2101,6 +2101,14 @@ auto_revisar_flatpak_usb() {
 			echo "LAZARO-FIREFOX-APK-OK"
 		fi
 		grep -n 'org.mozilla.firefox' "$raiz/etc/xdg/mimeapps.list" 2>&1 | head -n 4
+		# GL.nvidia, pendiente para el primer arranque con internet.
+		if ar_gl="$(gl_nvidia_ref "$raiz")" && grep -qx "$ar_gl" "$raiz/etc/flatpak-pendientes" 2>/dev/null &&
+			[ -x "$raiz/etc/local.d/flatpak-pendientes.start" ]; then
+			echo "LAZARO-GL-NVIDIA-PENDIENTE-OK $ar_gl"
+		else
+			echo "LAZARO-GL-NVIDIA-PENDIENTE-NO ${ar_gl:-sin-version}"
+			cat "$raiz/etc/flatpak-pendientes" 2>&1 | head -n 10
+		fi
 	fi
 	for a in $ar_apps; do
 		if [ -d "$raiz/var/lib/flatpak/app/$a/current" ] && ! grep -qx "$a" "$raiz/etc/flatpak-pendientes" 2>/dev/null; then
