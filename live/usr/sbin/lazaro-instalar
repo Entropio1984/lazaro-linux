@@ -1801,7 +1801,21 @@ flatpak_desde_usb() { # RAIZ EXTRAS
 		rm -f "$pend" "$1/etc/local.d/flatpak-pendientes.start"
 	fi
 	[ -z "$fu_ok" ] || log "Instaladas desde el USB:$fu_ok"
-	case " $fu_ok " in *" org.mozilla.firefox "*) log "LAZARO-FIREFOX-FLATPAK" ;; esac
+	case " $fu_ok " in
+		*" org.mozilla.firefox "*)
+			log "LAZARO-FIREFOX-FLATPAK"
+			# setup-desktop pone el Firefox de Alpine con el escritorio
+			# (antes de saber si habrá NVIDIA): con el de Flathub ya
+			# instalado, se quita. Si Firefox de Flathub no se pudo
+			# instalar ahora, el de Alpine se queda hasta entonces.
+			if [ -e "$1/usr/bin/firefox" ]; then
+				if en_destino "$1" apk del --no-network firefox </dev/null >>"$LOG" 2>&1; then
+					log "Se quitó el Firefox de Alpine: queda el de Flathub."
+				else
+					log "Aviso: no se pudo quitar el Firefox de Alpine; quedan los dos."
+				fi
+			fi ;;
+	esac
 }
 
 # Repositorios definitivos: los de internet (el de la ISO deja de
