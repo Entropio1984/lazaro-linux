@@ -1539,6 +1539,8 @@ paso_ajustes() {
 			cat "$raiz/var/log/alpine-tienda-catalogo.log" >>"$LOG" 2>/dev/null || true
 		fi
 		flatpak_desde_usb "$raiz" "$extras"
+		# Brave queda en modo Origin (ver brave_origin en lazaro-flatpak).
+		[ ! -x /usr/sbin/lazaro-flatpak ] || /usr/sbin/lazaro-flatpak --brave-origin "$raiz" >>"$LOG" 2>&1 || true
 		if [ "$pi" = 0 ]; then
 			log "desktop-postinstall.sh terminó bien."
 		else

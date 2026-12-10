@@ -310,7 +310,8 @@ El instalador pregunta, en este orden:
    - **YouTube ligero**: ver abajo.
    - **Flatpak + tienda Flathub**: una tienda con miles de programas.
    - **OnlyOffice** (otra alternativa a Office, muy parecida en su
-     aspecto) y **Brave** (navegador que bloquea anuncios). En la edición
+     aspecto) y **Brave Origin** (navegador que bloquea anuncios, sin
+     criptomonedas, IA ni noticias; ver abajo). En la edición
      Ligera se instalan solos unos minutos después del primer arranque
      con internet. Son descargas grandes: si Flathub no responde o se
      corta la conexión, se reintenta solo, cada vez más espaciado (hasta
@@ -704,6 +705,14 @@ Flatpak, OnlyOffice y Brave; **Google Chrome** solo se instala desde la
 Bienvenida, con el botón **Aplicaciones de Flathub** (sección
 **Programas**). El mismo botón sirve
 para activar Flathub o sumar OnlyOffice y Brave si no los marcaste.
+
+**Brave Origin** es Brave sin Rewards, Wallet, VPN, Leo (la IA), News ni
+telemetría, y conserva el bloqueo de anuncios. En Linux es gratis, pero
+Brave no lo publica en un formato que sirva en Alpine (solo .deb, .rpm y
+.zip para glibc, y no está en Flathub). Por eso Lázaro instala el Brave
+de Flathub y le deja encendida su opción **Brave Origin** la primera vez
+(un perfil de Brave que ya se usó no se toca). Para volver al Brave
+normal: `brave://flags/#brave-origin` → **Disabled** y reiniciar Brave.
 
 La ventana muestra el espacio libre del disco y deja marcar las que aún
 no están instaladas. Al pulsar **Activar** (o **Instalar**, si Flathub

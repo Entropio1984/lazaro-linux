@@ -60,13 +60,13 @@ textos_completa() {
 		"Viene en el USB (en español; otro idioma se descarga)." "Viene en el USB, en todos los idiomas."
 	tc_cambiar "$tc_cal/netinstall.conf" \
 		"Aplicaciones Flatpak (se instalan solas después del primer arranque, con internet)" \
-		"Aplicaciones Flatpak (OnlyOffice y Brave vienen en el USB)"
+		"Aplicaciones Flatpak (OnlyOffice y Brave Origin vienen en el USB)"
 	tc_cambiar "$tc_cal/netinstall.conf" \
 		"Vienen de Flathub. Se descargan en segundo plano unos minutos después de encender el equipo conectado a internet." \
-		"Vienen de Flathub. OnlyOffice y Brave se instalan desde el USB, sin internet. Google Chrome se instala después, con internet, desde la Bienvenida."
+		"Vienen de Flathub. OnlyOffice y Brave Origin se instalan desde el USB, sin internet. Google Chrome se instala después, con internet, desde la Bienvenida."
 	tc_cambiar "$tc_qml" \
-		"Las aplicaciones de Flathub que marcaste (OnlyOffice, Brave) se instalan solas en segundo plano unos minutos después del primer arranque, cuando el equipo tenga internet. Google Chrome se instala desde la Bienvenida, con el botón Aplicaciones de Flathub." \
-		"OnlyOffice y Brave se instalan desde el USB. Google Chrome se instala desde la Bienvenida, con el botón Aplicaciones de Flathub, cuando el equipo tenga internet."
+		"Las aplicaciones de Flathub que marcaste (OnlyOffice, Brave Origin) se instalan solas en segundo plano unos minutos después del primer arranque, cuando el equipo tenga internet. Google Chrome se instala desde la Bienvenida, con el botón Aplicaciones de Flathub." \
+		"OnlyOffice y Brave Origin se instalan desde el USB. Google Chrome se instala desde la Bienvenida, con el botón Aplicaciones de Flathub, cuando el equipo tenga internet."
 	tc_cambiar "$tc_qml" \
 		"Si instalaste sin internet, la configuración final se completa sola la primera vez que el equipo se conecte a una red." \
 		"Esta edición trae todo en el USB: el sistema queda completo aunque no haya internet."

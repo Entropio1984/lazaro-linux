@@ -1401,8 +1401,8 @@ msgstr "Pacote de escritório parecido com o Microsoft Office (cerca de 1 GB)."
 msgid "Navegador de Google (paquete comunitario, no oficial)."
 msgstr "Navegador do Google (pacote comunitário, não oficial)."
 
-msgid "Navegador con bloqueo de anuncios."
-msgstr "Navegador com bloqueio de anúncios."
+msgid "Navegador con bloqueo de anuncios, sin extras."
+msgstr "Navegador com bloqueio de anúncios, sem extras."
 
 msgid ""
 "Flathub ya está activo y OnlyOffice, Google Chrome y Brave ya están instalados.\n"

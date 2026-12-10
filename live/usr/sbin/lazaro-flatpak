@@ -16,6 +16,7 @@
 #                                       APP: onlyoffice, chrome, brave o su
 #                                       nombre de Flathub)
 #   lazaro-flatpak --instaladas         las de la lista ya instaladas (una por línea)
+#   lazaro-flatpak --brave-origin [RAIZ] deja Brave en modo Origin (ver brave_origin)
 #
 # --activar escribe su avance en la salida ("# texto", lo que entiende la
 # barra de zenity) y el detalle de apk y flatpak en la salida de errores.
@@ -34,7 +35,7 @@ TITULO="$(_ 'Aplicaciones de Flathub')"
 # Las que ofrecía antes el instalador: corto, nombre de Flathub, nombre.
 APPS="onlyoffice org.onlyoffice.desktopeditors OnlyOffice
 chrome com.google.Chrome Google-Chrome
-brave com.brave.Browser Brave"
+brave com.brave.Browser Brave-Origin"
 
 # Nombre de Flathub de una aplicación (acepta el corto o el largo).
 app_id() {
@@ -172,6 +173,58 @@ activar() {
 	exit 0
 }
 
+# Brave Origin: Brave sin Rewards, Wallet, VPN, Leo (la IA), News ni
+# telemetría, con el bloqueo de anuncios. En Linux es gratis, pero no
+# viene en un formato que sirva en Alpine: Brave lo publica en .deb, .rpm
+# y .zip para glibc, y no está en Flathub. Es el mismo navegador que el
+# Brave de Flathub (com.brave.Browser) con su opción "Brave Origin"
+# encendida (Ajustes > Sistema, o brave://flags/#brave-origin), así que
+# Lázaro instala ese y deja la opción encendida de fábrica (Julián,
+# 10 de diciembre de 2026). Se enciende solo en un perfil de Brave que
+# todavía no existe: si la persona ya abrió Brave, lo que eligió no se
+# toca (y puede volver a Brave normal apagando esa misma opción).
+#
+# Como usuario, en su carpeta. Como administrador, en /etc/skel (las
+# cuentas que se creen después) y en la carpeta de cada cuenta; con RAIZ,
+# en el sistema montado ahí (el instalador). Sin Brave instalado no hace
+# nada. Termina siempre con 0.
+BRAVE_PERFIL=".var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser"
+BRAVE_MARCA=".config/lazaro/brave-origin"
+brave_origin_en() { # CARPETA [USUARIO]
+	[ -d "$1" ] || return 0
+	# Ya se hizo una vez, o la persona ya abrió Brave: no se toca.
+	[ ! -e "$1/$BRAVE_MARCA" ] || return 0
+	if [ ! -e "$1/$BRAVE_PERFIL/Local State" ]; then
+		mkdir -p "$1/$BRAVE_PERFIL" || return 0
+		# "@1" es "Enabled" en brave://flags.
+		printf '%s\n' '{"browser":{"enabled_labs_experiments":["brave-origin@1"]}}' \
+			> "$1/$BRAVE_PERFIL/Local State" || return 0
+	fi
+	mkdir -p "$1/${BRAVE_MARCA%/*}" && : > "$1/$BRAVE_MARCA" || return 0
+	# Lo creado aquí, de su dueño (USUARIO es "uid:gid").
+	if [ -n "${2:-}" ]; then
+		chown "$2" "$1/.var" "$1/.var/app" "$1/.config" 2>/dev/null || true
+		chown -R "$2" "$1/.var/app/com.brave.Browser" "$1/${BRAVE_MARCA%/*}" 2>/dev/null || true
+	fi
+}
+brave_origin() { # [RAIZ]
+	bo_r="${1:-}"
+	if [ "$(id -u)" != 0 ]; then
+		[ -d /var/lib/flatpak/app/com.brave.Browser ] ||
+			[ -d "$HOME/.local/share/flatpak/app/com.brave.Browser" ] || return 0
+		brave_origin_en "$HOME"
+		return 0
+	fi
+	[ -d "$bo_r/var/lib/flatpak/app/com.brave.Browser" ] || return 0
+	brave_origin_en "$bo_r/etc/skel"
+	awk -F: '$3 >= 1000 && $3 < 60000 && $6 ~ /^\/home\// { print $1 ":" $6 }' "$bo_r/etc/passwd" 2>/dev/null |
+		while IFS=: read -r bo_u bo_h; do
+			bo_uid="$(awk -F: -v u="$bo_u" '$1 == u { print $3 ":" $4 }' "$bo_r/etc/passwd")"
+			brave_origin_en "$bo_r$bo_h" "$bo_uid"
+		done
+	return 0
+}
+
 # Discover se queda corriendo escondido después de cerrar su ventana
 # mientras espera algo de internet (por ejemplo, las calificaciones de
 # los programas con una red que corta). Así no se vuelve a abrir: la copia
@@ -231,8 +284,8 @@ ventana() {
 				"$(_ 'Oficina parecida a Microsoft Office (cerca de 1 GB).')" ;;
 			com.google.Chrome) set -- "$@" FALSE "$id" "Google Chrome" \
 				"$(_ 'Navegador de Google (paquete comunitario, no oficial).')" ;;
-			com.brave.Browser) set -- "$@" FALSE "$id" Brave \
-				"$(_ 'Navegador con bloqueo de anuncios.')" ;;
+			com.brave.Browser) set -- "$@" FALSE "$id" "Brave Origin" \
+				"$(_ 'Navegador con bloqueo de anuncios, sin extras.')" ;;
 		esac
 	done
 	if [ "$activo" = activo ] && [ $# -eq 0 ]; then
@@ -274,6 +327,7 @@ ventana() {
 		zenity --progress --pulsate --auto-close --no-cancel --width=420 --title="$TITULO" \
 			--text="$(_ 'Activando Flatpak y Flathub…')" >/dev/null 2>&1
 	rc="$(cat "$sal.rc" 2>/dev/null || echo 1)"
+	brave_origin
 	if [ "$rc" = 0 ]; then
 		zenity --info --width=440 --title="$TITULO" \
 			--text="$(_ 'Listo. Cierra la sesión y vuelve a entrar: las aplicaciones aparecerán en el menú y la tienda mostrará lo de Flathub.')" >/dev/null 2>&1 || true
@@ -296,5 +350,6 @@ case "${1:-}" in
 	--instaladas) instaladas ;;
 	--tienda) tienda ;;
 	--ventana) ventana ;;
+	--brave-origin) shift; brave_origin "${1:-}" ;;
 	*) echo "Uso: lazaro-flatpak --ventana | --tienda | --estado | --instaladas | --activar [onlyoffice] [chrome] [brave]" >&2; exit 2 ;;
 esac

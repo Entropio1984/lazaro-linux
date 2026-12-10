@@ -186,7 +186,7 @@ else
 		libreoffice "$(_ 'LibreOffice: oficina (documentos, hojas de cálculo)')" off \
 		flatpak "$(_ 'Flatpak con Flathub: tienda de aplicaciones')" "$flat" \
 		onlyoffice "OnlyOffice (Flathub$fp_usb)" off \
-		brave "Brave (Flathub$fp_usb)" off) || cancelar
+		brave "Brave Origin (Flathub$fp_usb)" off) || cancelar
 fi
 for e in $elegidos; do extras="$extras $e"; done
 
