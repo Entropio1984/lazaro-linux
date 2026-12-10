@@ -172,12 +172,54 @@ RAIZ_NV="$DESTINO/opt/lazaro-nvidia/raiz"
 MODPROBE_NV="$DESTINO/etc/modprobe.d/lazaro-nvidia.conf"
 LIGHTDM_NV="$DESTINO/etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf"
 SDDM_NV="$DESTINO/etc/sddm.conf.d/60-lazaro-nvidia.conf"
+NVML_DIR="$DESTINO/usr/local/lib"
 
 die() { echo "lazaro-nvidia: $*" >&2; exit 1; }
 
 # Versión del módulo instalado para el kernel en uso (vacía si no hay).
 version_modulo() {
 	modinfo -F version nvidia 2>/dev/null || true
+}
+
+# btop (el de Alpine, musl) mide las tarjetas NVIDIA con libnvidia-ml,
+# que está en el sysroot: musl la carga aunque sea de glibc (GT 740 con
+# la 470, 10 de diciembre de 2026). btop la busca primero como
+# libnvidia-ml.so y después como libnvidia-ml.so.1; musl no borra el
+# error del primer intento y btop lo toma como fallo del segundo, así
+# que van los dos nombres. En /usr/local/lib, que musl revisa también
+# para los programas con permisos especiales (el btop de Lázaro tiene
+# CAP_PERFMON para la GPU Intel), en los que no vale LD_LIBRARY_PATH.
+# Lo que ya haya ahí y no sea nuestro no se toca.
+enlazar_nvml() {
+	ml=$(cd "$RAIZ_NV" 2>/dev/null && find usr/lib -name 'libnvidia-ml.so.1' 2>/dev/null | head -n 1)
+	if [ -z "$ml" ]; then
+		echo "aviso: el sysroot no trae libnvidia-ml.so.1; btop no mostrará la tarjeta" >&2
+		return 0
+	fi
+	mkdir -p "$NVML_DIR"
+	for n in libnvidia-ml.so.1 libnvidia-ml.so; do
+		# Uno de la persona (un archivo o un enlace a otra parte) se queda.
+		if [ -e "$NVML_DIR/$n" ] || [ -L "$NVML_DIR/$n" ]; then
+			nvml_nuestro "$NVML_DIR/$n" || { echo "aviso: $NVML_DIR/$n no es de Lázaro; no se cambia" >&2; continue; }
+		fi
+		ln -sfn "/opt/lazaro-nvidia/raiz/$ml" "$NVML_DIR/$n"
+	done
+}
+
+# ¿Es un enlace de los que pone enlazar_nvml (a libnvidia-ml.so.1 del
+# sysroot)? El arreglo 019 reconoce los mismos.
+nvml_nuestro() {
+	case "$(readlink "$1" 2>/dev/null)" in
+		/opt/lazaro-nvidia/raiz/usr/lib/libnvidia-ml.so.1 | \
+		/opt/lazaro-nvidia/raiz/usr/lib/*/libnvidia-ml.so.1) return 0 ;;
+	esac
+	return 1
+}
+
+quitar_nvml() {
+	for n in libnvidia-ml.so.1 libnvidia-ml.so; do
+		! nvml_nuestro "$NVML_DIR/$n" || rm -f "$NVML_DIR/$n"
+	done
 }
 
 rehacer_initramfs() {
@@ -222,6 +264,7 @@ activar() {
 	# SDDM (LXQt) llama a nvidia-raiz con estos nombres.
 	ln -sf nvidia-raiz "$DESTINO/usr/libexec/lazaro/nvidia-xorg"
 	ln -sf nvidia-raiz "$DESTINO/usr/libexec/lazaro/nvidia-listo"
+	enlazar_nvml
 	# Las dos pantallas de inicio: la que esté instalada lo usa.
 	install -Dm644 "$DATOS/60-lazaro-nvidia.conf" "$LIGHTDM_NV"
 	install -Dm644 "$DATOS/60-lazaro-nvidia-sddm.conf" "$SDDM_NV"
@@ -249,6 +292,7 @@ desactivar() {
 	done
 	# 50-lazaro-nvidia.conf: el nombre que tenía antes.
 	rm -f "$LIGHTDM_NV" "${LIGHTDM_NV%/*}/50-lazaro-nvidia.conf" "$SDDM_NV" "$MODPROBE_NV"
+	quitar_nvml
 	rehacer_initramfs
 	echo "Vuelve nouveau en el próximo arranque. El sysroot ($RAIZ_NV) y el módulo siguen instalados."
 }

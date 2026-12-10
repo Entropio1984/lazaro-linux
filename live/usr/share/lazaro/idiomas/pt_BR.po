@@ -1624,3 +1624,6 @@ msgstr "O serviço de permissões (polkit) não fica mais com falha quando outro
 
 msgid "Con NVIDIA y LightDM (XFCE, MATE) el escritorio vuelve a arrancar con Alpine 3.25"
 msgstr "Com NVIDIA e LightDM (XFCE, MATE) o desktop volta a iniciar no Alpine 3.25"
+
+msgid "btop muestra la tarjeta NVIDIA junto al procesador y la memoria"
+msgstr "O btop mostra a placa NVIDIA junto com o processador e a memória"

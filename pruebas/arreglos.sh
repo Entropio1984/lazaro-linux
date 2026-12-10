@@ -431,6 +431,46 @@ printf '[Seat:*]\nxserver-command=/usr/libexec/lazaro/nvidia-raiz xorg\n' > "$L/
 rc=0; PATH="$TMP/grep-roto:$PATH" LAZARO_ARREGLO_RAIZ="$L" sh "$REALES/018-lightdm-nvidia-xorg.sh" > /dev/null 2>&1 || rc=$?
 es "LightDM y NVIDIA: si no se puede leer, se reintenta" '[ "$rc" = 1 ] && [ ! -e "$L/usr/libexec/lazaro/nvidia-xorg" ]'
 
+# 019-btop-nvidia en un sistema de mentira.
+B="$TMP/btop-nv"
+BML=/opt/lazaro-nvidia/raiz/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1
+mkdir -p "$B/opt/lazaro-nvidia/raiz/usr/lib/x86_64-linux-gnu"
+: > "$B/opt/lazaro-nvidia/raiz/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.470.256.02"
+ln -s libnvidia-ml.so.470.256.02 "$B$BML"
+btop_nv() { rc=0; LAZARO_ARREGLO_RAIZ="$B" sh "$REALES/019-btop-nvidia.sh" > /dev/null 2>&1 || rc=$?; }
+btop_nv
+es "btop y NVIDIA: sin NVIDIA activado no hace nada" '[ "$rc" = 10 ] && [ ! -e "$B/usr/local/lib" ]'
+mkdir -p "$B/etc/modprobe.d"
+echo "blacklist nouveau" > "$B/etc/modprobe.d/lazaro-nvidia.conf"
+btop_nv
+es "btop y NVIDIA: enlaza libnvidia-ml con los dos nombres" '[ "$rc" = 0 ] &&
+	[ "$(readlink "$B/usr/local/lib/libnvidia-ml.so.1")" = "$BML" ] &&
+	[ "$(readlink "$B/usr/local/lib/libnvidia-ml.so")" = "$BML" ]'
+btop_nv
+es "btop y NVIDIA: dos veces, nada que hacer" '[ "$rc" = 10 ]'
+# Igual que lazaro-nvidia --activar en una instalación nueva.
+BI="$TMP/btop-nv-instalado"
+mkdir -p "$BI/opt/lazaro-nvidia"
+cp -a "$B/opt/lazaro-nvidia/raiz" "$BI/opt/lazaro-nvidia/"
+mkdir -p "$BI/opt/lazaro-nvidia/raiz/usr/bin" "$BI/opt/lazaro-nvidia/raiz/etc"
+: > "$BI/opt/lazaro-nvidia/raiz/usr/bin/Xorg"; chmod +x "$BI/opt/lazaro-nvidia/raiz/usr/bin/Xorg"
+echo VERSION=470.256.02 > "$BI/opt/lazaro-nvidia/raiz/etc/lazaro-nvidia"
+LAZARO_DESTINO="$BI" sh "$DIR/live/usr/sbin/lazaro-nvidia" --activar > /dev/null 2>&1
+es "btop y NVIDIA: lo mismo que pone lazaro-nvidia --activar" '[ "$(readlink "$BI/usr/local/lib/libnvidia-ml.so")" = "$(readlink "$B/usr/local/lib/libnvidia-ml.so")" ] &&
+	[ "$(readlink "$BI/usr/local/lib/libnvidia-ml.so.1")" = "$(readlink "$B/usr/local/lib/libnvidia-ml.so.1")" ]'
+# Uno de la persona no se toca.
+rm -f "$B/usr/local/lib/libnvidia-ml.so"
+echo propio > "$B/usr/local/lib/libnvidia-ml.so"
+btop_nv
+es "btop y NVIDIA: deja un libnvidia-ml.so de la persona" '[ "$rc" = 10 ] && grep -q propio "$B/usr/local/lib/libnvidia-ml.so"'
+# Un find que falla (sale con 1 sin decir nada): se vuelve a intentar.
+mkdir -p "$TMP/find-roto"
+printf '#!/bin/sh\necho "find: error de lectura" >&2\nexit 1\n' > "$TMP/find-roto/find"
+chmod +x "$TMP/find-roto/find"
+rm -f "$B/usr/local/lib/libnvidia-ml.so" "$B/usr/local/lib/libnvidia-ml.so.1"
+rc=0; PATH="$TMP/find-roto:$PATH" LAZARO_ARREGLO_RAIZ="$B" sh "$REALES/019-btop-nvidia.sh" > /dev/null 2>&1 || rc=$?
+es "btop y NVIDIA: si no se puede buscar la biblioteca, se reintenta" '[ "$rc" = 1 ] && [ ! -e "$B/usr/local/lib/libnvidia-ml.so.1" ]'
+
 # 015-persistenced-sin-root en un sistema de mentira.
 NP="$TMP/persistenced"
 mkdir -p "$NP/etc/init.d" "$NP/usr/share/lazaro/nvidia"
