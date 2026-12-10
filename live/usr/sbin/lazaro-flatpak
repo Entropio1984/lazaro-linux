@@ -209,7 +209,8 @@ brave_origin_en() { # CARPETA [USUARIO]
 }
 brave_origin() { # [RAIZ]
 	bo_r="${1:-}"
-	if [ "$(id -u)" != 0 ]; then
+	# Con RAIZ siempre como administrador (el instalador; las pruebas).
+	if [ -z "$bo_r" ] && [ "$(id -u)" != 0 ]; then
 		[ -d /var/lib/flatpak/app/com.brave.Browser ] ||
 			[ -d "$HOME/.local/share/flatpak/app/com.brave.Browser" ] || return 0
 		brave_origin_en "$HOME"
