@@ -49,6 +49,14 @@ grep -v '^[[:space:]]*#' "$script" |
 # LAZARO_EXCLUIR: paquetes del script que esta ISO no lleva (32 bits).
 # LAZARO_NUNCA: paquetes que no entran ni como dependencia de otro (el
 # firmware de equipos que no son PC, que arrastra "linux-firmware").
+# pipewire-pulse nunca va: mkimage baja todo junto con "apk fetch
+# --recursive", y como pipewire-pulse también provee "pulseaudio", con él
+# en la lista apk elegía pipewire-pulse para ese nombre y el PulseAudio
+# real no entraba en la ISO. Al instalar sin internet quedaba PipeWire,
+# que desde Alpine 3.25 no arranca solo: sin sonido hasta la primera
+# actualización (GT 740, 2026-12-10). El script usa PulseAudio, como
+# Alpine; PipeWire solo si alguien lo pide, y entonces se descarga.
+LAZARO_NUNCA="${LAZARO_NUNCA:-} pipewire-pulse"
 for x in ${LAZARO_EXCLUIR:-}; do
 	grep -vx -- "$x" "$tmp/semillas" > "$tmp/semillas.n" || true
 	mv "$tmp/semillas.n" "$tmp/semillas"
