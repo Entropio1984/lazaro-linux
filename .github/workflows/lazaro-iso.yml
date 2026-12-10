@@ -271,7 +271,8 @@ jobs:
           path: cache
           key: calamares-${{ steps.version.outputs.branch }}-${{ hashFiles('paquetes/**', 'config.env', 'build.sh') }}
 
-      # Repositorio de Flatpak local con OnlyOffice, Brave y su runtime,
+      # Repositorio de Flatpak local con OnlyOffice, Brave, Firefox (el que
+      # se instala con el controlador propietario de NVIDIA) y su runtime,
       # copiados tal cual de Flathub (mismas versiones y commits). En la
       # ISO va en flatpak/ y lazaro-instalar instala desde ahí. Sin las
       # traducciones (.Locale), que Flatpak guarda solo en parte.
@@ -284,7 +285,7 @@ jobs:
           # Sin disparadores (actualizan cachés de iconos con bubblewrap):
           # aquí no hacen falta, se rehacen en el sistema instalado.
           export FLATPAK_USER_DIR="$fp/usuario" FLATPAK_TRIGGERSDIR="$fp/disparadores"
-          apps="org.onlyoffice.desktopeditors com.brave.Browser"
+          apps="org.onlyoffice.desktopeditors com.brave.Browser org.mozilla.firefox"
           flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak --user install -y --noninteractive flathub $apps
           flatpak --user list

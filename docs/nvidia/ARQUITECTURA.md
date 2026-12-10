@@ -39,10 +39,13 @@ con el `gcc` y `make` de Alpine sin cambios.
 
 Un sistema glibc mínimo en `/opt/lazaro-nvidia/raiz` con Xorg y el
 espacio de usuario de NVIDIA. LightDM o SDDM (musl, del sistema) arranca ese Xorg
-en lugar del suyo. El escritorio (XFCE, MATE, LXQt, IceWM), Firefox y el
+en lugar del suyo. El escritorio (XFCE, MATE, LXQt, IceWM) y el
 resto siguen siendo los programas musl de Alpine, que se conectan a Xorg
 por el socket `/tmp/.X11-unix`, como siempre. El protocolo X no sabe de
-libc.
+libc. Firefox es la excepción: con el propietario activado, el
+instalador pone el de Flathub (`org.mozilla.firefox`, en el USB de la
+Completa) para que tenga aceleración con `GL.nvidia`, que queda
+pendiente y se descarga sola al primer arranque con internet.
 
 - **2D y escritorio**: acelerados por el propio `nvidia_drv.so` en Xorg.
   Resolución nativa, varios monitores, `xrandr`, cambio de modo.

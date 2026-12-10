@@ -368,6 +368,15 @@ NVIDIA, y si la sesión de prueba arrancó en modo seguro ni siquiera los
 ofrece. Llevar el controlador oficial a Plasma o GNOME exigiría meter
 el escritorio entero en el sysroot, y Lázaro dejaría de ser Alpine.
 
+\subsection{Firefox con aceleración}
+Con el controlador oficial, el instalador pone el Firefox de Flathub en
+lugar del de Alpine: los programas de Alpine no pueden usar el OpenGL de
+NVIDIA y dibujarían sin la tarjeta. La pieza \texttt{GL.nvidia} se
+descarga sola la primera vez que el equipo arranca con internet; desde
+ahí Firefox usa la tarjeta para videos y páginas. Las extensiones que
+hablan con un programa del equipo, como la de KeePassXC, necesitan un
+ajuste aparte dentro de Flatpak.
+
 \subsection{Abrir un programa con aceleración 3D}
 \begin{pasos}
   \item Instala el programa desde Flathub, por ejemplo desde la tienda de
