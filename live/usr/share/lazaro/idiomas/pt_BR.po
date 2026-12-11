@@ -1951,3 +1951,24 @@ msgstr "Dá para testar outro driver."
 
 msgid "Busca tu impresora (por USB o wifi), instala lo que necesita y la deja lista. También para cancelar trabajos atascados o reanudar una impresora en pausa."
 msgstr "Encontra sua impressora (por USB ou wifi), instala o que ela precisa e a deixa pronta. Também para cancelar trabalhos travados ou retomar uma impressora em pausa."
+
+msgid "Revisando qué hace falta instalar…"
+msgstr "Verificando o que precisa ser instalado…"
+
+msgid "Espera a que termine de configurar la impresora."
+msgstr "Espere até terminar de configurar a impressora."
+
+msgid "Puedes cerrar la ventana cuando aparezca el resultado."
+msgstr "Você pode fechar a janela quando o resultado aparecer."
+
+msgid "Elige la marca o escribe el modelo arriba."
+msgstr "Escolha a marca ou digite o modelo acima."
+
+msgid "Lázaro no tiene un controlador que funcione con este modelo."
+msgstr "O Lázaro não tem um driver que funcione com este modelo."
+
+msgid "HP pide para este modelo un complemento cerrado (hp-plugin) que no funciona en Lázaro."
+msgstr "Para este modelo a HP exige um complemento fechado (hp-plugin) que não funciona no Lázaro."
+
+msgid "Ver modelos"
+msgstr "Ver modelos"

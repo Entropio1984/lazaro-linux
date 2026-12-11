@@ -1097,7 +1097,8 @@ aplicaciones como **Impresoras**.
 3. ¿No aparece? Pulsa su **marca** (HP, Epson, Brother, Canon...) y
    escribe el **modelo** como está en el frente de la impresora: no
    importan los espacios ni las mayúsculas (`L 3250`, `EcoTank L3250` y
-   `l3250` encuentran lo mismo). Después elige si está por cable USB o
+   `l3250` encuentran lo mismo). Si tu marca no tiene botón, **Otra
+   marca** muestra las demás. Después elige si está por cable USB o
    por wifi (con su dirección IP, si el router no deja encontrarla).
 4. Antes de instalar, un **semáforo** dice qué esperar:
    - 🟢 **Totalmente compatible**: tiene controlador propio, o imprime
@@ -1117,7 +1118,8 @@ aplicaciones como **Impresoras**.
    como **predeterminada** si no había otra.
 6. Pulsa **Imprimir página de prueba**. Si la hoja salió en blanco, con
    símbolos raros o no salió, pulsa **No salió bien**: Lázaro prueba
-   solo con otro controlador, sin empezar de cero.
+   solo con otro controlador, sin empezar de cero (en una impresora de
+   red que imprime sin controlador, prueba con el de su marca).
 
 **Mis impresoras** es la pantalla principal: muestra cada impresora y
 qué está haciendo en palabras simples (*Lista*, *Sin papel*, *Apagada o

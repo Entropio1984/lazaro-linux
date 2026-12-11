@@ -54,6 +54,7 @@ for q in "L 3250" "EcoTank L3250" "l3250" "epson l3250 series"; do
 	es "buscar «$q» da la L3250" '[ "$(primero "$q")" = "Epson L3250 Series" ]'
 done
 es "buscar con un error de tipeo («dekjet 2130»)" '[ "$(primero "dekjet 2130")" = "HP DeskJet 2130 Series" ]'
+es "buscar con los números cambiados («HL1201W»)" '[ "$(primero HL1201W)" = "Brother HL-1210W series" ]'
 es "buscar sin guion («HL1210W»)" '[ "$(primero HL1210W)" = "Brother HL-1210W series" ]'
 es "buscar dentro de una marca" '[ "$(primero 2130 Epson)" = "" ] && [ "$(primero 2130 HP)" = "HP DeskJet 2130 Series" ]'
 rc=0; python3 "$PROG" --buscar "zz 9999" > "$TMP/nada.txt" || rc=$?
@@ -126,6 +127,28 @@ elif orden == "paquetes":
     print(" ".join(li.paquetes_para(red, con_controlador=True)))
 elif orden == "gestionar":
     print(li.gestionar("borrar-todo", "x")[0], li.gestionar("quitar", "a;rm -rf")[0])
+elif orden == "direccion":
+    for t in sys.argv[3:]:
+        print(t, li.separar_direccion(t))
+elif orden == "panel":
+    for t in sys.argv[3:]:
+        print(t, "->", li.panel_seguro(t) or "nada")
+elif orden == "hplip-ppd":
+    e = {"modelo": "HP LaserJet 1018", "alternativas": [("hplip-ppd", "HP LaserJet 1018")]}
+    print(" ".join(li.paquetes_para({"conexion": "usb", "modelo_catalogo": e})))
+    lpinfo = "lsb/usr/HP/hp-laserjet_1018.ppd.gz HP LaserJet 1018, hpcups 3.26.6\n"
+    print(li.elegir_controladores(lpinfo, [("hplip-ppd", "HP LaserJet 1018")], "HP", "LaserJet 1018"))
+elif orden == "usb-repo":
+    print(len(li.repos_usb(["cups", "epson-inkjet-printer-escpr"])), len(li.repos_usb(["cups", "hplip"])), len(li.repos_usb()))
+elif orden == "generador":
+    c = importlib.machinery.SourceFileLoader("gen", sys.argv[3])
+    s = importlib.util.spec_from_loader("gen", c)
+    gen = importlib.util.module_from_spec(s)
+    c.exec_module(gen)
+    print("[" + gen.sin_comentario('Attribute "cupsUrl" "" "http://x.org/{" // nota') + "]")
+    print("[" + gen.sin_comentario('ModelName "Uno \\" // dos" // nota') + "]")
+    for m in ("Epson L3250 Series", "Epson L805", "Epson L1800", "Epson L120", "Epson L4260"):
+        print(m, bool(gen.MULTIFUNCION.search(m)))
 EOF
 f() { python3 "$TMP/f.py" "$PROG" "$@"; }
 
@@ -190,6 +213,34 @@ es "paquetes: en el plan B sí baja el de la marca" 'sed -n 5p "$TMP/paq.txt" | 
 es "red: impresora que solo se anuncia como ipps" '[ "$(f ipps)" = "ipps://10.0.0.7:443/ipp/print True" ]'
 es "paquetes: Samsung fuera del catálogo usa splix" 'sed -n 3p "$TMP/paq.txt" | grep -q " splix gutenprint-cups$"'
 es "gestionar: rechaza acciones y nombres raros" '[ "$(f gestionar)" = "2 2" ]'
+f direccion 192.168.1.50 192.168.1.50:631 fe80::1 "[fe80::1]:8631" impresora.local "a b" "1.2.3.4:99999" "x;y" > "$TMP/dir.txt"
+es "dirección escrita a mano: IPv4, con puerto, IPv6 y nombre" \
+	'grep -qx "192.168.1.50 (.192.168.1.50., None)" "$TMP/dir.txt" && grep -qx "192.168.1.50:631 (.192.168.1.50., 631)" "$TMP/dir.txt" && grep -qx "fe80::1 (.\[fe80::1\]., None)" "$TMP/dir.txt" && grep -qx "\[fe80::1\]:8631 (.\[fe80::1\]., 8631)" "$TMP/dir.txt" && grep -qx "impresora.local (.impresora.local., None)" "$TMP/dir.txt"'
+es "dirección escrita a mano: rechaza lo que no es una dirección" \
+	'grep -qx "a b None" "$TMP/dir.txt" && grep -qx "1.2.3.4:99999 None" "$TMP/dir.txt" && grep -qx "x;y None" "$TMP/dir.txt"'
+f panel "http://EPSON123.local/PRESENTATION" "https://10.0.0.7/" "file:///etc/passwd" "javascript:alert(1)" "smb://x/y" > "$TMP/panel.txt"
+es "panel de la impresora: solo páginas web (http o https)" \
+	'grep -qx "http://EPSON123.local/PRESENTATION -> http://EPSON123.local/PRESENTATION" "$TMP/panel.txt" && grep -qx "https://10.0.0.7/ -> https://10.0.0.7/" "$TMP/panel.txt" && [ "$(grep -c -- "-> nada$" "$TMP/panel.txt")" = 3 ]'
+f hplip-ppd > "$TMP/hpppd.txt"
+es "hplip-ppd: también instala hplip (su filtro) y acepta PPD en lsb/usr/HP" \
+	'sed -n 1p "$TMP/hpppd.txt" | grep -q " hplip hplip-ppd$" && sed -n 2p "$TMP/hpppd.txt" | grep -q "lsb/usr/HP/hp-laserjet_1018.ppd.gz"'
+f generador "$DIR/perfil/catalogo-impresoras.py" > "$TMP/gen-f.txt"
+es "catálogo: un // dentro de comillas no es un comentario" 'sed -n 1p "$TMP/gen-f.txt" | grep -qF "\"http://x.org/{\" ]" && sed -n 2p "$TMP/gen-f.txt" | grep -qF "// dos\" ]"'
+es "catálogo: escáner en L3250 y L4260, no en L805, L1800 ni L120" \
+	'[ "$(sed -n 3,7p "$TMP/gen-f.txt" | tr "\n" "|")" = "Epson L3250 Series True|Epson L805 False|Epson L1800 False|Epson L120 False|Epson L4260 True|" ]'
+# USB de Lázaro de mentira: la Ligera (sin controladores) y la Completa.
+for ed in ligera completa; do
+	mkdir -p "$TMP/media/$ed/apks/x86_64" "$TMP/idx-$ed"
+	printf 'C:x\nP:cups\nV:1\n\n' > "$TMP/idx-$ed/APKINDEX"
+	[ "$ed" = ligera ] || printf 'P:epson-inkjet-printer-escpr\nV:1\n\n' >> "$TMP/idx-$ed/APKINDEX"
+	tar -czf "$TMP/media/$ed/apks/x86_64/APKINDEX.tar.gz" -C "$TMP/idx-$ed" APKINDEX
+done
+# El controlador solo para la otra arquitectura (x86) no sirve en x86_64.
+mkdir -p "$TMP/media/ligera/apks/x86" "$TMP/idx-x86"
+printf 'P:cups\nV:1\n\nP:epson-inkjet-printer-escpr\nV:1\n\n' > "$TMP/idx-x86/APKINDEX"
+tar -czf "$TMP/media/ligera/apks/x86/APKINDEX.tar.gz" -C "$TMP/idx-x86" APKINDEX
+es "USB de Lázaro: solo cuenta si trae lo que falta para esta arquitectura (la Ligera no trae controladores)" \
+	'[ "$(LAZARO_MEDIA="$TMP/media" LAZARO_APK_ARCH=x86_64 f usb-repo)" = "1 0 2" ]'
 
 # Parte de administrador con programas de mentira.
 B="$TMP/bin"
@@ -199,11 +250,13 @@ for p in rc-update rc-service adduser lpadmin cupsenable cupsaccept cancel cupsd
 done
 # apk: nada instalado todavía.
 printf '#!/bin/sh\necho "apk $*" >> "%s/llamadas"\ncase "$1" in info) exit 1;; esac\nexit 0\n' "$TMP" > "$B/apk"
-printf '#!/bin/sh\necho "lpstat $*" >> "%s/llamadas"\ncase "$*" in -r) exit 0;; -d) echo "no system default destination";; -p*) exit 1;; esac\nexit 0\n' "$TMP" > "$B/lpstat"
+# lpstat: en el idioma de la sesión, como el de verdad con cups-lang.
+printf '#!/bin/sh\necho "lpstat $*" >> "%s/llamadas"\ncase "$*" in -r) exit 0;; -d) if [ "${LC_ALL:-}" = C ]; then cat "%s/pred"; else echo "no hay un destino predeterminado"; fi;; -p*) exit 1;; esac\nexit 0\n' "$TMP" "$TMP" > "$B/lpstat"
+echo "no system default destination" > "$TMP/pred"
 printf '#!/bin/sh\ncase "$*" in *usb*) echo "direct usb://EPSON/L3250%%20Series?serial=X5ABC&interface=1";; -m) cat "%s/lpinfo.txt";; esac\n' "$TMP" > "$B/lpinfo"
 printf '#!/bin/sh\necho "ana audio video"\n' > "$B/id"
 chmod +x "$B"/*
-raiz() { LAZARO_IMPRESORAS_PATH="$B:/usr/bin:/bin" LAZARO_IMPRESORAS_LOG="$TMP/log" python3 "$PROG" --raiz "$@"; }
+raiz() { LAZARO_IMPRESORAS_PATH="$B:/usr/bin:/bin" LAZARO_IMPRESORAS_LOG="$TMP/log" python3 "$PROG" --raiz --idioma es_CO.UTF-8 "$@"; }
 datos='{"conexion": "usb", "marca": "Epson", "modelo": "Epson L3250 Series", "serie": "X5ABC", "paquetes": ["cups", "cups-openrc", "cups-client", "cups-filters", "epson-inkjet-printer-escpr", "rm -rf /"], "nombre": "Epson L3250", "cola": "Epson_L3250", "usuario": "ana", "papel": "Letter", "alternativas": [["epson-inkjet-printer-escpr", "Epson L3250 Series"], ["gutenprint-cups", "Epson L3250"]], "intento": 0}'
 rc=0; raiz configurar "$datos" > "$TMP/raiz.txt" 2>&1 || rc=$?
 es "administrador: termina bien y dice la cola" '[ "$rc" = 0 ] && grep -qx "LAZARO-IMPRESORAS-COLA Epson_L3250" "$TMP/raiz.txt"'
@@ -220,16 +273,37 @@ es "administrador: deja registro" 'grep -q "Lista: Epson_L3250" "$TMP/log"'
 : > "$TMP/llamadas"
 rc=0; raiz configurar "$(echo "$datos" | sed 's/"intento": 0/"intento": 1/')" > "$TMP/raiz2.txt" 2>&1 || rc=$?
 es "plan B: el segundo intento usa Gutenprint" 'grep -q "^lpadmin -p Epson_L3250 .* -m gutenprint.5.3://escp2-l3250/simple " "$TMP/llamadas"'
+echo "system default destination: Otra" > "$TMP/pred"
+: > "$TMP/llamadas"
+raiz configurar "$datos" > /dev/null 2>&1 || true
+es "administrador: si ya hay otra predeterminada, no la cambia" '! grep -q "^lpadmin -d" "$TMP/llamadas"'
+echo "no system default destination" > "$TMP/pred"
 rc=0; raiz configurar '{"conexion": "usb", "cola": "a b"}' > /dev/null 2>&1 || rc=$?
 es "administrador: rechaza un nombre de cola raro" '[ "$rc" = 2 ]'
 : > "$TMP/llamadas"
-raiz configurar '{"conexion": "red", "cola": "EPSON_L3250", "nombre": "EPSON L3250", "paquetes": ["cups", "avahi"], "uri": "ipp://192.168.1.50:631/ipp/print", "uri_dnssd": "", "sin_controlador": true, "controlador": "everywhere"}' > /dev/null 2>&1 || true
+red='{"conexion": "red", "cola": "EPSON_L3250", "nombre": "EPSON L3250", "marca": "Epson", "modelo": "Epson L3250 Series", "paquetes": ["cups", "avahi"], "uri": "ipp://192.168.1.50:631/ipp/print", "uri_dnssd": "", "sin_controlador": true, "alternativas": [["epson-inkjet-printer-escpr", "Epson L3250 Series"], ["gutenprint-cups", "Epson L3250"]], "intento": 0}'
+raiz configurar "$red" > "$TMP/red0.txt" 2>&1 || true
 es "red: sin controlador (everywhere) y con avahi" \
 	'grep -q "^lpadmin -p EPSON_L3250 -E -v ipp://192.168.1.50:631/ipp/print -m everywhere" "$TMP/llamadas" && grep -qx "rc-update add avahi-daemon default" "$TMP/llamadas"'
+: > "$TMP/llamadas"
+raiz configurar "$(echo "$red" | sed 's/"intento": 0/"intento": 1/')" > "$TMP/red1.txt" 2>&1 || true
+es "red: el plan B de una impresora sin controlador es el controlador de la marca (no el segundo)" \
+	'grep -q "^lpadmin -p EPSON_L3250 .* -m epson-inkjet-printer-escpr/Epson-L3250_Series-epson-escpr-en.ppd " "$TMP/llamadas" && grep -qx "LAZARO-IMPRESORAS-CANDIDATOS 5" "$TMP/red1.txt"'
 
 : > "$TMP/llamadas"
-raiz configurar '{"conexion": "ip", "ip": "fe80::1", "cola": "IPv6", "nombre": "IPv6", "paquetes": ["cups"], "controlador": "everywhere"}' > /dev/null 2>&1 || true
+raiz configurar '{"conexion": "ip", "ip": "fe80::1", "cola": "IPv6", "nombre": "IPv6", "paquetes": ["cups"]}' > /dev/null 2>&1 || true
 es "dirección IPv6 escrita a mano, entre corchetes" 'grep -q "^lpadmin -p IPv6 -E -v ipp://\[fe80::1\]/ipp/print -m everywhere" "$TMP/llamadas"'
+: > "$TMP/llamadas"
+raiz configurar '{"conexion": "ip", "ip": "192.168.1.50:631", "cola": "Puerto", "nombre": "Puerto", "paquetes": ["cups"]}' > /dev/null 2>&1 || true
+es "dirección con puerto: no se confunde con IPv6" 'grep -q "^lpadmin -p Puerto -E -v ipp://192.168.1.50:631/ipp/print -m everywhere" "$TMP/llamadas"'
+rc=0; raiz configurar '{"conexion": "ip", "ip": "a b", "cola": "Mal", "paquetes": ["cups"]}' > /dev/null 2>&1 || rc=$?
+: > "$TMP/llamadas"
+raiz configurar '{"conexion": "ip", "ip": "192.168.1.60:8631", "cola": "Con_PPD", "nombre": "Epson", "marca": "Epson", "modelo": "Epson L3250 Series", "paquetes": ["cups"], "alternativas": [["epson-inkjet-printer-escpr", "Epson L3250 Series"]]}' > /dev/null 2>&1 || true
+es "dirección con puerto y controlador: se queda con ese puerto (ipp://, no socket://)" \
+	'grep -q "^lpadmin -p Con_PPD -E -v ipp://192.168.1.60:8631/ipp/print -m epson-inkjet-printer-escpr/" "$TMP/llamadas"'
+es "dirección no válida: se rechaza" '[ "$rc" = 2 ]'
+rc=0; LAZARO_IMPRESORAS_PATH="$B:/usr/bin:/bin" LAZARO_IMPRESORAS_LOG="$TMP/log" python3 "$PROG" --raiz --idioma ca_ES.UTF-8@valencia gestionar reanudar Epson_L3250 > /dev/null 2>&1 || rc=$?
+es "idioma con @ (ca_ES.UTF-8@valencia): la parte de administrador lo acepta" '[ "$rc" = 0 ]'
 
 # Armado del catálogo con paquetes de mentira.
 C="$TMP/paquetes"
@@ -252,6 +326,8 @@ printf '*Manufacturer: "Epson"\n*ModelName: "Epson L3250 Series"\n*NickName: "Ep
 	| gzip > "$C/epson-inkjet-printer-escpr/usr/share/ppd/epson-inkjet-printer-escpr/Epson-L3250.ppd.gz"
 printf '#include <font.defs>\nManufacturer "Brother"\n{\n  ModelName "HL-1210W series"\n}\n' > "$C/brlaser/usr/share/cups/drv/brlaser.drv"
 printf '*Manufacturer: "Samsung"\n*ModelName: "Samsung ML-2160"\n*NickName: "Samsung ML-2160, SpliX V. 2.0.1"\n' > "$C/splix/usr/share/cups/model/samsung/ml2160.ppd"
+# Sin la marca en el nombre: sigue siendo Samsung.
+printf '*Manufacturer: "Samsung"\n*NickName: "ML-2165, SpliX V. 2.0.1"\n' > "$C/splix/usr/share/cups/model/samsung/ml2165.ppd"
 mkdir -p "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global"
 printf '*Manufacturer: "Canon"\n*ModelName: "Canon PIXMA iP4200"\n*NickName: "Canon PIXMA iP4200 - CUPS+Gutenprint v5.3.5 Simplified"\n' \
 	| gzip > "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-PIXMA-iP4200.5.3.sim.ppd.gz"
@@ -263,7 +339,7 @@ cat > "$C/gutenprint.txt" <<'EOF'
 EOF
 rc=0; LAZARO_CATALOGO_MINIMO=1 python3 "$DIR/perfil/catalogo-impresoras.py" "$C" > "$TMP/gen.tsv" 2> "$TMP/gen.err" || rc=$?
 cat "$TMP/gen.err" >&2
-es "catálogo: se arma" '[ "$rc" = 0 ] && [ "$(grep -vc "^#" "$TMP/gen.tsv")" = 7 ]'
+es "catálogo: se arma" '[ "$rc" = 0 ] && [ "$(grep -vc "^#" "$TMP/gen.tsv")" = 8 ]'
 es "catálogo: Epson con su controlador y Gutenprint de plan B" \
 	'grep -qx "Epson	Epson L3250 Series	total	epson-inkjet-printer-escpr|Epson L3250 Series;gutenprint-cups|Epson L3250	si	" "$TMP/gen.tsv"'
 es "catálogo: HP con escáner según hplip" 'grep -q "^HP	HP Deskjet 2130 Series	total	hplip|HP Deskjet 2130 Series	si" "$TMP/gen.tsv"'
@@ -271,6 +347,8 @@ es "catálogo: HP que pide el complemento cerrado pasa a Gutenprint" \
 	'grep -q "^HP	HP LaserJet Professional P1102	basico	gutenprint-cups|.*	hp-plugin$" "$TMP/gen.tsv"'
 es "catálogo: Brother (brlaser) y Samsung (splix)" \
 	'grep -q "^Brother	Brother HL-1210W series	total	brlaser|" "$TMP/gen.tsv" && grep -q "^Samsung	Samsung ML-2160	total	splix|" "$TMP/gen.tsv"'
+es "catálogo: un PPD sin la marca en el nombre no inventa una marca" \
+	'grep -q "^Samsung	ML-2165	total	splix|" "$TMP/gen.tsv" && ! grep -qi "^Ml" "$TMP/gen.tsv"'
 es "catálogo: Canon solo con Gutenprint es compatible básica" 'grep -q "^Canon	Canon PIXMA MG2500	basico	gutenprint-cups|" "$TMP/gen.tsv"'
 es "catálogo: también lee los PPD de Gutenprint" 'grep -q "^Canon	Canon PIXMA iP4200	basico	gutenprint-cups|Canon PIXMA iP4200	" "$TMP/gen.tsv"'
 rc=0; python3 "$DIR/perfil/catalogo-impresoras.py" "$C" > /dev/null 2>&1 || rc=$?
@@ -305,9 +383,11 @@ fi
 es "el instalador lo copia" 'grep -q "install -Dm755 /usr/sbin/lazaro-impresoras" "$DIR/live/usr/sbin/lazaro-instalar"'
 es "el instalador copia el catálogo" 'grep -q "impresoras.tsv" "$DIR/live/usr/sbin/lazaro-instalar"'
 es "va en lazaro-herramientas (con su catálogo y su menú)" \
-	'grep -q "lazaro-impresoras; do" "$DIR/repo/herramientas.sh" && grep -q "catalogo-impresoras.sh" "$DIR/repo/herramientas.sh" && grep -q "lazaro-impresoras.desktop" "$DIR/repo/herramientas.sh"'
+	'grep -qw "lazaro-impresoras" "$DIR/repo/herramientas.sh" && grep -q "catalogo-impresoras.sh" "$DIR/repo/herramientas.sh" && grep -q "lazaro-impresoras.desktop" "$DIR/repo/herramientas.sh"'
 es "la ISO arma el catálogo" 'grep -q "catalogo-impresoras.sh" "$DIR/build.sh"'
 es "menú de aplicaciones: Impresoras" 'grep -qx "Name=Impresoras" "$DIR/live/usr/share/lazaro/lazaro-impresoras.desktop" && grep -qx "Exec=lazaro-impresoras" "$DIR/live/usr/share/lazaro/lazaro-impresoras.desktop"'
+es "el menú abre el programa aunque /usr/local/sbin no esté en el PATH" \
+	'grep -q "s|^Exec=lazaro-impresoras|Exec=/usr/local/sbin/lazaro-impresoras|" "$DIR/live/usr/sbin/lazaro-instalar" && grep -q "s|^Exec=lazaro-impresoras|Exec=/usr/local/sbin/lazaro-impresoras|" "$DIR/repo/herramientas.sh"'
 es "botón de la Bienvenida" 'grep -qx "Ejecutar=lazaro-impresoras" "$DIR/live/usr/share/lazaro/bienvenida/funciones/15-impresoras.conf"'
 es "el diagnóstico junta lo de las impresoras" 'grep -q "lazaro-impresoras.log" "$DIR/live/usr/sbin/lazaro-diagnostico" && grep -q "corre lpstat -t" "$DIR/live/usr/sbin/lazaro-diagnostico"'
 es "usa el candado de apk de Lázaro" 'grep -q "/run/lazaro-apk.lock" "$PROG"'
