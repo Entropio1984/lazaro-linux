@@ -1328,8 +1328,8 @@ Solo en máquinas virtuales o en un equipo de sobra: el instalador borra
 el disco que se elija.
 
 ```sh
-./pruebas/qemu.sh live salida/lazaro-linux-0.2-3.24-x86_64.iso bios
-./pruebas/qemu.sh instalar salida/lazaro-linux-0.2-3.24-x86_64.iso uefi xfce con-red
+./pruebas/qemu.sh live salida/lazaro-linux-0.3-3.25-x86_64.iso bios
+./pruebas/qemu.sh instalar salida/lazaro-linux-0.3-3.25-x86_64.iso uefi xfce con-red
 ```
 
 La ISO de 32 bits (`*-x86.iso`) se prueba sola en una máquina con
@@ -1339,9 +1339,9 @@ que con 1 GB se abren IceWM y el instalador gráfico, `muypoca` que con
 instala con 1 GB:
 
 ```sh
-./pruebas/qemu.sh live salida/lazaro-linux-0.2-3.24-x86.iso bios
-./pruebas/qemu.sh poca salida/lazaro-linux-0.2-3.24-x86.iso bios
-MEM_32=1024 ./pruebas/qemu.sh instalar salida/lazaro-linux-0.2-3.24-x86.iso bios icewm sin-red
+./pruebas/qemu.sh live salida/lazaro-linux-0.3-3.25-x86.iso bios
+./pruebas/qemu.sh poca salida/lazaro-linux-0.3-3.25-x86.iso bios
+MEM_32=1024 ./pruebas/qemu.sh instalar salida/lazaro-linux-0.3-3.25-x86.iso bios icewm sin-red
 ```
 
 Las capturas de pantalla y los registros quedan en
