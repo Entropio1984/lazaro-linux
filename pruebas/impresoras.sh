@@ -146,6 +146,7 @@ elif orden == "generador":
     gen = importlib.util.module_from_spec(s)
     c.exec_module(gen)
     print("[" + gen.sin_comentario('Attribute "cupsUrl" "" "http://x.org/{" // nota') + "]")
+    print("[" + gen.sin_comentario('ModelName "Uno \\" // dos" // nota') + "]")
     for m in ("Epson L3250 Series", "Epson L805", "Epson L1800", "Epson L120", "Epson L4260"):
         print(m, bool(gen.MULTIFUNCION.search(m)))
 EOF
@@ -224,9 +225,9 @@ f hplip-ppd > "$TMP/hpppd.txt"
 es "hplip-ppd: también instala hplip (su filtro) y acepta PPD en lsb/usr/HP" \
 	'sed -n 1p "$TMP/hpppd.txt" | grep -q " hplip hplip-ppd$" && sed -n 2p "$TMP/hpppd.txt" | grep -q "lsb/usr/HP/hp-laserjet_1018.ppd.gz"'
 f generador "$DIR/perfil/catalogo-impresoras.py" > "$TMP/gen-f.txt"
-es "catálogo: un // dentro de comillas no es un comentario" 'sed -n 1p "$TMP/gen-f.txt" | grep -qF "\"http://x.org/{\" ]"'
+es "catálogo: un // dentro de comillas no es un comentario" 'sed -n 1p "$TMP/gen-f.txt" | grep -qF "\"http://x.org/{\" ]" && sed -n 2p "$TMP/gen-f.txt" | grep -qF "// dos\" ]"'
 es "catálogo: escáner en L3250 y L4260, no en L805, L1800 ni L120" \
-	'[ "$(sed -n 2,6p "$TMP/gen-f.txt" | tr "\n" "|")" = "Epson L3250 Series True|Epson L805 False|Epson L1800 False|Epson L120 False|Epson L4260 True|" ]'
+	'[ "$(sed -n 3,7p "$TMP/gen-f.txt" | tr "\n" "|")" = "Epson L3250 Series True|Epson L805 False|Epson L1800 False|Epson L120 False|Epson L4260 True|" ]'
 # USB de Lázaro de mentira: la Ligera (sin controladores) y la Completa.
 for ed in ligera completa; do
 	mkdir -p "$TMP/media/$ed/apks/x86_64" "$TMP/idx-$ed"
@@ -234,8 +235,12 @@ for ed in ligera completa; do
 	[ "$ed" = ligera ] || printf 'P:epson-inkjet-printer-escpr\nV:1\n\n' >> "$TMP/idx-$ed/APKINDEX"
 	tar -czf "$TMP/media/$ed/apks/x86_64/APKINDEX.tar.gz" -C "$TMP/idx-$ed" APKINDEX
 done
-es "USB de Lázaro: solo cuenta si trae lo que falta (la Ligera no trae controladores)" \
-	'[ "$(LAZARO_MEDIA="$TMP/media" f usb-repo)" = "1 0 2" ]'
+# El controlador solo para la otra arquitectura (x86) no sirve en x86_64.
+mkdir -p "$TMP/media/ligera/apks/x86" "$TMP/idx-x86"
+printf 'P:cups\nV:1\n\nP:epson-inkjet-printer-escpr\nV:1\n\n' > "$TMP/idx-x86/APKINDEX"
+tar -czf "$TMP/media/ligera/apks/x86/APKINDEX.tar.gz" -C "$TMP/idx-x86" APKINDEX
+es "USB de Lázaro: solo cuenta si trae lo que falta para esta arquitectura (la Ligera no trae controladores)" \
+	'[ "$(LAZARO_MEDIA="$TMP/media" LAZARO_APK_ARCH=x86_64 f usb-repo)" = "1 0 2" ]'
 
 # Parte de administrador con programas de mentira.
 B="$TMP/bin"
@@ -292,6 +297,10 @@ es "dirección IPv6 escrita a mano, entre corchetes" 'grep -q "^lpadmin -p IPv6 
 raiz configurar '{"conexion": "ip", "ip": "192.168.1.50:631", "cola": "Puerto", "nombre": "Puerto", "paquetes": ["cups"]}' > /dev/null 2>&1 || true
 es "dirección con puerto: no se confunde con IPv6" 'grep -q "^lpadmin -p Puerto -E -v ipp://192.168.1.50:631/ipp/print -m everywhere" "$TMP/llamadas"'
 rc=0; raiz configurar '{"conexion": "ip", "ip": "a b", "cola": "Mal", "paquetes": ["cups"]}' > /dev/null 2>&1 || rc=$?
+: > "$TMP/llamadas"
+raiz configurar '{"conexion": "ip", "ip": "192.168.1.60:8631", "cola": "Con_PPD", "nombre": "Epson", "marca": "Epson", "modelo": "Epson L3250 Series", "paquetes": ["cups"], "alternativas": [["epson-inkjet-printer-escpr", "Epson L3250 Series"]]}' > /dev/null 2>&1 || true
+es "dirección con puerto y controlador: se queda con ese puerto (ipp://, no socket://)" \
+	'grep -q "^lpadmin -p Con_PPD -E -v ipp://192.168.1.60:8631/ipp/print -m epson-inkjet-printer-escpr/" "$TMP/llamadas"'
 es "dirección no válida: se rechaza" '[ "$rc" = 2 ]'
 rc=0; LAZARO_IMPRESORAS_PATH="$B:/usr/bin:/bin" LAZARO_IMPRESORAS_LOG="$TMP/log" python3 "$PROG" --raiz --idioma ca_ES.UTF-8@valencia gestionar reanudar Epson_L3250 > /dev/null 2>&1 || rc=$?
 es "idioma con @ (ca_ES.UTF-8@valencia): la parte de administrador lo acepta" '[ "$rc" = 0 ]'

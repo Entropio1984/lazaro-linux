@@ -788,6 +788,11 @@ def paquetes_del_indice(ruta):
     return nombres
 
 
+def arquitectura():
+    """La arquitectura de Alpine de este equipo (/etc/apk/arch)."""
+    return os.environ.get("LAZARO_APK_ARCH") or _leer("/etc/apk/arch")
+
+
 def repos_usb(paquetes=None):
     """Repositorios de un USB de Lázaro conectado (/media/*/apks). Con
     paquetes, solo los que traen todos esos paquetes: el USB de la Ligera
@@ -799,7 +804,10 @@ def repos_usb(paquetes=None):
             ruta = os.path.join(base, d, "apks")
             if not os.path.isdir(ruta):
                 continue
-            indices = [os.path.join(ruta, a, "APKINDEX.tar.gz") for a in sorted(os.listdir(ruta))]
+            # Solo el índice de la arquitectura de este equipo (x86_64 o
+            # x86): un paquete de la otra no sirve.
+            arqs = [arquitectura()] if arquitectura() else sorted(os.listdir(ruta))
+            indices = [os.path.join(ruta, a, "APKINDEX.tar.gz") for a in arqs]
             indices = [i for i in indices if os.path.isfile(i)]
             if not indices:
                 continue
@@ -1015,8 +1023,9 @@ def raiz_configurar(datos):
         return 1
     ppd, desc = candidatos[intento]
     detalle("Controlador: %s (%s)" % (desc, ppd))
-    if conexion == "ip" and ppd != "everywhere":
-        # Con controlador, por el puerto de impresión directa (9100).
+    if conexion == "ip" and ppd != "everywhere" and not puerto:
+        # Con controlador, por el puerto de impresión directa (9100). Si la
+        # persona escribió un puerto, es el de IPP: se queda con ipp://.
         uri = "socket://%s" % equipo
 
     paso(_("Configurando la impresora…"))

@@ -98,8 +98,13 @@ def sin_comentario(linea):
     """La línea de un .drv sin su comentario "//", sin tocar lo que está
     entre comillas (por ejemplo "http://...")."""
     comillas = False
+    escapado = False
     for i, c in enumerate(linea):
-        if c == '"':
+        if escapado:
+            escapado = False
+        elif c == "\\" and comillas:
+            escapado = True  # \" dentro de un texto no lo cierra
+        elif c == '"':
             comillas = not comillas
         elif c == "/" and not comillas and linea[i + 1:i + 2] == "/":
             return linea[:i]
