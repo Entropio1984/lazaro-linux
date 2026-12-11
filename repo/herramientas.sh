@@ -49,7 +49,7 @@ L="$LAZARO_DIR/live"
 # tienen sueltos).
 for p in lazaro-diagnostico lazaro-controladores lazaro-afinador lazaro-kernel lazaro-repositorio \
 	lazaro-bienvenida lazaro-flatpak lazaro-nubes lazaro-actualizador lazaro-arreglos lazaro-actualizar-raiz \
-	lazaro-nvidia lazaro-espejo; do
+	lazaro-nvidia lazaro-espejo lazaro-impresoras; do
 	install -Dm755 "$L/usr/sbin/$p" "$A/usr/share/lazaro/programas/$p"
 done
 for f in lazaro-controladores.initd lazaro-afinador.initd lazaro-kernel.initd; do
@@ -72,6 +72,7 @@ cp -r "$L/usr/share/lazaro/idiomas" "$A/usr/share/lazaro/"
 install -Dm644 "$L/usr/share/applications/lazaro-controladores.desktop" "$A/usr/share/applications/lazaro-controladores.desktop"
 install -Dm644 "$L/usr/share/lazaro/lazaro-afinador.desktop" "$A/usr/share/applications/lazaro-afinador.desktop"
 install -Dm644 "$L/usr/share/lazaro/lazaro-espejo.desktop" "$A/usr/share/applications/lazaro-espejo.desktop"
+install -Dm644 "$L/usr/share/lazaro/lazaro-impresoras.desktop" "$A/usr/share/applications/lazaro-impresoras.desktop"
 install -Dm644 "$L/etc/xdg/autostart/lazaro-controladores.desktop" "$A/usr/share/lazaro/lazaro-controladores-sesion.desktop"
 # Bienvenida: botones (un archivo por función), menú, icono y arranque
 # con la sesión.
@@ -97,10 +98,13 @@ sed -i 's|^Exec=lazaro-afinador|Exec=/usr/local/sbin/lazaro-afinador|' \
 	"$A/usr/share/applications/lazaro-afinador.desktop"
 sed -i 's|^Exec=lazaro-espejo|Exec=/usr/local/sbin/lazaro-espejo|' \
 	"$A/usr/share/applications/lazaro-espejo.desktop"
+sed -i 's|^Exec=lazaro-impresoras|Exec=/usr/local/sbin/lazaro-impresoras|' \
+	"$A/usr/share/applications/lazaro-impresoras.desktop"
 for f in "$A/usr/share/applications/lazaro-controladores.desktop" \
 	"$A/usr/share/lazaro/lazaro-controladores-sesion.desktop" \
 	"$A/usr/share/applications/lazaro-afinador.desktop" \
-	"$A/usr/share/applications/lazaro-espejo.desktop"; do
+	"$A/usr/share/applications/lazaro-espejo.desktop" \
+	"$A/usr/share/applications/lazaro-impresoras.desktop"; do
 	grep -q '^Exec=/usr/local/sbin/' "$f" || die "${f##*/} no quedó con la ruta completa"
 done
 for t in 64x64 256x256; do
@@ -115,6 +119,9 @@ grep -rhoiE 'usb:v[0-9a-f]{4}p[0-9a-f]{4}' "$t" | tr 'A-F' 'a-f' |
 	sed 's/^usb:v\(....\)p\(....\)$/\1:\2/' | sort -u > "$A/usr/share/lazaro/huellas.ids"
 rm -rf "$t"
 [ -s "$A/usr/share/lazaro/huellas.ids" ] || die "no se encontraron lectores de huellas en libfprint"
+# Catálogo de Lázaro Impresoras (igual que build.sh).
+sh "$LAZARO_DIR/perfil/catalogo-impresoras.sh" "$A/usr/share/lazaro/impresoras.tsv" ||
+	die "no se pudo armar el catálogo de impresoras"
 chown -R constructor:abuild "$T"
 
 REPO="$CASA/repo-herramientas"

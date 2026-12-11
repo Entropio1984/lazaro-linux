@@ -1,0 +1,1706 @@
+#!/usr/bin/python3
+# lazaro-impresoras: agrega y cuida las impresoras sin terminal ni la
+# página de CUPS (localhost:631). Mismo aspecto que la Bienvenida.
+#
+# Lo que hace (primera etapa):
+#   - busca impresoras conectadas por USB y en la red (wifi o cable);
+#   - si no aparece, deja elegir la marca y buscar el modelo (tolera
+#     espacios y errores: "L 3250", "EcoTank L3250" y "l3250" encuentran lo
+#     mismo) en el catálogo de impresoras que Alpine sabe manejar, con su
+#     semáforo: compatible, compatible básica o requiere atención;
+#   - con una sola contraseña instala lo que hace falta (CUPS, el
+#     controlador de la marca), enciende el servicio, crea la impresora con
+#     un nombre claro, el papel de la región (Carta o A4) y la deja como
+#     predeterminada si no había otra;
+#   - imprime una página de prueba y pregunta si salió bien; si no, prueba
+#     con otro controlador sin empezar de cero;
+#   - "Mis impresoras": estado en palabras simples, predeterminada, cancelar
+#     trabajos atascados, pausar o reanudar, página de prueba y quitar.
+#
+# El catálogo (impresoras.tsv) se arma al compilar con los modelos que
+# traen los controladores de Alpine (perfil/catalogo-impresoras.py).
+#
+# Uso:
+#   lazaro-impresoras               abre la ventana (Mis impresoras)
+#   lazaro-impresoras --agregar     abre directamente "Agregar impresora"
+#   lazaro-impresoras --comprobar   dice si puede abrir (sin ventana)
+#   lazaro-impresoras --buscar TEXTO [MARCA]   busca en el catálogo
+#   lazaro-impresoras --detectar    lista las impresoras USB y de red
+#   lazaro-impresoras --lista       lista las impresoras configuradas
+#   lazaro-impresoras --raiz ...    la parte que corre como administrador
+#                                   (la llama la ventana con pkexec)
+#
+# Para las pruebas: LAZARO_IMPRESORAS_CATALOGO (catálogo), LAZARO_SYS (en
+# vez de /sys), LAZARO_IMPRESORAS_LOG (registro), LAZARO_IMPRESORAS_SIN_RED=1
+# (no busca en la red), LAZARO_IMPRESORAS_ORDEN (orden que reemplaza a
+# "pkexec lazaro-impresoras --raiz"), LAZARO_IMPRESORAS_PATH (dónde busca
+# lpadmin, apk... la parte de administrador; permite probarla sin ser root).
+
+import json
+import os
+import re
+import shlex
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+import unicodedata
+import urllib.parse
+from difflib import SequenceMatcher
+
+# Traducciones (idiomas/*.po junto a lazaro_texto.py). Sin ellas, español.
+sys.path.insert(0, os.environ.get("LAZARO_TEXTO_DIR", "/usr/share/lazaro"))
+try:
+    from lazaro_texto import _
+except ImportError:
+    def _(texto):
+        return texto
+
+ID_APP = "io.github.entropio1984.lazaro.Impresoras"
+DATOS = os.environ.get("LAZARO_DATOS", "/usr/share/lazaro")
+CATALOGO = os.environ.get("LAZARO_IMPRESORAS_CATALOGO") or os.path.join(DATOS, "impresoras.tsv")
+LOG = os.environ.get("LAZARO_IMPRESORAS_LOG") or "/var/log/lazaro-impresoras.log"
+SYS = os.environ.get("LAZARO_SYS", "/sys")
+CANDADO_APK = "/run/lazaro-apk.lock"
+PAGINA_PRUEBA = "/usr/share/cups/data/testprint"
+CONFIG_AVANZADA = "system-config-printer"
+LOGOS = [
+    "/etc/lazaro/bienvenida/logo.png",
+    "/usr/local/share/lazaro/bienvenida/logo.png",
+    "/usr/share/lazaro/bienvenida/logo.png",
+]
+
+# Las marcas con botón propio, en este orden. "clave" es como se escriben
+# después de normalizar_marca().
+MARCAS = ["HP", "Epson", "Brother", "Canon", "Samsung", "Xerox", "Ricoh", "Kyocera", "Lexmark"]
+
+# Paquetes de Alpine que puede pedir esta herramienta (la parte de
+# administrador no instala otra cosa).
+BASE = ["cups", "cups-openrc", "cups-client", "cups-filters"]
+RED = ["avahi", "avahi-openrc"]
+CONTROLADORES = ["hplip", "hplip-ppd", "epson-inkjet-printer-escpr", "brlaser", "splix", "gutenprint-cups"]
+PERMITIDOS = set(BASE + RED + CONTROLADORES)
+# Controlador de cada marca cuando el modelo no está en el catálogo.
+POR_MARCA = {
+    "HP": ["hplip"],
+    "Epson": ["epson-inkjet-printer-escpr", "gutenprint-cups"],
+    "Brother": ["brlaser", "gutenprint-cups"],
+    "Samsung": ["splix", "gutenprint-cups"],
+    "Xerox": ["splix", "gutenprint-cups"],
+    "Dell": ["splix", "gutenprint-cups"],
+}
+# Lo que descarga cada paquete con lo que arrastra, en MB (aproximado,
+# Alpine 3.25 de 64 bits). Solo para avisar antes de bajar.
+TAMANOS = {"cups": 30, "cups-filters": 12, "avahi": 1, "hplip": 15, "hplip-ppd": 3,
+           "epson-inkjet-printer-escpr": 1, "brlaser": 1, "splix": 1, "gutenprint-cups": 25}
+
+# Países que usan papel Carta; el resto, A4.
+PAISES_CARTA = {"US", "CA", "MX", "CO", "VE", "CL", "PH", "PR", "GT", "CR", "PA", "DO",
+                "SV", "NI", "HN", "BZ"}
+
+
+# --- Texto ---------------------------------------------------------------
+
+def sin_tildes(texto):
+    return "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn")
+
+
+def normalizar_marca(texto):
+    t = sin_tildes(texto or "").strip().lower()
+    t = re.sub(r"[^a-z0-9 ]+", " ", t).strip()
+    if t in ("hp", "hewlett packard", "hewlett-packard") or t.startswith("hewlett"):
+        return "HP"
+    if t.startswith("konica"):
+        return "Konica Minolta"
+    if t.startswith("kyocera"):
+        return "Kyocera"
+    for m in MARCAS:
+        if t == m.lower() or t.startswith(m.lower() + " "):
+            return m
+    return " ".join(p.capitalize() for p in t.split()) if t else ""
+
+
+# Palabras que no ayudan a distinguir un modelo.
+RELLENO = {"series", "serie", "printer", "impresora", "all", "in", "one", "aio", "mfp",
+           "the", "de", "la", "el", "y", "and", "with", "inkjet", "laser", "color"}
+
+
+def fichas(texto):
+    """Las partes de un nombre de modelo, en minúsculas y sin signos. Una
+    letra suelta seguida de números se junta ("L 3250" -> "l3250")."""
+    t = sin_tildes(texto or "").lower()
+    t = re.sub(r"[^a-z0-9]+", " ", t)
+    partes = t.split()
+    r = []
+    i = 0
+    while i < len(partes):
+        p = partes[i]
+        if len(p) <= 2 and p.isalpha() and i + 1 < len(partes) and partes[i + 1][:1].isdigit():
+            p += partes[i + 1]
+            i += 1
+        r.append(p)
+        i += 1
+    return r
+
+
+def compacto(texto):
+    return "".join(fichas(texto))
+
+
+def _parecido(a, b):
+    return SequenceMatcher(None, a, b).ratio()
+
+
+def puntaje(consulta, modelo, marca=""):
+    """Qué tanto se parece lo que escribió la persona al modelo (0 = nada).
+    Las partes con números (la referencia) tienen que estar todas, con a lo
+    sumo un error de tipeo; las palabras sueltas (EcoTank, Pixma) suman."""
+    q = [f for f in fichas(consulta) if f not in RELLENO and f != (marca or "").lower()]
+    if not q:
+        return 0
+    m = [f for f in fichas(modelo) if f not in RELLENO]
+    mc = "".join(m)
+    total = 0.0
+    for f in q:
+        con_numero = any(c.isdigit() for c in f)
+        if f in m:
+            total += 3 if con_numero else 1
+        elif con_numero and len(f) >= 3 and f in mc:
+            total += 2.5
+        elif con_numero:
+            mejor = max([_parecido(f, x) for x in m] + [0])
+            if len(f) >= 4 and mejor >= 0.8:
+                total += 1.5
+            else:
+                return 0
+        elif any(x.startswith(f) for x in m) and len(f) >= 3:
+            total += 0.8
+        # Una palabra sin números que no está (EcoTank, Pixma...) no resta.
+    if total <= 0:
+        return 0
+    # Entre iguales, primero el nombre más corto (el modelo base).
+    return total - len(m) * 0.01
+
+
+# --- Catálogo ------------------------------------------------------------
+
+NIVELES = ("total", "basico", "atencion")
+
+
+def leer_catalogo(ruta=None):
+    """Lista de modelos: marca, modelo, nivel, alternativas (paquete,
+    clave) en orden de preferencia y si tiene escáner."""
+    ruta = ruta or CATALOGO
+    lista = []
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            for linea in f:
+                if not linea.strip() or linea.startswith("#"):
+                    continue
+                c = linea.rstrip("\n").split("\t")
+                if len(c) < 4:
+                    continue
+                alt = []
+                for a in c[3].split(";"):
+                    if "|" in a:
+                        p, k = a.split("|", 1)
+                        alt.append((p.strip(), k.strip()))
+                lista.append({"marca": c[0], "modelo": c[1],
+                              "nivel": c[2] if c[2] in NIVELES else "basico",
+                              "alternativas": alt,
+                              "escaner": len(c) > 4 and c[4] == "si",
+                              "nota": c[5] if len(c) > 5 else ""})
+    except OSError:
+        pass
+    return lista
+
+
+def buscar(catalogo, texto, marca=None, limite=60):
+    """Los modelos que coinciden, del más parecido al menos."""
+    marca = normalizar_marca(marca) if marca else None
+    r = []
+    for e in catalogo:
+        if marca and e["marca"] != marca:
+            continue
+        p = puntaje(texto, e["modelo"], e["marca"])
+        if p > 0:
+            r.append((p, e))
+    r.sort(key=lambda x: (-x[0], x[1]["modelo"].lower()))
+    return [e for _p, e in r[:limite]]
+
+
+def modelo_de(catalogo, marca, modelo):
+    """El modelo del catálogo para una impresora detectada, o None."""
+    if not modelo:
+        return None
+    r = buscar(catalogo, modelo, marca, limite=5)
+    # La referencia completa (las partes con números) tiene que estar.
+    if r and puntaje(modelo, r[0]["modelo"], r[0]["marca"]) >= 2.5:
+        return r[0]
+    return None
+
+
+def marcas_del_catalogo(catalogo):
+    vistas = {}
+    for e in catalogo:
+        vistas[e["marca"]] = vistas.get(e["marca"], 0) + 1
+    return sorted(vistas, key=lambda m: (m not in MARCAS, MARCAS.index(m) if m in MARCAS else 0, m))
+
+
+# --- Región y nombres ----------------------------------------------------
+
+def papel_de_la_region(idioma=None):
+    """Carta en América (salvo Brasil, Argentina, Uruguay...), A4 en el
+    resto, según el idioma de la sesión (es_CO -> Carta)."""
+    if idioma is None:
+        idioma = ""
+        for v in ("LC_PAPER", "LC_ALL", "LANG"):
+            if os.environ.get(v):
+                idioma = os.environ[v]
+                break
+    m = re.match(r"[a-z]{2,3}_([A-Z]{2})", idioma or "")
+    if not m:
+        return "A4"
+    return "Letter" if m.group(1) in PAISES_CARTA else "A4"
+
+
+def nombre_de_cola(texto, existentes=()):
+    """Un nombre válido para CUPS a partir del nombre que ve la persona
+    ("Epson EcoTank L3250" -> "Epson_EcoTank_L3250")."""
+    t = sin_tildes(texto or "").strip()
+    t = re.sub(r"[^A-Za-z0-9_.-]+", "_", t).strip("_.-")[:60] or "Impresora"
+    base, n = t, 2
+    while t in existentes:
+        t = "%s_%d" % (base, n)
+        n += 1
+    return t
+
+
+def nombre_humano(marca, modelo):
+    modelo = re.sub(r"\s*,.*$", "", modelo or "").strip()
+    modelo = re.sub(r"\s+-\s+CUPS\+Gutenprint.*$", "", modelo, flags=re.I)
+    modelo = re.sub(r"\s+(series|serie)$", "", modelo, flags=re.I)
+    if not marca:
+        return modelo
+    if modelo.lower().startswith(marca.lower()) or (marca == "HP" and modelo.lower().startswith("hewlett")):
+        return modelo
+    return "%s %s" % (marca, modelo)
+
+
+# --- Detección -----------------------------------------------------------
+
+def leer_ieee1284(texto):
+    """{MFG, MDL, CMD, ...} de la identificación de la impresora."""
+    r = {}
+    for parte in (texto or "").split(";"):
+        if ":" in parte:
+            k, v = parte.split(":", 1)
+            k = k.strip().upper()
+            k = {"MANUFACTURER": "MFG", "MODEL": "MDL", "COMMAND SET": "CMD", "DESCRIPTION": "DES"}.get(k, k)
+            r[k] = v.strip()
+    return r
+
+
+def _leer(ruta):
+    try:
+        with open(ruta, encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def detectar_usb(sys_dir=None):
+    """Impresoras conectadas por USB (clase 07), sin necesitar CUPS."""
+    sys_dir = sys_dir or SYS
+    vistas = {}
+    # Con el controlador usblp cargado, la impresora dice su marca y
+    # modelo reales (IEEE 1284).
+    base = os.path.join(sys_dir, "class/usbmisc")
+    for lp in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        ident = leer_ieee1284(_leer(os.path.join(base, lp, "device/ieee1284_id")))
+        if ident.get("MDL"):
+            disp = os.path.realpath(os.path.join(base, lp, "device"))
+            vistas[os.path.dirname(disp)] = ident
+    r = []
+    base = os.path.join(sys_dir, "bus/usb/devices")
+    for d in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        ruta = os.path.join(base, d)
+        if ":" not in d or _leer(os.path.join(ruta, "bInterfaceClass")).lower() != "07":
+            continue
+        padre = os.path.dirname(os.path.realpath(ruta))
+        if not os.path.isfile(os.path.join(padre, "idVendor")):
+            padre = os.path.join(base, d.split(":")[0])
+        clave = os.path.realpath(padre)
+        if any(x["clave"] == clave for x in r):
+            continue
+        ident = vistas.get(clave) or vistas.get(padre) or {}
+        marca = ident.get("MFG") or _leer(os.path.join(padre, "manufacturer"))
+        modelo = ident.get("MDL") or _leer(os.path.join(padre, "product"))
+        r.append({"conexion": "usb", "clave": clave, "marca": normalizar_marca(marca),
+                  "modelo": modelo, "serie": _leer(os.path.join(padre, "serial")),
+                  "id1284": ident, "vendor": _leer(os.path.join(padre, "idVendor"))})
+    return r
+
+
+# mDNS (lo que usan las impresoras de red para anunciarse), sin avahi: una
+# consulta "legacy unicast" (desde un puerto cualquiera) a la que la
+# impresora responde directamente.
+def _nombre_dns(nombre):
+    r = b""
+    for p in nombre.strip(".").split("."):
+        b = p.encode("utf-8")
+        r += bytes([len(b)]) + b
+    return r + b"\0"
+
+
+def _leer_nombre(datos, pos, saltos=0):
+    partes = []
+    while True:
+        if pos >= len(datos) or saltos > 20:
+            raise ValueError("nombre roto")
+        n = datos[pos]
+        if n == 0:
+            return ".".join(partes), pos + 1
+        if n & 0xC0 == 0xC0:
+            destino = struct.unpack("!H", datos[pos:pos + 2])[0] & 0x3FFF
+            resto, _p = _leer_nombre(datos, destino, saltos + 1)
+            if resto:
+                partes.append(resto)
+            return ".".join(partes), pos + 2
+        partes.append(datos[pos + 1:pos + 1 + n].decode("utf-8", "replace"))
+        pos += 1 + n
+
+
+def leer_respuesta_mdns(datos):
+    """Los registros de una respuesta: lista de (nombre, tipo, valor)."""
+    regs = []
+    _id, _fl, qd, an, ns, ar = struct.unpack("!6H", datos[:12])
+    pos = 12
+    for _i in range(qd):
+        _n, pos = _leer_nombre(datos, pos)
+        pos += 4
+    for _i in range(an + ns + ar):
+        nombre, pos = _leer_nombre(datos, pos)
+        tipo, _clase, _ttl, largo = struct.unpack("!HHIH", datos[pos:pos + 10])
+        pos += 10
+        rd = datos[pos:pos + largo]
+        if tipo == 12:      # PTR
+            regs.append((nombre, "PTR", _leer_nombre(datos, pos)[0]))
+        elif tipo == 33:    # SRV
+            puerto = struct.unpack("!H", rd[4:6])[0]
+            regs.append((nombre, "SRV", (_leer_nombre(datos, pos + 6)[0], puerto)))
+        elif tipo == 16:    # TXT
+            txt, i = {}, 0
+            while i < len(rd):
+                n = rd[i]
+                par = rd[i + 1:i + 1 + n].decode("utf-8", "replace")
+                i += 1 + n
+                if "=" in par:
+                    k, v = par.split("=", 1)
+                    txt[k.lower()] = v
+            regs.append((nombre, "TXT", txt))
+        elif tipo == 1 and largo == 4:  # A
+            regs.append((nombre, "A", socket.inet_ntoa(rd)))
+        pos += largo
+    return regs
+
+
+SERVICIOS = ["_ipp._tcp.local", "_ipps._tcp.local", "_pdl-datastream._tcp.local"]
+
+
+def impresoras_de_registros(regs):
+    """De los registros mDNS, una entrada por impresora."""
+    ptr = [(n, v) for n, t, v in regs if t == "PTR"]
+    srv = {n.lower(): v for n, t, v in regs if t == "SRV"}
+    txt = {n.lower(): v for n, t, v in regs if t == "TXT"}
+    ip = {n.lower(): v for n, t, v in regs if t == "A"}
+    r = {}
+    for servicio, instancia in ptr:
+        s = servicio.lower()
+        if s not in [x.lower() for x in SERVICIOS] or not instancia.lower().endswith(s):
+            continue
+        nombre = instancia[:-(len(s) + 1)]
+        t = txt.get(instancia.lower(), {})
+        host, puerto = srv.get(instancia.lower(), ("", 0))
+        direccion = ip.get(host.lower(), "")
+        e = r.setdefault(nombre, {"conexion": "red", "nombre": nombre, "servicios": {}, "txt": {},
+                                  "ip": "", "host": host})
+        e["servicios"][s.split(".")[0]] = puerto
+        e["txt"].update(t)
+        e["ip"] = e["ip"] or direccion
+        e["host"] = e["host"] or host
+    salida = []
+    for e in r.values():
+        t = e["txt"]
+        modelo = t.get("ty") or t.get("product", "").strip("()") or e["nombre"]
+        marca = normalizar_marca(t.get("usb_mfg") or modelo.split()[0] if modelo else "")
+        if t.get("usb_mdl"):
+            modelo = t["usb_mdl"]
+        pdl = t.get("pdl", "").lower()
+        e["marca"] = marca
+        e["modelo"] = modelo
+        # IPP Everywhere (pwg-raster) o AirPrint (urf): imprime sin
+        # instalar controlador.
+        e["sin_controlador"] = "_ipp" in e["servicios"] and (
+            "image/pwg-raster" in pdl or "image/urf" in pdl or "urf" in t)
+        e["uuid"] = t.get("uuid", "")
+        e["panel"] = t.get("adminurl", "")
+        rp = t.get("rp", "ipp/print").strip("/")
+        if e["ip"] and "_ipp" in e["servicios"]:
+            e["uri"] = "ipp://%s:%d/%s" % (e["ip"], e["servicios"]["_ipp"], rp)
+        elif e["ip"] and "_pdl-datastream" in e["servicios"]:
+            e["uri"] = "socket://%s:%d" % (e["ip"], e["servicios"]["_pdl-datastream"])
+        else:
+            e["uri"] = ""
+        if "_ipp" in e["servicios"]:
+            e["uri_dnssd"] = "dnssd://%s._ipp._tcp.local/%s" % (
+                urllib.parse.quote(e["nombre"]), ("?uuid=" + e["uuid"]) if e["uuid"] else "")
+        else:
+            e["uri_dnssd"] = ""
+        if e["uri"]:
+            salida.append(e)
+    salida.sort(key=lambda x: x["nombre"].lower())
+    return salida
+
+
+def detectar_red(espera=3.0):
+    """Impresoras de la red local que se anuncian (la mayoría de las de
+    wifi). Sin red o con el router bloqueando el anuncio, lista vacía."""
+    if os.environ.get("LAZARO_IMPRESORAS_SIN_RED") == "1":
+        return []
+    consulta = struct.pack("!6H", 0, 0, len(SERVICIOS), 0, 0, 0)
+    for s in SERVICIOS:
+        # PTR, clase IN con el bit "respuesta directa".
+        consulta += _nombre_dns(s) + struct.pack("!HH", 12, 0x8001)
+    regs = []
+    try:
+        so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        so.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
+        so.settimeout(0.3)
+        fin = time.time() + espera
+        siguiente = 0
+        while time.time() < fin:
+            if time.time() >= siguiente:
+                try:
+                    so.sendto(consulta, ("224.0.0.251", 5353))
+                except OSError:
+                    pass
+                siguiente = time.time() + 1.0
+            try:
+                datos, _origen = so.recvfrom(9000)
+            except socket.timeout:
+                continue
+            try:
+                regs += leer_respuesta_mdns(datos)
+            except (ValueError, struct.error, IndexError):
+                continue
+        so.close()
+    except OSError:
+        return []
+    return impresoras_de_registros(regs)
+
+
+# --- Estado de las impresoras (CUPS) -------------------------------------
+
+def correr(orden, tiempo=20):
+    try:
+        p = subprocess.run(orden, capture_output=True, text=True, timeout=tiempo)
+        return p.returncode, p.stdout, p.stderr
+    except (OSError, subprocess.SubprocessError) as e:
+        return 127, "", str(e)
+
+
+def leer_lpstat(texto_p, texto_d="", texto_o=""):
+    """Las impresoras de "lpstat -l -p", "lpstat -d" y "lpstat -o"."""
+    impresoras = []
+    actual = None
+    for linea in texto_p.splitlines():
+        m = re.match(r"(?:printer|impresora)\s+(\S+)\s+(.*)$", linea)
+        if m:
+            resto = m.group(2).lower()
+            actual = {"cola": m.group(1), "descripcion": "", "trabajos": 0, "alertas": "",
+                      "pausada": "disabled" in resto or "deshabilitad" in resto,
+                      "imprimiendo": "now printing" in resto or "imprimiendo" in resto,
+                      "predeterminada": False, "motivo": ""}
+            impresoras.append(actual)
+            continue
+        if actual is None:
+            continue
+        s = linea.strip()
+        if s.lower().startswith("description:") or s.lower().startswith("descripción:"):
+            actual["descripcion"] = s.split(":", 1)[1].strip()
+        elif s.lower().startswith("alerts:") or s.lower().startswith("alertas:"):
+            actual["alertas"] = s.split(":", 1)[1].strip()
+        elif linea.startswith("\t") and not actual["motivo"] and ":" not in s and s and s != "-":
+            actual["motivo"] = s
+    m = re.search(r":\s*(\S+)\s*$", texto_d.strip().splitlines()[0]) if texto_d.strip() else None
+    if m and "no " not in texto_d.lower()[:3]:
+        for i in impresoras:
+            i["predeterminada"] = i["cola"] == m.group(1)
+    for linea in texto_o.splitlines():
+        trabajo = linea.split()[0] if linea.split() else ""
+        for i in impresoras:
+            if trabajo.startswith(i["cola"] + "-"):
+                i["trabajos"] += 1
+    return impresoras
+
+
+def estado_en_palabras(i):
+    a = i.get("alertas", "").lower()
+    if i.get("pausada"):
+        return _("En pausa: no imprime hasta que la reanudes")
+    if "media-empty" in a or "media-needed" in a:
+        return _("Sin papel")
+    if "media-jam" in a:
+        return _("Papel atascado")
+    if "marker-supply-empty" in a or "toner-empty" in a:
+        return _("Sin tinta o tóner")
+    if "offline" in a or "connecting-to-device" in a or "shutdown" in a:
+        return _("Apagada o desconectada")
+    if i.get("imprimiendo") or i.get("trabajos"):
+        n = i.get("trabajos") or 1
+        return _("Imprimiendo 1 hoja") if n == 1 else _("Imprimiendo %s trabajos") % n
+    return _("Lista")
+
+
+def impresoras_configuradas():
+    if not any(os.access(os.path.join(d, "lpstat"), os.X_OK) for d in os.environ.get("PATH", "").split(":")):
+        return []
+    env = dict(os.environ, LANG="C", LC_ALL="C")
+    try:
+        p = subprocess.run(["lpstat", "-l", "-p"], capture_output=True, text=True, timeout=10, env=env)
+        d = subprocess.run(["lpstat", "-d"], capture_output=True, text=True, timeout=10, env=env)
+        o = subprocess.run(["lpstat", "-o"], capture_output=True, text=True, timeout=10, env=env)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return leer_lpstat(p.stdout, d.stdout, o.stdout)
+
+
+# --- Controladores -------------------------------------------------------
+
+def paquete_del_controlador(ppd, descripcion):
+    t = (ppd + " " + descripcion).lower()
+    if ppd.startswith("HP/") or "hpcups" in t or "hplip" in t or "hpijs" in t:
+        return "hplip"
+    if "escpr" in t:
+        return "epson-inkjet-printer-escpr"
+    if "brlaser" in t:
+        return "brlaser"
+    if "splix" in t:
+        return "splix"
+    if "gutenprint" in t:
+        return "gutenprint-cups"
+    return "cups"
+
+
+def _sin_sufijo(descripcion):
+    d = re.sub(r"\s+-\s+CUPS\+Gutenprint.*$", "", descripcion, flags=re.I)
+    return d.split(",")[0]
+
+
+def leer_lpinfo(texto):
+    """[(ppd, descripción)] de "lpinfo -m"."""
+    r = []
+    for linea in texto.splitlines():
+        partes = linea.strip().split(" ", 1)
+        if len(partes) == 2 and partes[0] not in ("everywhere", "raw"):
+            r.append((partes[0], partes[1].strip()))
+    return r
+
+
+def elegir_controladores(lpinfo, alternativas, marca, modelo):
+    """Los controladores para probar, del mejor al último recurso:
+    [(ppd, descripción)]. alternativas: [(paquete, clave)] del catálogo; sin
+    ellas se busca por marca y modelo."""
+    lista = leer_lpinfo(lpinfo)
+    claves = [(p, k) for p, k in alternativas] or [(None, nombre_humano(marca, modelo))]
+    elegidos = []
+    for paquete, clave in claves:
+        c = compacto(clave)
+        mejor, mejor_p = None, 0
+        for ppd, desc in lista:
+            if "/expert" in ppd:
+                continue
+            if paquete and paquete_del_controlador(ppd, desc) != paquete and \
+                    not (paquete == "hplip-ppd" and ppd.startswith("HP/")):
+                continue
+            d = compacto(_sin_sufijo(desc))
+            if d == c:
+                p = 3
+            elif c and (c in d or d in c) and min(len(c), len(d)) >= 5:
+                p = 2
+            else:
+                p = 0
+            if p > mejor_p:
+                mejor, mejor_p = (ppd, desc), p
+        if mejor and mejor not in elegidos:
+            elegidos.append(mejor)
+    return elegidos
+
+
+def genericos(lpinfo, laser=True):
+    """Controladores genéricos (último recurso): PCL y PostScript."""
+    r = []
+    for ppd, desc in leer_lpinfo(lpinfo):
+        d = desc.lower()
+        if d.startswith("generic pcl") and laser:
+            r.append((ppd, desc))
+    for ppd, desc in leer_lpinfo(lpinfo):
+        if desc.lower().startswith("generic postscript"):
+            r.append((ppd, desc))
+    return r[:2]
+
+
+def paquetes_para(eleccion):
+    """Lo que hay que instalar para una elección (ver la ventana)."""
+    paquetes = list(BASE)
+    if eleccion.get("conexion") in ("red", "ip"):
+        paquetes += RED
+    if eleccion.get("modelo_catalogo"):
+        for p, _k in eleccion["modelo_catalogo"]["alternativas"][:2]:
+            if p in PERMITIDOS and p not in paquetes:
+                paquetes.append(p)
+    elif not eleccion.get("sin_controlador"):
+        for p in POR_MARCA.get(eleccion.get("marca", ""), ["gutenprint-cups"]):
+            if p not in paquetes:
+                paquetes.append(p)
+    return paquetes
+
+
+def instalado(paquete):
+    return correr(["apk", "info", "-e", paquete], 15)[0] == 0
+
+
+def faltantes(paquetes):
+    return [p for p in paquetes if not instalado(p)]
+
+
+def tamano_aproximado(paquetes):
+    return sum(TAMANOS.get(p, 0) for p in paquetes)
+
+
+def repos_usb():
+    """Repositorios de un USB de Lázaro conectado (la Completa trae los
+    controladores de impresora): /media/*/apks."""
+    r = []
+    try:
+        for d in sorted(os.listdir("/media")):
+            ruta = os.path.join("/media", d, "apks")
+            if os.path.isdir(ruta) and any(
+                    os.path.isfile(os.path.join(ruta, a, "APKINDEX.tar.gz"))
+                    for a in os.listdir(ruta) if os.path.isdir(os.path.join(ruta, a))):
+                r.append(ruta)
+    except OSError:
+        pass
+    return r
+
+
+def hay_internet(tiempo=4):
+    hosts = []
+    try:
+        with open("/etc/apk/repositories", encoding="utf-8") as f:
+            for linea in f:
+                m = re.match(r"\s*https?://([^/\s:]+)", linea)
+                if m and m.group(1) not in hosts:
+                    hosts.append(m.group(1))
+    except OSError:
+        pass
+    for h in hosts[:2] or ["dl-cdn.alpinelinux.org"]:
+        try:
+            socket.create_connection((h, 443), timeout=tiempo).close()
+            return True
+        except OSError:
+            continue
+    return False
+
+
+# --- Parte de administrador ----------------------------------------------
+
+def registrar(texto):
+    try:
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write("%s %s\n" % (time.strftime("%F %T"), texto))
+    except OSError:
+        pass
+
+
+def paso(texto):
+    """Una línea de avance: la ventana la muestra como paso."""
+    print("# " + texto, flush=True)
+    registrar("# " + texto)
+
+
+def detalle(texto):
+    for linea in texto.rstrip().splitlines():
+        print(linea, flush=True)
+        registrar(linea)
+
+
+def apk_turno(argumentos):
+    """apk con el candado de Lázaro: si otro programa de Lázaro está
+    instalando, se espera el turno en vez de chocar."""
+    orden = ["apk"] + argumentos
+    for repo in repos_usb():
+        orden[1:1] = ["--repository", repo]
+    try:
+        import fcntl
+        candado = open(CANDADO_APK, "w")
+        fcntl.flock(candado, fcntl.LOCK_EX)
+    except (OSError, ImportError):
+        candado = None
+    try:
+        p = subprocess.run(orden, capture_output=True, text=True, timeout=1800)
+        return p.returncode, p.stdout + p.stderr
+    except (OSError, subprocess.SubprocessError) as e:
+        return 1, str(e)
+    finally:
+        if candado:
+            candado.close()
+
+
+def instalar_paquetes(paquetes):
+    falta = faltantes(paquetes)
+    if not falta:
+        detalle("Ya estaba instalado: " + " ".join(paquetes))
+        return True
+    detalle("Se instala: " + " ".join(falta))
+    if not repos_usb():
+        apk_turno(["update", "-q"])
+    rc, sal = apk_turno(["add", "--upgrade"] + falta)
+    detalle(sal)
+    if rc != 0 and "trying to overwrite" in sal:
+        # Un archivo pasó de un paquete a otro (Python del USB más viejo
+        # que el de internet): se reemplaza y se intenta de nuevo.
+        rc, sal = apk_turno(["add", "--upgrade", "--force-overwrite"] + falta)
+        detalle(sal)
+    return rc == 0
+
+
+def servicio(nombre):
+    correr(["rc-update", "add", nombre, "default"])
+    rc, _o, _e = correr(["rc-service", nombre, "status"])
+    if rc != 0:
+        rc, o, e = correr(["rc-service", nombre, "start"], 60)
+        detalle(o + e)
+    return correr(["rc-service", nombre, "status"])[0] == 0
+
+
+def esperar_cups(segundos=30):
+    fin = time.time() + segundos
+    while time.time() < fin:
+        if correr(["lpstat", "-r"], 5)[0] == 0:
+            return True
+        time.sleep(1)
+    return False
+
+
+def uri_usb(marca, modelo, serie):
+    rc, sal, _e = correr(["lpinfo", "--include-schemes", "usb", "-v"], 60)
+    uris = [l.split(None, 1)[1] for l in sal.splitlines() if l.startswith("direct usb://")]
+    if serie:
+        for u in uris:
+            if urllib.parse.quote(serie) in u or serie in urllib.parse.unquote(u):
+                return u
+    c = compacto(modelo)
+    for u in uris:
+        if c and c in compacto(urllib.parse.unquote(u)):
+            return u
+    return uris[0] if len(uris) == 1 else ""
+
+
+def raiz_configurar(datos):
+    """Instala, enciende el servicio y crea la impresora. Escribe su avance
+    en la salida (líneas "# paso") y termina con LAZARO-IMPRESORAS-COLA."""
+    conexion = datos.get("conexion")
+    if conexion not in ("usb", "red", "ip"):
+        detalle("Conexión desconocida")
+        return 2
+    paquetes = [p for p in datos.get("paquetes", []) if p in PERMITIDOS]
+    nombre = (datos.get("nombre") or "").strip()[:80] or _("Impresora")
+    cola = datos.get("cola") or ""
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", cola):
+        detalle("Nombre de cola no válido")
+        return 2
+    usuario = datos.get("usuario") or ""
+    papel = "Letter" if datos.get("papel") == "Letter" else "A4"
+    registrar("===== Configurar %s (%s) =====" % (cola, json.dumps(datos, ensure_ascii=False)))
+
+    paso(_("Instalando el controlador y el servicio de impresión…"))
+    if not instalar_paquetes(paquetes):
+        detalle(_("No se pudieron instalar los programas (¿sin internet?)."))
+        print("LAZARO-IMPRESORAS-ERROR paquetes", flush=True)
+        return 1
+
+    paso(_("Activando el servicio de impresión…"))
+    if conexion in ("red", "ip"):
+        servicio("avahi-daemon")
+    if not servicio("cupsd") or not esperar_cups():
+        detalle(_("El servicio de impresión (CUPS) no arrancó."))
+        print("LAZARO-IMPRESORAS-ERROR servicio", flush=True)
+        return 1
+    if re.fullmatch(r"[a-z_][a-z0-9_.-]{0,31}", usuario) and usuario != "root":
+        rc, sal, _e = correr(["id", "-nG", usuario])
+        if rc == 0 and "lpadmin" not in sal.split():
+            # Así puede cuidar sus impresoras sin pedir la contraseña.
+            correr(["adduser", usuario, "lpadmin"])
+            detalle("%s ahora está en el grupo lpadmin" % usuario)
+
+    paso(_("Buscando la impresora…"))
+    uri = ""
+    if conexion == "usb":
+        uri = uri_usb(datos.get("marca", ""), datos.get("modelo", ""), datos.get("serie", ""))
+        if not uri:
+            detalle(_("No se encontró la impresora por USB. ¿Está encendida y conectada?"))
+            print("LAZARO-IMPRESORAS-ERROR usb", flush=True)
+            return 1
+    elif conexion == "red":
+        uri = datos.get("uri", "")
+        if datos.get("uri_dnssd") and correr(["rc-service", "avahi-daemon", "status"])[0] == 0:
+            # Con el nombre que anuncia la impresora: sigue funcionando
+            # aunque el router le cambie la dirección.
+            uri = datos["uri_dnssd"]
+    else:
+        ip = datos.get("ip", "")
+        if not re.fullmatch(r"[A-Za-z0-9.:-]{1,100}", ip):
+            detalle(_("La dirección no es válida."))
+            return 2
+        uri = "ipp://%s/ipp/print" % ip
+    if not re.fullmatch(r"(usb|ipp|ipps|dnssd|socket)://[^\s'\"]+", uri):
+        detalle("Dirección de la impresora no válida: " + uri)
+        return 2
+    detalle("Dirección: " + uri)
+
+    paso(_("Eligiendo el controlador…"))
+    controlador = datos.get("controlador") or ""
+    if controlador == "everywhere":
+        candidatos = [("everywhere", "IPP Everywhere")]
+    else:
+        _rc, lpinfo, _e = correr(["lpinfo", "-m"], 120)
+        alternativas = [(p, k) for p, k in datos.get("alternativas", []) if isinstance(k, str)]
+        candidatos = elegir_controladores(lpinfo, alternativas, datos.get("marca", ""), datos.get("modelo", ""))
+        if datos.get("sin_controlador") or conexion == "ip":
+            candidatos.append(("everywhere", "IPP Everywhere"))
+        candidatos += [g for g in genericos(lpinfo, datos.get("laser", True)) if g not in candidatos]
+    intento = int(datos.get("intento", 0) or 0)
+    if intento >= len(candidatos):
+        detalle(_("No quedan más controladores para probar."))
+        print("LAZARO-IMPRESORAS-ERROR controlador", flush=True)
+        return 1
+    ppd, desc = candidatos[intento]
+    detalle("Controlador: %s (%s)" % (desc, ppd))
+    if conexion == "ip" and ppd != "everywhere":
+        # Con controlador, por el puerto de impresión directa (9100).
+        uri = "socket://%s" % datos.get("ip", "")
+
+    paso(_("Configurando la impresora…"))
+    existe = correr(["lpstat", "-p", cola])[0] == 0
+    orden = ["lpadmin", "-p", cola, "-E", "-v", uri, "-m", ppd, "-D", nombre,
+             "-L", _("Este equipo") if conexion == "usb" else _("En la red")]
+    rc, o, e = correr(orden, 180)
+    detalle(o + e)
+    if rc != 0 and ppd == "everywhere" and uri.startswith("dnssd://") and datos.get("uri"):
+        # Sin respuesta por el nombre: por la dirección.
+        uri = datos["uri"]
+        orden[orden.index("-v") + 1] = uri
+        rc, o, e = correr(orden, 180)
+        detalle(o + e)
+    if rc != 0:
+        if not existe:
+            correr(["lpadmin", "-x", cola])
+        detalle(_("CUPS no aceptó la impresora con este controlador."))
+        print("LAZARO-IMPRESORAS-ERROR lpadmin", flush=True)
+        print("LAZARO-IMPRESORAS-CANDIDATOS %d" % len(candidatos), flush=True)
+        return 1
+    correr(["lpadmin", "-p", cola, "-o", "PageSize=" + papel])
+    correr(["lpadmin", "-p", cola, "-o", "media-default=" + ("na_letter_8.5x11in" if papel == "Letter" else "iso_a4_210x297mm")])
+    correr(["cupsenable", cola])
+    correr(["cupsaccept", cola])
+    _rc, d, _e = correr(["lpstat", "-d"])
+    if "no system default" in d.lower() or not d.strip() or datos.get("predeterminada"):
+        correr(["lpadmin", "-d", cola])
+    print("LAZARO-IMPRESORAS-CONTROLADOR %s" % desc, flush=True)
+    print("LAZARO-IMPRESORAS-CANDIDATOS %d" % len(candidatos), flush=True)
+    print("LAZARO-IMPRESORAS-COLA %s" % cola, flush=True)
+    registrar("Lista: %s con %s" % (cola, ppd))
+    return 0
+
+
+ACCIONES = {
+    "predeterminada": lambda c: [["lpadmin", "-d", c]],
+    "cancelar": lambda c: [["cancel", "-a", c]],
+    "pausar": lambda c: [["cupsdisable", c]],
+    "reanudar": lambda c: [["cupsenable", c], ["cupsaccept", c]],
+    "quitar": lambda c: [["lpadmin", "-x", c]],
+}
+
+
+def gestionar(accion, cola):
+    """Las acciones de "Mis impresoras". Devuelve (código, mensaje)."""
+    if accion not in ACCIONES or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", cola or ""):
+        return 2, "acción o impresora no válida"
+    salida = ""
+    for orden in ACCIONES[accion](cola):
+        rc, o, e = correr(orden)
+        salida += o + e
+        if rc != 0:
+            return rc, salida
+    registrar("%s %s" % (accion, cola))
+    return 0, salida
+
+
+def raiz(argv):
+    if os.geteuid() != 0 and os.environ.get("LAZARO_IMPRESORAS_PATH") is None:
+        print("Hace falta ser administrador", file=sys.stderr)
+        return 1
+    if len(argv) >= 2 and argv[0] == "--idioma" and re.fullmatch(r"[A-Za-z_]{1,10}(\.[A-Za-z0-9-]+)?", argv[1]):
+        os.environ["LANG"] = argv[1]
+        argv = argv[2:]
+    # pkexec borra el entorno: la variable solo sirve en las pruebas.
+    os.environ["PATH"] = os.environ.get("LAZARO_IMPRESORAS_PATH") or \
+        "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    if len(argv) == 2 and argv[0] == "configurar":
+        try:
+            datos = json.loads(argv[1])
+        except ValueError:
+            return 2
+        return raiz_configurar(datos if isinstance(datos, dict) else {})
+    if len(argv) == 3 and argv[0] == "gestionar":
+        rc, sal = gestionar(argv[1], argv[2])
+        detalle(sal)
+        return rc
+    print("Uso: lazaro-impresoras --raiz [--idioma L] configurar JSON | gestionar ACCION COLA", file=sys.stderr)
+    return 2
+
+
+def orden_raiz(argumentos):
+    if os.environ.get("LAZARO_IMPRESORAS_ORDEN"):
+        return shlex.split(os.environ["LAZARO_IMPRESORAS_ORDEN"]) + argumentos
+    idioma = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "es"
+    return ["pkexec", os.path.realpath(__file__), "--raiz", "--idioma", idioma] + argumentos
+
+
+# --- Ventana -------------------------------------------------------------
+
+def comprobar():
+    problemas = []
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gtk  # noqa: F401
+    except (ImportError, ValueError) as e:
+        problemas.append("Python no encuentra GTK 3: %s" % e)
+    n = len(leer_catalogo())
+    if n == 0:
+        problemas.append("falta el catálogo de impresoras: " + CATALOGO)
+    for p in problemas:
+        print(p, file=sys.stderr)
+    print("impresoras: %s (%d modelos en el catálogo)" % ("listo" if not problemas else "%d problemas" % len(problemas), n))
+    return 1 if problemas else 0
+
+
+SEMAFORO = {
+    "total": ("●", "#2e7d32", lambda: _("Totalmente compatible"),
+              lambda: _("Tiene controlador propio en Lázaro: imprime con todas sus funciones.")),
+    "basico": ("●", "#e6a100", lambda: _("Compatible básica"),
+               lambda: _("Imprime con un controlador general: puede que falten funciones avanzadas "
+                         "(niveles de tinta, algunas calidades).")),
+    "atencion": ("●", "#c62828", lambda: _("Requiere atención especial"),
+                 lambda: _("El fabricante solo ofrece un controlador cerrado que no funciona en "
+                           "Lázaro. Si la impresora tiene wifi, conéctala a la red: muchas "
+                           "imprimen sin controlador (AirPrint o Mopria).")),
+}
+
+
+def ventana_principal(agregar=False):
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf, Gio, GLib, Gtk, Pango
+
+    catalogo = leer_catalogo()
+    estado = {"eleccion": None, "detectadas": [], "candidatos": 0, "cola": "", "proc": None}
+
+    def etiqueta(texto, clases=(), **props):
+        e = Gtk.Label(label=texto, xalign=0, wrap=True, **props)
+        e.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        for c in clases:
+            e.get_style_context().add_class(c)
+        return e
+
+    def icono(nombres, tamano):
+        # Como en la Bienvenida: se carga aquí, no lo deja a GTK (con muy
+        # poca memoria, un icono roto cerraría el programa entero).
+        tema = Gtk.IconTheme.get_default()
+        img = Gtk.Image()
+        img.set_size_request(tamano, tamano)
+        for n in list(nombres) + ["printer", "application-x-executable"]:
+            if not tema.has_icon(n):
+                continue
+            try:
+                pb = tema.load_icon(n, tamano, Gtk.IconLookupFlags.FORCE_SIZE)
+            except GLib.Error:
+                continue
+            if pb is not None:
+                img.set_from_pixbuf(pb)
+                break
+        return img
+
+    def boton(texto, sugerido=False, al_pulsar=None, *datos):
+        b = Gtk.Button(label=texto)
+        if sugerido:
+            b.get_style_context().add_class("suggested-action")
+        if al_pulsar:
+            b.connect("clicked", lambda *_a: al_pulsar(*datos))
+        return b
+
+    def limpiar(caja):
+        for h in caja.get_children():
+            caja.remove(h)
+            h.destroy()
+
+    def semaforo(nivel):
+        s = SEMAFORO.get(nivel, SEMAFORO["basico"])
+        e = Gtk.Label(xalign=0)
+        e.set_markup("<span foreground='%s'>%s</span> %s" % (s[1], s[0], GLib.markup_escape_text(s[2]())))
+        return e
+
+    def al_activar(app):
+        if app.get_windows():
+            app.get_windows()[0].present()
+            return
+        v = Gtk.ApplicationWindow(application=app, title=_("Impresoras"))
+        v.set_default_size(720, 560)
+        v.set_position(Gtk.WindowPosition.CENTER)
+        v.set_icon_name("printer")
+
+        raizc = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=20,
+                        margin_start=24, margin_end=24)
+        cab = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        for logo in LOGOS:
+            if os.path.isfile(logo):
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_size(logo, 56, 56)
+                    cab.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+                except GLib.Error:
+                    pass
+                break
+        textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        titulo = Gtk.Label(xalign=0)
+        subtitulo = etiqueta("", ("dim-label",))
+        textos.pack_start(titulo, False, False, 0)
+        textos.pack_start(subtitulo, False, False, 0)
+        cab.pack_start(textos, True, True, 0)
+        raizc.pack_start(cab, False, False, 0)
+
+        pila = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        raizc.pack_start(pila, True, True, 0)
+        v.add(raizc)
+
+        def encabezado(t, s=""):
+            titulo.set_markup("<span size='x-large' weight='bold'>%s</span>" % GLib.markup_escape_text(t))
+            subtitulo.set_text(s)
+
+        def pagina(nombre):
+            caja = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            pila.add_named(caja, nombre)
+            return caja
+
+        def ir(nombre):
+            pila.set_visible_child_name(nombre)
+
+        def aviso(texto, tipo=Gtk.MessageType.INFO, secundario=""):
+            d = Gtk.MessageDialog(transient_for=v, modal=True, message_type=tipo,
+                                  buttons=Gtk.ButtonsType.OK, text=texto)
+            if secundario:
+                d.format_secondary_text(secundario)
+            d.run()
+            d.destroy()
+
+        def pregunta(texto, secundario="", si=None):
+            d = Gtk.MessageDialog(transient_for=v, modal=True, message_type=Gtk.MessageType.QUESTION,
+                                  buttons=Gtk.ButtonsType.NONE, text=texto)
+            if secundario:
+                d.format_secondary_text(secundario)
+            d.add_button(_("Cancelar"), Gtk.ResponseType.CANCEL)
+            d.add_button(si or _("Aceptar"), Gtk.ResponseType.OK)
+            r = d.run()
+            d.destroy()
+            return r == Gtk.ResponseType.OK
+
+        # --- Mis impresoras ---------------------------------------------
+        p_mis = pagina("mis")
+        lista_mis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        rollo = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        rollo.add(lista_mis)
+        p_mis.pack_start(rollo, True, True, 0)
+        barra_mis = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        barra_mis.pack_end(boton(_("Cerrar"), False, app.quit), False, False, 0)
+        barra_mis.pack_end(boton(_("Agregar impresora"), True, lambda: abrir_agregar()), False, False, 0)
+        if any(os.access(os.path.join(d, CONFIG_AVANZADA), os.X_OK) for d in os.environ.get("PATH", "").split(":")):
+            b_av = boton(_("Opciones avanzadas"), False,
+                         lambda: subprocess.Popen([CONFIG_AVANZADA], start_new_session=True))
+            b_av.set_tooltip_text(_("Abre la configuración de impresión completa (para quien sabe)."))
+            barra_mis.pack_start(b_av, False, False, 0)
+        p_mis.pack_end(barra_mis, False, False, 0)
+        firma_mis = {"t": None}
+
+        def accion(accion_, cola, confirmar=None):
+            if confirmar and not pregunta(confirmar[0], confirmar[1], confirmar[2]):
+                return
+            rc, sal = gestionar(accion_, cola)
+            if rc != 0:
+                # Sin permiso todavía (grupo lpadmin): como administrador.
+                try:
+                    p = subprocess.run(orden_raiz(["gestionar", accion_, cola]),
+                                       capture_output=True, text=True, timeout=120)
+                    rc, sal = p.returncode, p.stdout + p.stderr
+                except (OSError, subprocess.SubprocessError) as e:
+                    rc, sal = 1, str(e)
+            if rc not in (0, 126, 127):
+                aviso(_("No se pudo hacer."), Gtk.MessageType.ERROR, sal.strip()[-400:])
+            refrescar(True)
+
+        def pagina_de_prueba(cola):
+            archivo = PAGINA_PRUEBA if os.path.isfile(PAGINA_PRUEBA) else None
+            if not archivo:
+                archivo = os.path.join(GLib.get_tmp_dir(), "lazaro-prueba.txt")
+                with open(archivo, "w", encoding="utf-8") as f:
+                    f.write("Lázaro Linux\n\n" + _("Página de prueba") + "\n")
+            rc, _o, e = correr(["lp", "-d", cola, "-t", _("Página de prueba"), archivo], 30)
+            if rc != 0:
+                aviso(_("No se pudo enviar la página de prueba."), Gtk.MessageType.ERROR, e.strip())
+            return rc == 0
+
+        def fila(i):
+            marco = Gtk.Frame()
+            caja = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=10)
+            arriba = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            arriba.pack_start(icono(["printer", "printer-network", "document-print"], 40), False, False, 0)
+            t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            n = Gtk.Label(xalign=0)
+            nombre = i["descripcion"] or i["cola"]
+            n.set_markup("<b>%s</b>%s" % (GLib.markup_escape_text(nombre),
+                                         ("  ★ " + GLib.markup_escape_text(_("Predeterminada"))) if i["predeterminada"] else ""))
+            t.pack_start(n, False, False, 0)
+            t.pack_start(etiqueta(estado_en_palabras(i), ("dim-label",)), False, False, 0)
+            arriba.pack_start(t, True, True, 0)
+            caja.pack_start(arriba, False, False, 0)
+            bot = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=6,
+                              column_spacing=6, row_spacing=6)
+            c = i["cola"]
+            bot.add(boton(_("Página de prueba"), False, pagina_de_prueba, c))
+            if i["pausada"]:
+                bot.add(boton(_("Reanudar"), True, accion, "reanudar", c))
+            else:
+                bot.add(boton(_("Pausar"), False, accion, "pausar", c))
+            if i["trabajos"]:
+                bot.add(boton(_("Cancelar trabajos (%s)") % i["trabajos"], False, accion, "cancelar", c,
+                              (_("¿Cancelar todo lo que espera para imprimir?"),
+                               _("Se borran los trabajos pendientes de esta impresora. Los documentos no se pierden: puedes volver a imprimirlos."),
+                               _("Cancelar trabajos"))))
+            if not i["predeterminada"]:
+                bot.add(boton(_("Usar como predeterminada"), False, accion, "predeterminada", c))
+            bot.add(boton(_("Quitar"), False, accion, "quitar", c,
+                          (_("¿Quitar %s?") % nombre,
+                           _("Deja de aparecer al imprimir. Puedes volver a agregarla cuando quieras."),
+                           _("Quitar"))))
+            for h in bot.get_children():
+                h.set_can_focus(False)
+            caja.pack_start(bot, False, False, 0)
+            marco.add(caja)
+            return marco
+
+        def refrescar(forzar=False):
+            if pila.get_visible_child_name() != "mis" and not forzar:
+                return True
+            imps = impresoras_configuradas()
+            firma = json.dumps(imps, sort_keys=True)
+            if firma == firma_mis["t"] and not forzar:
+                return True
+            firma_mis["t"] = firma
+            limpiar(lista_mis)
+            if not imps:
+                vacio = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, valign=Gtk.Align.CENTER,
+                                vexpand=True)
+                vacio.pack_start(icono(["printer"], 64), False, False, 0)
+                vacio.pack_start(Gtk.Label(label=_("Todavía no hay impresoras en este equipo.")), False, False, 0)
+                vacio.pack_start(etiqueta(_("Conecta y enciende la impresora, y pulsa «Agregar impresora»."),
+                                          ("dim-label",), justify=Gtk.Justification.CENTER, xalign=0.5),
+                                 False, False, 0)
+                lista_mis.pack_start(vacio, True, True, 0)
+            for i in imps:
+                lista_mis.pack_start(fila(i), False, False, 0)
+            lista_mis.show_all()
+            return True
+
+        def abrir_mis():
+            encabezado(_("Mis impresoras"), _("Las impresoras de este equipo y lo que están haciendo."))
+            ir("mis")
+            refrescar(True)
+
+        # --- Agregar: lo detectado, marcas y buscador -------------------
+        p_agr = pagina("agregar")
+        busy = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        giro = Gtk.Spinner()
+        busy.pack_start(giro, False, False, 0)
+        busy_txt = etiqueta(_("Buscando impresoras conectadas por USB y en tu red…"))
+        busy.pack_start(busy_txt, True, True, 0)
+        p_agr.pack_start(busy, False, False, 0)
+        detect = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        p_agr.pack_start(detect, False, False, 0)
+        p_agr.pack_start(Gtk.Separator(), False, False, 4)
+        p_agr.pack_start(etiqueta(_("¿No aparece? Elige la marca o escribe el modelo:")), False, False, 0)
+        marcas = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=5,
+                             min_children_per_line=3, column_spacing=6, row_spacing=6, homogeneous=True)
+        for m in MARCAS + [_("Otra marca")]:
+            marcas.add(boton(m, False, lambda mm: abrir_modelos(None if mm == _("Otra marca") else mm, ""), m))
+        for h in marcas.get_children():
+            h.set_can_focus(False)
+        p_agr.pack_start(marcas, False, False, 0)
+        fila_b = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        entrada_agr = Gtk.SearchEntry(placeholder_text=_("Modelo, por ejemplo: L3250 o DeskJet 2130"))
+        entrada_agr.connect("activate", lambda e: abrir_modelos(None, e.get_text()))
+        fila_b.pack_start(entrada_agr, True, True, 0)
+        fila_b.pack_start(boton(_("Buscar"), False, lambda: abrir_modelos(None, entrada_agr.get_text())), False, False, 0)
+        p_agr.pack_start(fila_b, False, False, 0)
+        donde = Gtk.LinkButton.new_with_label("about:blank", _("¿Dónde veo el modelo de mi impresora?"))
+        donde.set_halign(Gtk.Align.START)
+
+        def explicar_modelo(*_a):
+            aviso(_("¿Dónde veo el modelo de mi impresora?"), Gtk.MessageType.INFO,
+                  _("Casi siempre está escrito en el frente, cerca de los botones o arriba de la "
+                    "bandeja del papel (por ejemplo «EcoTank L3250» o «DeskJet 2130»). Si no, "
+                    "búscalo en la etiqueta de atrás o de abajo, junto a «Model» o «Modelo». "
+                    "Basta con las letras y números: L3250, 2130, HL-1210W."))
+            return True
+        donde.connect("activate-link", explicar_modelo)
+        p_agr.pack_start(donde, False, False, 0)
+        barra_agr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        barra_agr.pack_start(boton(_("Volver"), False, lambda: abrir_mis()), False, False, 0)
+        b_otra = boton(_("Buscar de nuevo"), False, lambda: detectar())
+        barra_agr.pack_end(b_otra, False, False, 0)
+        p_agr.pack_end(barra_agr, False, False, 0)
+
+        def eleccion_de_detectada(d):
+            e = {"conexion": d["conexion"], "marca": d.get("marca", ""), "modelo": d.get("modelo", ""),
+                 "serie": d.get("serie", ""), "uri": d.get("uri", ""), "uri_dnssd": d.get("uri_dnssd", ""),
+                 "sin_controlador": d.get("sin_controlador", False), "panel": d.get("panel", "")}
+            e["modelo_catalogo"] = modelo_de(catalogo, e["marca"], e["modelo"])
+            if e["modelo_catalogo"]:
+                e["marca"] = e["modelo_catalogo"]["marca"]
+            return e
+
+        def mostrar_detectadas(lista):
+            giro.stop()
+            limpiar(detect)
+            estado["detectadas"] = lista
+            if not lista:
+                busy_txt.set_text(_("No se encontró ninguna impresora. Revisa que esté encendida y "
+                                    "conectada (o en la misma red wifi), y pulsa «Buscar de nuevo»."))
+            else:
+                busy_txt.set_text(_("Impresoras encontradas:"))
+            for d in lista:
+                f = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+                f.pack_start(icono(["printer-network" if d["conexion"] == "red" else "printer"], 32), False, False, 0)
+                t = Gtk.Label(xalign=0)
+                via = _("por USB") if d["conexion"] == "usb" else _("en la red")
+                t.set_markup("<b>%s</b>\n<small>%s</small>" % (
+                    GLib.markup_escape_text(nombre_humano(d.get("marca", ""), d.get("modelo", "")) or d.get("nombre", "")),
+                    GLib.markup_escape_text(via)))
+                f.pack_start(t, True, True, 0)
+                f.pack_end(boton(_("Configurar esta impresora"), True,
+                                 lambda dd: confirmar(eleccion_de_detectada(dd)), d), False, False, 0)
+                detect.pack_start(f, False, False, 0)
+            detect.show_all()
+            b_otra.set_sensitive(True)
+            return False
+
+        def detectar():
+            b_otra.set_sensitive(False)
+            busy_txt.set_text(_("Buscando impresoras conectadas por USB y en tu red…"))
+            giro.start()
+            limpiar(detect)
+
+            def trabajo():
+                GLib.idle_add(mostrar_detectadas, detectar_usb() + detectar_red())
+            threading.Thread(target=trabajo, daemon=True).start()
+
+        def abrir_agregar():
+            encabezado(_("Agregar impresora"), _("Conecta la impresora y enciéndela. Lázaro la busca solo."))
+            ir("agregar")
+            detectar()
+
+        # --- Elegir el modelo -------------------------------------------
+        p_mod = pagina("modelos")
+        fila_m = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        entrada_mod = Gtk.SearchEntry(placeholder_text=_("Escribe el modelo (letras y números)"))
+        fila_m.pack_start(entrada_mod, True, True, 0)
+        p_mod.pack_start(fila_m, False, False, 0)
+        lista_mod = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        rollo_m = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        rollo_m.add(lista_mod)
+        p_mod.pack_start(rollo_m, True, True, 0)
+        nota_mod = etiqueta("", ("dim-label",))
+        p_mod.pack_start(nota_mod, False, False, 0)
+        barra_mod = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        barra_mod.pack_start(boton(_("Volver"), False, lambda: abrir_agregar_sin_buscar()), False, False, 0)
+        p_mod.pack_end(barra_mod, False, False, 0)
+        marca_mod = {"m": None}
+
+        def abrir_agregar_sin_buscar():
+            encabezado(_("Agregar impresora"), _("Conecta la impresora y enciéndela. Lázaro la busca solo."))
+            ir("agregar")
+
+        def mostrar_modelos(*_a):
+            limpiar(lista_mod)
+            texto = entrada_mod.get_text().strip()
+            m = marca_mod["m"]
+            if texto:
+                r = buscar(catalogo, texto, m, 80)
+            elif m:
+                r = [e for e in catalogo if e["marca"] == m][:400]
+            else:
+                r = []
+            for e in r:
+                f = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, margin=4)
+                t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                t.pack_start(Gtk.Label(label=nombre_humano(e["marca"], e["modelo"]), xalign=0), False, False, 0)
+                t.pack_start(semaforo(e["nivel"]), False, False, 0)
+                f.pack_start(t, True, True, 0)
+                f.pack_end(boton(_("Elegir"), False, lambda ee: elegir_conexion(ee), e), False, False, 0)
+                lista_mod.add(f)
+            if texto and not r:
+                nota_mod.set_text(_("No se encontró ese modelo. Revisa las letras y números, o prueba solo "
+                                    "con los números. Si es de red y de 2015 o más nueva, vuelve atrás: "
+                                    "probablemente aparece en «Impresoras encontradas» y funciona sin controlador."))
+            elif not catalogo:
+                nota_mod.set_text(_("Falta la lista de modelos. Actualiza el sistema y vuelve a intentar."))
+            else:
+                nota_mod.set_text(_("%s modelos encontrados.") % len(r) if r else "")
+            lista_mod.show_all()
+
+        entrada_mod.connect("search-changed", mostrar_modelos)
+
+        def abrir_modelos(marca, texto):
+            marca_mod["m"] = marca
+            encabezado(_("Elegir el modelo") if not marca else _("Impresoras %s") % marca,
+                       _("Escribe el modelo como aparece en la impresora."))
+            entrada_mod.set_text(texto or "")
+            ir("modelos")
+            mostrar_modelos()
+            entrada_mod.grab_focus()
+
+        # --- Cómo se conecta ---------------------------------------------
+        p_con = pagina("conexion")
+        r_usb = Gtk.RadioButton.new_with_label(None, _("Por cable USB"))
+        r_red = Gtk.RadioButton.new_with_label_from_widget(r_usb, _("Por wifi o cable de red"))
+        p_con.pack_start(r_usb, False, False, 0)
+        p_con.pack_start(r_red, False, False, 0)
+        caja_ip = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_start=28)
+        caja_ip.pack_start(etiqueta(_("Si apareció en la búsqueda, vuelve atrás y elígela allí. Si no, "
+                                      "escribe su dirección IP (la muestra la impresora en su pantalla o "
+                                      "en la hoja de configuración que imprime):"), ("dim-label",)), False, False, 0)
+        entrada_ip = Gtk.Entry(placeholder_text="192.168.1.50")
+        caja_ip.pack_start(entrada_ip, False, False, 0)
+        p_con.pack_start(caja_ip, False, False, 0)
+        r_red.connect("toggled", lambda r: caja_ip.set_sensitive(r.get_active()))
+        caja_ip.set_sensitive(False)
+        barra_con = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        barra_con.pack_start(boton(_("Volver"), False, lambda: ir("modelos")), False, False, 0)
+        p_con.pack_end(barra_con, False, False, 0)
+        b_seguir = boton(_("Continuar"), True, lambda: conexion_elegida())
+        barra_con.pack_end(b_seguir, False, False, 0)
+        con_mod = {"e": None}
+
+        def elegir_conexion(e):
+            con_mod["e"] = e
+            encabezado(nombre_humano(e["marca"], e["modelo"]), _("¿Cómo está conectada la impresora?"))
+            ir("conexion")
+
+        def conexion_elegida():
+            e = con_mod["e"]
+            el = {"marca": e["marca"], "modelo": e["modelo"], "modelo_catalogo": e}
+            if r_usb.get_active():
+                el["conexion"] = "usb"
+                usb = [d for d in detectar_usb()]
+                if len(usb) == 1:
+                    el["serie"] = usb[0].get("serie", "")
+            else:
+                ip = entrada_ip.get_text().strip()
+                if not re.fullmatch(r"[A-Za-z0-9.:-]{1,100}", ip):
+                    aviso(_("Escribe la dirección IP de la impresora."), Gtk.MessageType.WARNING)
+                    return
+                el["conexion"] = "ip"
+                el["ip"] = ip
+            confirmar(el)
+
+        # --- Confirmar ---------------------------------------------------
+        p_conf = pagina("confirmar")
+        conf_caja = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        p_conf.pack_start(conf_caja, True, True, 0)
+        barra_conf = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        barra_conf.pack_start(boton(_("Volver"), False, lambda: abrir_agregar_sin_buscar()), False, False, 0)
+        b_instalar = boton(_("Instalar"), True, lambda: empezar())
+        barra_conf.pack_end(b_instalar, False, False, 0)
+        b_reintentar = boton(_("Volver a revisar"), False, lambda: confirmar(estado["eleccion"]))
+        barra_conf.pack_end(b_reintentar, False, False, 0)
+        p_conf.pack_end(barra_conf, False, False, 0)
+
+        def confirmar(el):
+            estado["eleccion"] = el
+            mc = el.get("modelo_catalogo")
+            nombre = nombre_humano(el.get("marca", ""), mc["modelo"] if mc else el.get("modelo", ""))
+            el["nombre"] = nombre
+            encabezado(nombre, _("Revisa y pulsa «Instalar»."))
+            limpiar(conf_caja)
+            if el.get("sin_controlador"):
+                nivel = "total"
+                explicacion = _("Esta impresora imprime sin controlador (IPP Everywhere, AirPrint o "
+                                "Mopria): no hace falta descargar nada de la marca.")
+            elif mc:
+                nivel = mc["nivel"]
+                explicacion = SEMAFORO[nivel][3]()
+            else:
+                nivel = "basico"
+                explicacion = _("Este modelo no está en la lista de Lázaro: se probará con el controlador "
+                                "general de la marca. Si no imprime bien, se puede probar otro.")
+            conf_caja.pack_start(semaforo(nivel), False, False, 0)
+            conf_caja.pack_start(etiqueta(explicacion), False, False, 0)
+            via = {"usb": _("Conexión: cable USB"), "red": _("Conexión: red (wifi o cable)"),
+                   "ip": _("Conexión: red, dirección %s") % el.get("ip", "")}[el["conexion"]]
+            conf_caja.pack_start(etiqueta(via, ("dim-label",)), False, False, 0)
+            papel = papel_de_la_region()
+            el["papel"] = papel
+            conf_caja.pack_start(etiqueta(_("Papel: %s") % (_("Carta") if papel == "Letter" else "A4"),
+                                          ("dim-label",)), False, False, 0)
+            paquetes = paquetes_para(el)
+            el["paquetes"] = paquetes
+            falta = faltantes(paquetes)
+            ok = True
+            if falta:
+                mb = tamano_aproximado(falta)
+                if repos_usb():
+                    t = _("Se instala desde el USB de Lázaro.")
+                elif hay_internet():
+                    t = _("Se descargan unos %s MB de internet.") % max(mb, 1)
+                else:
+                    ok = False
+                    t = _("Hace falta internet: se descargan unos %s MB. Conéctate (o conecta el USB de "
+                          "Lázaro Completa) y pulsa «Volver a revisar».") % max(mb, 1)
+                conf_caja.pack_start(etiqueta(t), False, False, 0)
+            conf_caja.pack_start(etiqueta(_("Se pedirá tu contraseña una sola vez."), ("dim-label",)), False, False, 0)
+            if el.get("panel"):
+                b = Gtk.LinkButton.new_with_label(el["panel"], _("Abrir el panel de la impresora"))
+                b.set_halign(Gtk.Align.START)
+                conf_caja.pack_start(b, False, False, 0)
+            conf_caja.show_all()
+            b_instalar.set_sensitive(ok and (nivel != "atencion" or bool(mc and len(mc["alternativas"]) > 1)))
+            b_reintentar.set_visible(not ok)
+            estado["intento"] = 0
+            ir("confirmar")
+
+        # --- Progreso ----------------------------------------------------
+        p_prog = pagina("progreso")
+        prog_paso = etiqueta("")
+        p_prog.pack_start(prog_paso, False, False, 0)
+        prog_barra = Gtk.ProgressBar()
+        p_prog.pack_start(prog_barra, False, False, 0)
+        prog_msg = etiqueta("")
+        p_prog.pack_start(prog_msg, False, False, 0)
+        detalles = Gtk.Expander(label=_("Ver detalles"))
+        texto = Gtk.TextView(editable=False, cursor_visible=False, monospace=True,
+                             wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=8, right_margin=8)
+        rollo_t = Gtk.ScrolledWindow(min_content_height=160, shadow_type=Gtk.ShadowType.IN)
+        rollo_t.add(texto)
+        detalles.add(rollo_t)
+        p_prog.pack_start(detalles, True, True, 0)
+        barra_prog = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        p_prog.pack_end(barra_prog, False, False, 0)
+        b_prueba = boton(_("Imprimir página de prueba"), True, lambda: probar())
+        b_salio = boton(_("Sí, salió bien"), True, lambda: abrir_mis())
+        b_no_salio = boton(_("No salió bien"), False, lambda: no_salio())
+        b_listo = boton(_("Ir a Mis impresoras"), False, lambda: abrir_mis())
+        b_volver_p = boton(_("Volver"), False, lambda: confirmar(estado["eleccion"]))
+        for b in (b_volver_p, b_listo, b_no_salio, b_salio, b_prueba):
+            b.set_no_show_all(True)
+            barra_prog.pack_end(b, False, False, 0)
+
+        def botones_prog(*visibles):
+            for b in (b_prueba, b_salio, b_no_salio, b_listo, b_volver_p):
+                b.set_visible(b in visibles)
+
+        def agregar_texto(t):
+            buf = texto.get_buffer()
+            buf.insert(buf.get_end_iter(), t + "\n")
+            GLib.idle_add(lambda: texto.scroll_to_iter(buf.get_end_iter(), 0, False, 0, 1) and False)
+
+        def pulso():
+            if estado.get("trabajando"):
+                prog_barra.pulse()
+                return True
+            return False
+
+        def linea_de_raiz(linea):
+            linea = linea.rstrip("\n")
+            if linea.startswith("# "):
+                prog_paso.set_text(linea[2:])
+            elif linea.startswith("LAZARO-IMPRESORAS-COLA "):
+                estado["cola"] = linea.split(" ", 1)[1].strip()
+            elif linea.startswith("LAZARO-IMPRESORAS-CANDIDATOS "):
+                try:
+                    estado["candidatos"] = int(linea.split()[1])
+                except ValueError:
+                    pass
+            elif linea.startswith("LAZARO-IMPRESORAS-CONTROLADOR "):
+                estado["controlador"] = linea.split(" ", 1)[1]
+            agregar_texto(linea)
+            return False
+
+        def terminado(rc):
+            estado["trabajando"] = False
+            prog_barra.set_fraction(1.0 if rc == 0 else 0.0)
+            el = estado["eleccion"]
+            if rc == 0 and estado["cola"]:
+                encabezado(el["nombre"], estado.get("controlador", ""))
+                prog_paso.set_markup("<b>%s</b>" % GLib.markup_escape_text(_("¡La impresora quedó lista!")))
+                prog_msg.set_text(_("Imprime una página de prueba para comprobar que todo sale bien."))
+                botones_prog(b_prueba, b_listo)
+            elif rc in (126, 127):
+                encabezado(el["nombre"], "")
+                prog_paso.set_text(_("No se instaló: no se aceptó la contraseña."))
+                prog_msg.set_text("")
+                botones_prog(b_volver_p)
+            else:
+                encabezado(el["nombre"], "")
+                prog_paso.set_text(_("No se pudo configurar la impresora."))
+                quedan = estado["intento"] + 1 < estado.get("candidatos", 0)
+                prog_msg.set_text(_("Revisa la conexión a internet y que la impresora esté encendida. "
+                                    "Los detalles quedaron en %s.") % LOG +
+                                  ("\n" + _("Se puede probar con otro controlador.") if quedan else ""))
+                detalles.set_expanded(True)
+                if quedan:
+                    b_no_salio.set_label(_("Probar otro controlador"))
+                    botones_prog(b_volver_p, b_no_salio)
+                else:
+                    botones_prog(b_volver_p)
+            return False
+
+        def empezar():
+            el = estado["eleccion"]
+            mc = el.get("modelo_catalogo")
+            existentes = [i["cola"] for i in impresoras_configuradas()]
+            if not estado.get("cola_intento"):
+                estado["cola_intento"] = nombre_de_cola(el["nombre"], existentes)
+            datos = {
+                "conexion": el["conexion"], "marca": el.get("marca", ""),
+                "modelo": mc["modelo"] if mc else el.get("modelo", ""),
+                "serie": el.get("serie", ""), "uri": el.get("uri", ""), "uri_dnssd": el.get("uri_dnssd", ""),
+                "ip": el.get("ip", ""), "paquetes": el["paquetes"], "nombre": el["nombre"],
+                "cola": estado["cola_intento"], "usuario": os.environ.get("USER") or os.environ.get("LOGNAME") or "",
+                "papel": el.get("papel", "A4"), "sin_controlador": bool(el.get("sin_controlador")),
+                "alternativas": mc["alternativas"] if mc else [],
+                "laser": "laser" in (mc["modelo"] if mc else el.get("modelo", "")).lower() or
+                         el.get("marca") in ("Brother", "Samsung", "Xerox", "Kyocera", "Ricoh", "Lexmark"),
+                "intento": estado.get("intento", 0),
+            }
+            if el.get("sin_controlador") and estado.get("intento", 0) == 0:
+                datos["controlador"] = "everywhere"
+            try:
+                import pwd
+                datos["usuario"] = pwd.getpwuid(os.getuid()).pw_name
+            except (ImportError, KeyError):
+                pass
+            texto.get_buffer().set_text("")
+            prog_msg.set_text("")
+            prog_paso.set_text(_("Escribe tu contraseña en la ventana que aparece…"))
+            prog_barra.set_fraction(0)
+            botones_prog()
+            encabezado(el["nombre"], _("Instalando…"))
+            ir("progreso")
+            estado["trabajando"] = True
+            estado["cola"] = ""
+            GLib.timeout_add(120, pulso)
+
+            def trabajo():
+                try:
+                    p = subprocess.Popen(orden_raiz(["configurar", json.dumps(datos, ensure_ascii=False)]),
+                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                         stdin=subprocess.DEVNULL)
+                except OSError as e:
+                    GLib.idle_add(linea_de_raiz, str(e))
+                    GLib.idle_add(terminado, 1)
+                    return
+                for linea in p.stdout:
+                    GLib.idle_add(linea_de_raiz, linea)
+                GLib.idle_add(terminado, p.wait())
+            threading.Thread(target=trabajo, daemon=True).start()
+
+        def probar():
+            if estado["cola"] and pagina_de_prueba(estado["cola"]):
+                prog_paso.set_markup("<b>%s</b>" % GLib.markup_escape_text(_("¿Salió bien la hoja?")))
+                prog_msg.set_text(_("Espera un momento a que la impresora termine. Si salió en blanco, "
+                                    "con símbolos raros o no salió nada, pulsa «No salió bien»: se prueba "
+                                    "con otro controlador."))
+                b_no_salio.set_label(_("No salió bien"))
+                botones_prog(b_no_salio, b_salio)
+
+        def no_salio():
+            if estado["intento"] + 1 < estado.get("candidatos", 0):
+                estado["intento"] += 1
+                empezar()
+                return
+            aviso(_("No quedan más controladores para probar."), Gtk.MessageType.WARNING,
+                  _("Revisa que tenga papel y tinta, y que no esté en pausa. Si sigue sin imprimir, "
+                    "usa «Diagnóstico» en la Bienvenida y pide ayuda: el informe incluye lo que "
+                    "hizo esta herramienta."))
+            abrir_mis()
+
+        GLib.timeout_add_seconds(3, refrescar)
+        v.show_all()
+        if agregar:
+            abrir_agregar()
+        else:
+            abrir_mis()
+
+    app = Gtk.Application(application_id=ID_APP, flags=Gio.ApplicationFlags.FLAGS_NONE)
+    app.connect("activate", al_activar)
+    return app.run([sys.argv[0]])
+
+
+def main(argv):
+    orden = argv[1] if len(argv) > 1 else ""
+    if orden == "--raiz":
+        return raiz(argv[2:])
+    if orden == "--comprobar":
+        return comprobar()
+    if orden == "--buscar" and len(argv) >= 3:
+        for e in buscar(leer_catalogo(), argv[2], argv[3] if len(argv) > 3 else None, 20):
+            print("%s\t%s\t%s\t%s" % (e["marca"], e["modelo"], e["nivel"],
+                                      " ".join(p for p, _k in e["alternativas"])))
+        return 0
+    if orden == "--detectar":
+        for d in detectar_usb() + detectar_red():
+            print("%s\t%s\t%s\t%s" % (d["conexion"], d.get("marca", ""), d.get("modelo", ""),
+                                      d.get("uri", "")))
+        return 0
+    if orden == "--lista":
+        for i in impresoras_configuradas():
+            print("%s\t%s\t%s" % (i["cola"], i["descripcion"], estado_en_palabras(i)))
+        return 0
+    if orden not in ("", "--agregar"):
+        print("Uso: lazaro-impresoras [--agregar | --comprobar | --buscar TEXTO [MARCA] | "
+              "--detectar | --lista]", file=sys.stderr)
+        return 2
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+    except (ImportError, ValueError):
+        print("Falta GTK 3 para Python (py3-gobject3)", file=sys.stderr)
+        return 1
+    return ventana_principal(orden == "--agregar")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

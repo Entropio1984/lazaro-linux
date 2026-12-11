@@ -72,6 +72,12 @@ imprimir.
   Flathub con miles de programas, y puedes elegir de entrada OnlyOffice
   o Brave. Google Chrome se instala después, con un clic, desde la
   Bienvenida.
+- **Impresoras sin complicaciones.** Con
+  [Lázaro Impresoras](#impresoras-agregar-la-impresora-sin-terminal)
+  conectas la impresora, pulsas un botón y queda lista: busca sola las
+  de USB y wifi, instala el controlador, imprime una hoja de prueba y,
+  si no sale bien, prueba otro. También destraba la impresora en pausa
+  o con trabajos atascados.
 - **Tus nubes como carpetas.** Con
   [Lázaro Nubes](#lázaro-nubes-google-drive-onedrive-y-dropbox), tus
   archivos de Google Drive, OneDrive o Dropbox aparecen como una carpeta
@@ -1072,6 +1078,83 @@ doas apk upgrade                        # instalarlo (lo mismo que el aviso de a
 doas lazaro-repositorio --desactivar    # dejar de recibirlas (lo instalado se queda)
 ```
 
+### Impresoras: agregar la impresora sin terminal
+
+**Lázaro Impresoras** agrega la impresora en pocos clics, sin la página
+de CUPS (`localhost:631`) ni la terminal. Está en la Bienvenida (botón
+**Impresoras**, también en la página de Inicio) y en el menú de
+aplicaciones como **Impresoras**.
+
+<img src="docs/imagenes/impresoras-agregar.png" alt="Ventana Agregar impresora: una Epson L3250 encontrada por USB, botones de marcas y un buscador de modelos" width="480">
+
+**Paso a paso:**
+
+1. Conecta la impresora (cable USB, o a la misma red wifi que el equipo)
+   y enciéndela.
+2. Abre **Impresoras** y pulsa **Agregar impresora**. Lázaro busca solo
+   las impresoras por USB y en la red; pulsa **Configurar esta
+   impresora** junto a la tuya.
+3. ¿No aparece? Pulsa su **marca** (HP, Epson, Brother, Canon...) y
+   escribe el **modelo** como está en el frente de la impresora: no
+   importan los espacios ni las mayúsculas (`L 3250`, `EcoTank L3250` y
+   `l3250` encuentran lo mismo). Después elige si está por cable USB o
+   por wifi (con su dirección IP, si el router no deja encontrarla).
+4. Antes de instalar, un **semáforo** dice qué esperar:
+   - 🟢 **Totalmente compatible**: tiene controlador propio, o imprime
+     sin controlador (las de red de 2015 en adelante, con IPP Everywhere,
+     AirPrint o Mopria).
+   - 🟡 **Compatible básica**: imprime con un controlador general
+     (Gutenprint); puede que falten funciones avanzadas.
+   - 🔴 **Requiere atención especial**: el fabricante solo tiene un
+     controlador cerrado que no funciona en Lázaro (algunas HP que piden
+     el "plugin" de HP). Si la impresora tiene wifi, conectarla a la red
+     suele solucionarlo.
+5. Pulsa **Instalar** y escribe tu contraseña (**una sola vez**). Lázaro
+   instala CUPS y el controlador, enciende el servicio de impresión, le
+   da a tu usuario permiso para manejar impresoras, crea la impresora
+   con un nombre claro (por ejemplo "Epson L3250"), con papel **Carta**
+   en América (A4 en Brasil, Argentina, España y el resto) y la deja
+   como **predeterminada** si no había otra.
+6. Pulsa **Imprimir página de prueba**. Si la hoja salió en blanco, con
+   símbolos raros o no salió, pulsa **No salió bien**: Lázaro prueba
+   solo con otro controlador, sin empezar de cero.
+
+**Mis impresoras** es la pantalla principal: muestra cada impresora y
+qué está haciendo en palabras simples (*Lista*, *Sin papel*, *Apagada o
+desconectada*, *En pausa*, *Imprimiendo*) y tiene un botón para cada
+problema de todos los días: **Reanudar** (la impresora que "quedó en
+pausa y ya no imprime nada"), **Cancelar trabajos** (trabajos
+atascados), **Usar como predeterminada**, **Página de prueba** y
+**Quitar**. **Opciones avanzadas** abre la configuración de impresión
+completa (`system-config-printer`) para quien la necesite.
+
+<img src="docs/imagenes/impresoras.png" alt="Mis impresoras: una Epson lista y predeterminada, y una HP en pausa con dos trabajos y el botón Reanudar" width="480">
+
+**Sin internet:** si ya está todo instalado, no descarga nada. Si falta
+algo, avisa cuántos MB va a bajar; con el USB de **Lázaro Completa**
+conectado, instala desde el USB (trae los controladores de todas las
+marcas). Funciona igual en Lázaro de 32 y de 64 bits.
+
+**La lista de modelos** (unas miles de impresoras) se arma al compilar
+Lázaro con los modelos que traen los controladores de Alpine: hplip
+(HP), epson-inkjet-printer-escpr (Epson), brlaser (Brother), splix
+(Samsung, Xerox) y Gutenprint (Canon, Epson y muchas más). Llega a los
+equipos ya instalados con el botón **Actualizar**, junto con la
+herramienta.
+
+Si algo falla, el informe del
+[Diagnóstico](#diagnóstico-pedir-ayuda) incluye las impresoras
+(`lpstat -t`), su controlador, lo que hizo esta herramienta
+(`/var/log/lazaro-impresoras.log`) y los errores de CUPS.
+
+**Con la terminal:**
+
+```sh
+lazaro-impresoras --detectar          # impresoras por USB y en la red
+lazaro-impresoras --buscar "l3250"    # busca un modelo en la lista
+lazaro-impresoras --lista             # impresoras configuradas y su estado
+```
+
 ### Controladores: lo que le falta al hardware
 
 Un **controlador** es lo que el sistema necesita para usar una pieza
@@ -1390,6 +1473,11 @@ aplicar y deshacer dejen GRUB como estaba); en las instalaciones de QEMU
 se comprueba además que el sistema arranca con `preempt=full` y con la
 protección de memoria puesta. `pruebas/espejo.sh` prueba el Espejo más rápido con espejos de mentira
 (que solo cambie las líneas de Alpine y que vuelva atrás si falla).
+`pruebas/impresoras.sh` prueba Lázaro Impresoras sin impresoras de verdad (el
+buscador de modelos, la detección por USB y por la red, la elección del
+controlador y la parte de administrador con `lpadmin` y `apk` de
+mentira); dentro de Alpine arma además la lista de modelos con los
+controladores de verdad, en 64 y 32 bits.
 `pruebas/traducciones.sh` revisa que las
 traducciones de las herramientas estén completas y que los programas
 las encuentren según el idioma.

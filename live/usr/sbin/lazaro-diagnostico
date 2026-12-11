@@ -378,6 +378,15 @@ _ 'Reuniendo información... (suele tardar menos de un minuto)'; echo
 		fi
 	fi
 
+	seccion "Impresoras (CUPS y Lázaro Impresoras)"
+	# Las colas, sus controladores y el último error de CUPS. Las
+	# direcciones de red de las impresoras se dejan: dicen qué tipo de
+	# conexión usan.
+	corre lpstat -t
+	[ ! -d /etc/cups/ppd ] || { echo "--- controladores"; grep -H '^\*NickName' /etc/cups/ppd/*.ppd 2>/dev/null | head -n 20; }
+	archivo /var/log/lazaro-impresoras.log 60
+	errores /var/log/cups/error_log
+
 	seccion "Servicios (OpenRC)"
 	corre rc-status -a
 	corre rc-status --crashed

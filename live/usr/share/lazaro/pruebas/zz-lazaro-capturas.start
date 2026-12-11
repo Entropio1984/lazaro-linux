@@ -108,7 +108,11 @@ capturas() {
 	chmod 755 /tmp/lazaro-act-captura
 	foto actualizar 25 /tmp/lazaro-act-captura
 	pkill -u prueba -f 'lazaro-actualizador|lazaro-act-' 2>/dev/null || true
-	foto impresoras 15 system-config-printer
+	# Lázaro Impresoras: "Mis impresoras" y "Agregar impresora" (busca y
+	# no encuentra ninguna: en la máquina virtual no hay impresora).
+	foto impresoras 15 /usr/local/sbin/lazaro-impresoras
+	foto impresoras-agregar 20 /usr/local/sbin/lazaro-impresoras --agregar
+	foto impresoras-avanzado 15 system-config-printer
 	foto gestor-configuracion 10 xfce4-settings-manager
 	foto youtube-ligero 20 gtk-pipe-viewer
 	f_esc=si foto vlc 15 vlc

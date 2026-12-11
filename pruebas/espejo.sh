@@ -235,7 +235,7 @@ python3 "$PROG" --otra > /dev/null 2> "$TMP/otra.txt" || rc=$?
 es "una orden desconocida se rechaza" '[ "$rc" = 2 ] && grep -q "^Uso: lazaro-espejo" "$TMP/otra.txt"'
 
 # El programa llega a los equipos instalados (paquete e instalador).
-es "va en lazaro-herramientas" 'grep -q "lazaro-espejo; do" "$DIR/repo/herramientas.sh"'
+es "va en lazaro-herramientas" 'grep -qE "lazaro-espejo( lazaro-[a-z-]+)*; do" "$DIR/repo/herramientas.sh"'
 es "el instalador lo copia" 'grep -q "install -Dm755 /usr/sbin/lazaro-espejo" "$DIR/live/usr/sbin/lazaro-instalar"'
 
 echo

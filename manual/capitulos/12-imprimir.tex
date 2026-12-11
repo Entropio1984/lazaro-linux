@@ -5,33 +5,88 @@ Lázaro usa \termino{CUPS}, el sistema de impresión de Linux y de macOS
 los controladores de las marcas más comunes: HP, Epson, Brother, Samsung y
 Xerox.
 
-\section{Agregar la impresora}
+\section{Agregar la impresora}\label{sec:impresoras}
 
-\subsection{Por cable USB}
-Conéctala y enciéndela. En la mayoría de los casos se agrega sola en
-unos segundos. Para comprobarlo, imprime cualquier cosa: la impresora
-debe aparecer en la lista.
+Lázaro trae su propia herramienta, \emph{Impresoras}, para agregar la
+impresora sin escribir comandos. Se abre con el botón \menu{Impresoras}
+de la Bienvenida o desde \menu{Aplicaciones > Sistema > Impresoras}.
 
-\subsection{Por wifi o red}
-Las impresoras modernas que están en la misma red wifi se detectan solas
-y aparecen en la lista al imprimir. Si no aparece:
 \begin{pasos}
-  \item Abre \menu{Aplicaciones > Sistema > Configuración de impresión}.
-  \item Pulsa \menu{Añadir} y escribe tu contraseña.
-  \item Elige la impresora en la lista \emph{Impresora de red}. Si no
-        está, escribe la dirección IP que muestra la propia impresora en su
-        pantalla o en la hoja de configuración que imprime.
-  \item Elige la marca y el modelo, y pulsa \menu{Aplicar}.
-  \item Imprime una página de prueba.
+  \item Conecta la impresora (por cable USB, o a la misma red wifi que el
+        equipo) y enciéndela.
+  \item Abre \menu{Impresoras} y pulsa \menu{Agregar impresora}. Lázaro
+        busca solo las impresoras conectadas por USB y en la red.
+  \item Si aparece la tuya, pulsa \menu{Configurar esta impresora}.
+  \item Si no aparece, pulsa su marca y escribe el modelo como está en el
+        frente de la impresora (por ejemplo \texttt{L3250} o
+        \texttt{DeskJet 2130}). No importan los espacios ni las
+        mayúsculas. Después elige si está conectada por cable USB o por
+        wifi; si es por wifi y no apareció en la búsqueda, escribe su
+        dirección IP (la muestra la impresora en su pantalla o en la hoja
+        de configuración que imprime).
+  \item Revisa el semáforo y pulsa \menu{Instalar}. Escribe tu contraseña:
+        se pide una sola vez.
+  \item Cuando diga \enquote{¡La impresora quedó lista!}, pulsa
+        \menu{Imprimir página de prueba} y responde si la hoja salió bien.
 \end{pasos}
 
-\captura{impresoras}{La ventana de Configuración de impresión}
+\captura{impresoras-agregar}{Agregar impresora: lo que encontró y la
+búsqueda por marca y modelo}
+
+\subsection{El semáforo}
+Antes de instalar, la herramienta dice qué esperar de tu modelo:
+\begin{itemize}
+  \item \textbf{Totalmente compatible}: tiene controlador propio en Lázaro,
+        o es de red y moderna (de 2015 en adelante, más o menos) e imprime
+        sin controlador (IPP Everywhere, AirPrint o Mopria).
+  \item \textbf{Compatible básica}: imprime con un controlador general
+        (Gutenprint). Puede que falten funciones avanzadas, como ver los
+        niveles de tinta.
+  \item \textbf{Requiere atención especial}: el fabricante solo ofrece un
+        controlador cerrado que no funciona en Lázaro (pasa con algunas
+        HP láser antiguas). Si la impresora tiene wifi, conéctala a la
+        red: muchas imprimen así sin controlador.
+\end{itemize}
 
 \begin{consejo}
-Si conectas una impresora después de instalar y le falta su controlador,
-aparece el aviso \enquote{Falta algo para tu hardware}: pulsa
-\menu{Instalar} (sección~\ref{sec:controladores}). ¿Tu modelo funciona en
-Linux? La base de datos de OpenPrinting lo dice \cite{openprinting}.
+Si la hoja de prueba sale en blanco, con símbolos raros o no sale, pulsa
+\menu{No salió bien}: Lázaro prueba solo con otro controlador, sin
+empezar de cero.
+\end{consejo}
+
+\subsection{Sin internet}
+Si la impresora necesita un controlador que todavía no está en el equipo,
+hace falta internet (la herramienta avisa cuántos MB descarga). Con el
+USB de Lázaro Completa conectado, lo instala desde el USB, sin internet.
+
+\section{Mis impresoras}
+
+La pantalla principal de \menu{Impresoras} muestra cada impresora y qué
+está haciendo: \emph{Lista}, \emph{Sin papel}, \emph{Apagada o
+desconectada}, \emph{En pausa}, \emph{Imprimiendo}. Cada una tiene sus
+botones:
+\begin{itemize}
+  \item \menu{Reanudar}: para la impresora que quedó en pausa y ya no
+        imprime nada.
+  \item \menu{Cancelar trabajos}: borra los trabajos atascados. Los
+        documentos no se pierden; puedes volver a imprimirlos.
+  \item \menu{Usar como predeterminada}: la que sale elegida al imprimir.
+  \item \menu{Página de prueba} y \menu{Quitar}.
+\end{itemize}
+
+\captura{impresoras}{Mis impresoras}
+
+Para opciones que no están ahí (por ejemplo, compartir la impresora),
+\menu{Opciones avanzadas} abre la \emph{Configuración de impresión}
+completa.
+
+\captura{impresoras-avanzado}{La Configuración de impresión completa}
+
+\begin{consejo}
+¿Tu modelo funciona en Linux? La base de datos de OpenPrinting lo dice
+\cite{openprinting}. Si la impresora sigue sin imprimir, usa
+\menu{Diagnóstico} en la Bienvenida y pide ayuda: el informe incluye las
+impresoras y lo que hizo la herramienta.
 \end{consejo}
 
 \section{Imprimir}
@@ -57,7 +112,8 @@ impresoras multifunción en red.
   \item Pulsa \menu{Guardar}: elige PDF para documentos, JPG para fotos.
 \end{pasos}
 
-Las multifunción HP necesitan además su paquete \emph{hplip}, que Lázaro
-instala cuando detecta una impresora HP.
+Las multifunción HP necesitan además su paquete \emph{hplip}, que
+Lázaro instala al agregar una impresora HP con la herramienta
+\menu{Impresoras}.
 
 \fuentes

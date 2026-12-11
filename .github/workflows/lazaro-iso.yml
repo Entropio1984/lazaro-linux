@@ -551,7 +551,7 @@ jobs:
   graficas:
     name: Revisión de gráficas (simulada)
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       # Las pruebas con el busybox y el Python de Alpine usan la misma
@@ -588,6 +588,13 @@ jobs:
       # versión del equipo y que vuelva atrás si apk update falla.
       - run: sh pruebas/espejo.sh
       - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/espejo.sh'
+      # Lázaro Impresoras: buscador de modelos, detección, controladores y
+      # la parte de administrador con programas de mentira. Dentro de
+      # Alpine además arma el catálogo con los controladores de verdad
+      # (64 y 32 bits) y busca modelos conocidos en él.
+      - run: sh pruebas/impresoras.sh
+      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/impresoras.sh'
+      - run: docker run --rm --platform linux/386 -v "$PWD:/src:ro" -w /src "i386/alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/impresoras.sh'
       # Idioma de la sesión de prueba: qué traducciones se guardan de cada
       # paquete -lang (en Alpine, con uno de verdad) y lo que escribe el
       # selector de idioma y teclado de la Bienvenida.

@@ -30,7 +30,7 @@ mkdir -p "$TMP/bin" "$TMP/vacio"
 for p in python3 sh; do ln -s "$(command -v "$p")" "$TMP/vacio/$p"; done
 falsos="lazaro-abrir-instalador lazaro-manual alpine-update-root.sh lazaro-actualizador lazaro-controladores
 	lazaro-afinador lazaro-kernel lazaro-diagnostico lazaro-flatpak lazaro-nubes zenity xdg-open
-	gtk-pipe-viewer mpv resolucion-modo-seguro lazaro-espejo"
+	gtk-pipe-viewer mpv resolucion-modo-seguro lazaro-espejo lazaro-impresoras"
 for p in $falsos; do printf '#!/bin/sh\n' > "$TMP/bin/$p"; chmod +x "$TMP/bin/$p"; done
 
 correr() { # DONDE PATH ORDEN
@@ -49,6 +49,7 @@ es "instalado: se ve Aplicaciones de Flathub" 'grep -q "	Aplicaciones de Flathub
 es "instalado: se ve Nubes" 'grep -q "	Lázaro Nubes: Google Drive, OneDrive y Dropbox	visible	" "$TMP/inst.txt"'
 es "instalado: se ve el Diagnóstico" 'grep -q "	Diagnóstico	visible	" "$TMP/inst.txt"'
 es "instalado: se ve Espejo más rápido" 'grep -q "	Espejo más rápido	visible	" "$TMP/inst.txt"'
+es "instalado: se ve Impresoras" 'grep -q "	Impresoras	visible	" "$TMP/inst.txt"'
 es "instalado: no se ve Instalar Lázaro" 'grep -q "	Instalar Lázaro	oculta	" "$TMP/inst.txt"'
 # Sin tienda instalada (ni GNOME Software ni Discover), su botón no sale.
 es "instalado sin tienda: no se ve la Tienda" 'grep -q "	Tienda de aplicaciones	oculta	" "$TMP/inst.txt"'
