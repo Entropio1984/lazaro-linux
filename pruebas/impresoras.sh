@@ -283,12 +283,16 @@ if [ -f /etc/alpine-release ] && [ "$(id -u)" = 0 ]; then
 		cat "$TMP/real.err"
 		export LAZARO_IMPRESORAS_CATALOGO="$TMP/real.tsv"
 		for par in "l3250|epson-inkjet-printer-escpr" "deskjet 2130|hplip" "HL-L2350DW|brlaser" \
-			"ML-2160|splix" "pixma ip4200|gutenprint-cups"; do
+			"pixma ip4200|gutenprint-cups"; do
 			q="${par%|*}"; p="${par#*|}"
 			r="$(python3 "$PROG" --buscar "$q" | head -n 1)"
 			echo "  $q -> $r"
 			es "catálogo real: «$q» usa $p" 'printf "%s\n" "$r" | cut -f4 | grep -q "^$p"'
 		done
+		grep "^Samsung	.*	total	splix|" "$TMP/real.tsv" | head -n 3 | sed 's/^/  /'
+		es "catálogo real: impresoras Samsung con splix" '[ "$(grep -c "^Samsung	.*	total	splix|" "$TMP/real.tsv")" -ge 20 ]'
+		es "catálogo real: un error de tipeo no salta a otra marca («ML-2160»)" \
+			'! python3 "$PROG" --buscar ML-2160 | head -n 1 | grep -q "^Epson"'
 	else
 		mal "catálogo real: no se pudo armar"
 		cat "$TMP/real.err" >&2

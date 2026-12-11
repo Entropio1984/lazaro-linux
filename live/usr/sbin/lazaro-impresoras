@@ -170,7 +170,9 @@ def puntaje(consulta, modelo, marca=""):
         elif con_numero and len(f) >= 3 and f in mc:
             total += 2.5
         elif con_numero:
-            mejor = max([_parecido(f, x) for x in m] + [0])
+            # Un error de tipeo, no otra referencia: empiezan igual
+            # ("l3205" por "l3250" sí; "ml2160" por "l210" no).
+            mejor = max([_parecido(f, x) for x in m if x[:2] == f[:2]] + [0])
             if len(f) >= 4 and mejor >= 0.8:
                 total += 1.5
             else:
