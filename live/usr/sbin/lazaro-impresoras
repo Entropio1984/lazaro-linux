@@ -633,6 +633,9 @@ def elegir_controladores(lpinfo, alternativas, marca, modelo):
                 p = 2
             else:
                 p = 0
+            if p and "simplified" in desc.lower():
+                # Gutenprint: la versión simplificada (menos opciones raras).
+                p += 0.5
             if p > mejor_p:
                 mejor, mejor_p = (ppd, desc), p
         if mejor and mejor not in elegidos:

@@ -152,6 +152,7 @@ cat > "$TMP/lpinfo.txt" <<'EOF'
 everywhere IPP Everywhere
 gutenprint.5.3://escp2-l3250/expert Epson L3250 - CUPS+Gutenprint v5.3.5
 gutenprint.5.3://escp2-l3250/simple Epson L3250 - CUPS+Gutenprint v5.3.5 Simplified
+gutenprint/5.3/Global/stp-escp2-l3250.5.3.ppd.gz Epson L3250 - CUPS+Gutenprint v5.3.5
 epson-inkjet-printer-escpr/Epson-L3250_Series-epson-escpr-en.ppd Epson L3250 Series , Epson Inkjet Printer Driver (ESC/P-R) for Linux
 epson-inkjet-printer-escpr/Epson-L3210_Series-epson-escpr-en.ppd Epson L3210 Series , Epson Inkjet Printer Driver (ESC/P-R) for Linux
 drv:///hpcups.drv/hp-deskjet_2130_series.ppd HP Deskjet 2130 Series, hpcups 3.26.6
@@ -227,6 +228,9 @@ printf '*Manufacturer: "Epson"\n*ModelName: "Epson L3250 Series"\n*NickName: "Ep
 	| gzip > "$C/epson-inkjet-printer-escpr/usr/share/ppd/epson-inkjet-printer-escpr/Epson-L3250.ppd.gz"
 printf '#include <font.defs>\nManufacturer "Brother"\n{\n  ModelName "HL-1210W series"\n}\n' > "$C/brlaser/usr/share/cups/drv/brlaser.drv"
 printf '*Manufacturer: "Samsung"\n*ModelName: "Samsung ML-2160"\n*NickName: "Samsung ML-2160, SpliX V. 2.0.1"\n' > "$C/splix/usr/share/cups/model/samsung/ml2160.ppd"
+mkdir -p "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global"
+printf '*Manufacturer: "Canon"\n*ModelName: "Canon PIXMA iP4200"\n*NickName: "Canon PIXMA iP4200 - CUPS+Gutenprint v5.3.5 Simplified"\n' \
+	| gzip > "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-PIXMA-iP4200.5.3.sim.ppd.gz"
 cat > "$C/gutenprint.txt" <<'EOF'
 "gutenprint.5.3://escp2-l3250/expert" en "Epson" "Epson L3250 - CUPS+Gutenprint v5.3.5" ""
 "gutenprint.5.3://escp2-l3250/simple" en "Epson" "Epson L3250 - CUPS+Gutenprint v5.3.5 Simplified" ""
@@ -235,7 +239,7 @@ cat > "$C/gutenprint.txt" <<'EOF'
 EOF
 rc=0; LAZARO_CATALOGO_MINIMO=1 python3 "$DIR/perfil/catalogo-impresoras.py" "$C" > "$TMP/gen.tsv" 2> "$TMP/gen.err" || rc=$?
 cat "$TMP/gen.err" >&2
-es "catálogo: se arma" '[ "$rc" = 0 ] && [ "$(grep -vc "^#" "$TMP/gen.tsv")" = 6 ]'
+es "catálogo: se arma" '[ "$rc" = 0 ] && [ "$(grep -vc "^#" "$TMP/gen.tsv")" = 7 ]'
 es "catálogo: Epson con su controlador y Gutenprint de plan B" \
 	'grep -qx "Epson	Epson L3250 Series	total	epson-inkjet-printer-escpr|Epson L3250 Series;gutenprint-cups|Epson L3250	si	" "$TMP/gen.tsv"'
 es "catálogo: HP con escáner según hplip" 'grep -q "^HP	HP Deskjet 2130 Series	total	hplip|HP Deskjet 2130 Series	si" "$TMP/gen.tsv"'
@@ -244,6 +248,7 @@ es "catálogo: HP que pide el complemento cerrado pasa a Gutenprint" \
 es "catálogo: Brother (brlaser) y Samsung (splix)" \
 	'grep -q "^Brother	Brother HL-1210W series	total	brlaser|" "$TMP/gen.tsv" && grep -q "^Samsung	Samsung ML-2160	total	splix|" "$TMP/gen.tsv"'
 es "catálogo: Canon solo con Gutenprint es compatible básica" 'grep -q "^Canon	Canon PIXMA MG2500	basico	gutenprint-cups|" "$TMP/gen.tsv"'
+es "catálogo: también lee los PPD de Gutenprint" 'grep -q "^Canon	Canon PIXMA iP4200	basico	gutenprint-cups|Canon PIXMA iP4200	" "$TMP/gen.tsv"'
 rc=0; python3 "$DIR/perfil/catalogo-impresoras.py" "$C" > /dev/null 2>&1 || rc=$?
 es "catálogo: falla si un controlador trae muy pocos modelos" '[ "$rc" = 1 ]'
 

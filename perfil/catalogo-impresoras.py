@@ -5,8 +5,9 @@ con los modelos que traen los controladores de Alpine.
   python3 perfil/catalogo-impresoras.py CARPETA > impresoras.tsv
 
 CARPETA tiene un subdirectorio por paquete, con el paquete descomprimido
-(hplip, hplip-ppd, epson-inkjet-printer-escpr, brlaser, splix) y
-gutenprint.txt, la salida de "gutenprint.5.3 list". Lo usa
+(hplip, hplip-ppd, epson-inkjet-printer-escpr, brlaser, splix,
+gutenprint-cups) y, si existe, gutenprint.txt, la salida de
+"gutenprint.5.3 list". Lo usa
 perfil/catalogo-impresoras.sh (al compilar la ISO y el paquete
 lazaro-herramientas).
 
@@ -187,7 +188,8 @@ def main(carpeta):
         "epson-inkjet-printer-escpr": modelos_ppd(os.path.join(carpeta, "epson-inkjet-printer-escpr")),
         "brlaser": modelos_drv(os.path.join(carpeta, "brlaser")) + modelos_ppd(os.path.join(carpeta, "brlaser")),
         "splix": modelos_ppd(os.path.join(carpeta, "splix")) + modelos_drv(os.path.join(carpeta, "splix")),
-        "gutenprint-cups": modelos_gutenprint(os.path.join(carpeta, "gutenprint.txt")),
+        "gutenprint-cups": modelos_gutenprint(os.path.join(carpeta, "gutenprint.txt"))
+        + [m for m in modelos_ppd(os.path.join(carpeta, "gutenprint-cups"))],
     }
     errores = []
     for p, minimo in MINIMOS.items():
