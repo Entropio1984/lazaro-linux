@@ -1128,6 +1128,10 @@ msgid "Abre la configuración de impresión completa (para quien sabe)."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
+msgid "Página de prueba"
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
 msgid "Mis impresoras"
 msgstr ""
 
@@ -1164,10 +1168,6 @@ msgid "Escribe el modelo (letras y números)"
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
-msgid "Escribe el modelo como aparece en la impresora."
-msgstr ""
-
-#: live/usr/sbin/lazaro-impresoras
 msgid "Si apareció en la búsqueda, vuelve atrás y elígela allí. Si no, escribe su dirección IP (la muestra la impresora en su pantalla o en la hoja de configuración que imprime):"
 msgstr ""
 
@@ -1176,15 +1176,23 @@ msgid "¿Cómo está conectada la impresora?"
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
-msgid "Revisa y pulsa «Instalar»."
-msgstr ""
-
-#: live/usr/sbin/lazaro-impresoras
 msgid "Esta impresora imprime sin controlador (IPP Everywhere, AirPrint o Mopria): no hace falta descargar nada de la marca."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
+msgid "Revisando qué hace falta instalar…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
 msgid "Ver detalles"
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
+msgid "Espera a que termine de configurar la impresora."
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
+msgid "Puedes cerrar la ventana cuando aparezca el resultado."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
@@ -1205,10 +1213,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
 msgid "No se pudo hacer."
-msgstr ""
-
-#: live/usr/sbin/lazaro-impresoras
-msgid "Página de prueba"
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
@@ -1240,11 +1244,23 @@ msgid "No se encontró ese modelo. Revisa las letras y números, o prueba solo c
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
-msgid "Elegir el modelo"
+msgid "Escribe el modelo como aparece en la impresora."
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
+msgid "Elige la marca o escribe el modelo arriba."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
 msgid "Este modelo no está en la lista de Lázaro: se probará con el controlador general de la marca. Si no imprime bien, se puede probar otro."
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
+msgid "Revisa y pulsa «Instalar»."
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
+msgid "Lázaro no tiene un controlador que funcione con este modelo."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
@@ -1253,10 +1269,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
 msgid "Conexión: red (wifi o cable)"
-msgstr ""
-
-#: live/usr/sbin/lazaro-impresoras
-msgid "Se instala desde el USB de Lázaro."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
@@ -1308,11 +1320,15 @@ msgid "Falta la lista de modelos. Actualiza el sistema y vuelve a intentar."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
-msgid "Impresoras %s"
+msgid "Elegir el modelo"
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
 msgid "Escribe la dirección IP de la impresora."
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
+msgid "HP pide para este modelo un complemento cerrado (hp-plugin) que no funciona en Lázaro."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
@@ -1321,6 +1337,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
 msgid "Papel: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
+msgid "Se instala desde el USB de Lázaro."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
@@ -1356,15 +1376,11 @@ msgid "Todavía no hay impresoras en este equipo."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
+msgid "Impresoras %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
 msgid "Carta"
-msgstr ""
-
-#: live/usr/sbin/lazaro-impresoras
-msgid "Se descargan unos %s MB de internet."
-msgstr ""
-
-#: live/usr/sbin/lazaro-impresoras
-msgid "Hace falta internet: se descargan unos %s MB. Conéctate (o conecta el USB de Lázaro Completa) y pulsa «Volver a revisar»."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
@@ -1380,7 +1396,15 @@ msgid "¿Salió bien la hoja?"
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
-msgid "%s modelos encontrados."
+msgid "Ver modelos"
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
+msgid "Se descargan unos %s MB de internet."
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
+msgid "Hace falta internet: se descargan unos %s MB. Conéctate (o conecta el USB de Lázaro Completa) y pulsa «Volver a revisar»."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
@@ -1389,6 +1413,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
 msgid "Predeterminada"
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
+msgid "%s modelos encontrados."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras

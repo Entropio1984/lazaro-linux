@@ -49,9 +49,11 @@ PROPIO = {
 MINIMOS = {"hplip": 300, "epson-inkjet-printer-escpr": 50, "brlaser": 10, "splix": 10,
            "gutenprint-cups": 500}
 # Nombres que indican impresora con escáner.
+# Epson serie L: las L3xxx a L6xxx, L2xx, L35x-L39x, L4xx y L5xx tienen
+# escáner; L1xx, L1xxx, L31x y L8xx solo imprimen.
 MULTIFUNCION = re.compile(r"all-in-one|\bmfp\b|\bmfc-|\bdcp-|\bscx-|\bclx-.*fn|officejet|"
                           r"pixma (mg|mx|ts|tr|g\d)|\bet-\d|ecotank|workforce|"
-                          r"\bl\d{3,4}\b", re.I)
+                          r"\bl([3-6]\d{3}|2\d\d|3[5-9]\d|[45]\d\d)\b", re.I)
 
 
 def limpiar(nombre):
@@ -92,6 +94,18 @@ def modelos_ppd(carpeta):
     return r
 
 
+def sin_comentario(linea):
+    """La línea de un .drv sin su comentario "//", sin tocar lo que está
+    entre comillas (por ejemplo "http://...")."""
+    comillas = False
+    for i, c in enumerate(linea):
+        if c == '"':
+            comillas = not comillas
+        elif c == "/" and not comillas and linea[i + 1:i + 2] == "/":
+            return linea[:i]
+    return linea
+
+
 DIRECTIVA = re.compile(r'^\s*(Manufacturer|ModelName|NickName)\s+"([^"]*)"')
 ATRIBUTO = re.compile(r'^\s*Attribute\s+"NickName"\s+"[^"]*"\s+"([^"]*)"')
 
@@ -108,7 +122,7 @@ def modelos_drv(carpeta):
             continue
         with f:
             for linea in f:
-                linea = re.sub(r"//.*$", "", linea)
+                linea = sin_comentario(linea)
                 m = DIRECTIVA.match(linea)
                 if m:
                     pila[-1][m.group(1)] = m.group(2)
@@ -203,15 +217,26 @@ def main(carpeta):
         return 1
     plugin, escaner_hp = hp_complemento(os.path.join(carpeta, "hplip"))
 
+    # Los fabricantes que declaran los controladores: solo una de estas
+    # marcas puede cambiar la marca por la primera palabra del nombre.
+    fabricantes = set(li.MARCAS) | {li.normalizar_marca(f) for lista in fuentes.values() for f, _n in lista if f}
+    fabricantes.discard("")
     modelos = {}
     for paquete, lista in fuentes.items():
         for fab, nombre in lista:
-            marca = li.normalizar_marca(fab or nombre.split()[0])
-            if not marca or li.normalizar_marca(nombre.split()[0]) not in ("", marca) and \
+            if not nombre.split():
+                continue
+            marca = li.normalizar_marca(fab)
+            primera = li.normalizar_marca(nombre.split()[0])
+            if primera in fabricantes and primera != marca and \
                     not (marca == "HP" and nombre.lower().startswith("hewlett")):
-                # El nombre es de otra marca (pasa en Gutenprint con
-                # equipos de marca blanca): manda el nombre.
-                marca = li.normalizar_marca(nombre.split()[0]) or marca
+                # El nombre es de otra marca conocida (pasa en Gutenprint
+                # con equipos de marca blanca): manda el nombre. Un nombre
+                # sin marca ("ML-2160") no la cambia.
+                marca = primera
+            marca = marca or primera
+            if not marca:
+                continue
             base = li.compacto(nombre)
             for prefijo in (li.compacto(marca), "hewlettpackard"):
                 if base.startswith(prefijo):
