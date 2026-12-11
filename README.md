@@ -1126,7 +1126,9 @@ problema de todos los días: **Reanudar** (la impresora que "quedó en
 pausa y ya no imprime nada"), **Cancelar trabajos** (trabajos
 atascados), **Usar como predeterminada**, **Página de prueba** y
 **Quitar**. **Opciones avanzadas** abre la configuración de impresión
-completa (`system-config-printer`) para quien la necesite.
+completa (`system-config-printer`, que Lázaro instala junto con el
+soporte de impresión) para quien la necesite; si no está, el botón no
+aparece.
 
 <img src="docs/imagenes/impresoras.png" alt="Mis impresoras: una Epson lista y predeterminada, y una HP en pausa con dos trabajos y el botón Reanudar" width="480">
 

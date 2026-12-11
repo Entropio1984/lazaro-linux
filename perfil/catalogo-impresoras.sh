@@ -14,7 +14,9 @@ set -eu
 DIR="$(cd "$(dirname "$0")" && pwd)"
 SALIDA="${1:?falta el archivo de salida}"
 t="$(mktemp -d)"
-trap 'rm -rf "$t"' EXIT
+quitar=""
+# Al salir (también si algo falla): sin restos en el sistema que compila.
+trap 'rm -rf "$t"; [ -z "$quitar" ] || apk del -q .lazaro-catalogo' EXIT
 
 for p in hplip hplip-ppd epson-inkjet-printer-escpr brlaser splix gutenprint-cups; do
 	mkdir -p "$t/$p"
@@ -23,7 +25,6 @@ for p in hplip hplip-ppd epson-inkjet-printer-escpr brlaser splix gutenprint-cup
 done
 # Gutenprint: Alpine trae sus PPD ya hechos (se leen del paquete); si
 # además trae su programa de CUPS, su lista se suma.
-quitar=""
 if ! command -v python3 >/dev/null 2>&1; then
 	apk add -q --virtual .lazaro-catalogo python3
 	quitar=si
@@ -34,5 +35,4 @@ for g in /usr/lib/cups/driver/gutenprint*; do
 done
 python3 "$DIR/catalogo-impresoras.py" "$t" > "$SALIDA.nuevo"
 mv "$SALIDA.nuevo" "$SALIDA"
-[ -z "$quitar" ] || apk del -q .lazaro-catalogo
 echo "  impresoras en el catálogo: $(grep -vc '^#' "$SALIDA")"

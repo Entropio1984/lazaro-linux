@@ -56,7 +56,10 @@ done
 es "buscar con un error de tipeo («dekjet 2130»)" '[ "$(primero "dekjet 2130")" = "HP DeskJet 2130 Series" ]'
 es "buscar sin guion («HL1210W»)" '[ "$(primero HL1210W)" = "Brother HL-1210W series" ]'
 es "buscar dentro de una marca" '[ "$(primero 2130 Epson)" = "" ] && [ "$(primero 2130 HP)" = "HP DeskJet 2130 Series" ]'
-es "un modelo que no existe no da nada" '[ -z "$(primero "zz 9999")" ]'
+rc=0; python3 "$PROG" --buscar "zz 9999" > "$TMP/nada.txt" || rc=$?
+es "un modelo que no existe no da nada (sin fallar)" '[ "$rc" = 0 ] && [ ! -s "$TMP/nada.txt" ]'
+rc=0; python3 "$PROG" --buscar "l3250" > /dev/null || rc=$?
+es "buscar termina bien" '[ "$rc" = 0 ]'
 
 # Funciones sueltas del programa (sin GTK).
 cat > "$TMP/f.py" <<'EOF'
@@ -94,6 +97,16 @@ elif orden == "mdns":
     paq += rr(inst, 33, srv) + rr(inst, 16, txt) + rr("EPSON123.local", 1, bytes([192, 168, 1, 50]))
     for e in li.impresoras_de_registros(li.leer_respuesta_mdns(paq)):
         print(json.dumps({k: e[k] for k in ("marca", "modelo", "uri", "uri_dnssd", "sin_controlador", "panel")}, sort_keys=True))
+elif orden == "ipps":
+    def rr(n, tipo, datos):
+        return li._nombre_dns(n) + struct.pack("!HHIH", tipo, 1, 120, len(datos)) + datos
+    inst = "Brother HL-L2350DW._ipps._tcp.local"
+    txt = b"".join(bytes([len(x)]) + x for x in [b"ty=Brother HL-L2350DW", b"rp=ipp/print", b"pdl=image/pwg-raster"])
+    paq = struct.pack("!6H", 0, 0x8400, 0, 4, 0, 0)
+    paq += rr("_ipps._tcp.local", 12, li._nombre_dns(inst)) + rr(inst, 33, struct.pack("!HHH", 0, 0, 443) + li._nombre_dns("brn.local"))
+    paq += rr(inst, 16, txt) + rr("brn.local", 1, bytes([10, 0, 0, 7]))
+    for e in li.impresoras_de_registros(li.leer_respuesta_mdns(paq)):
+        print(e["uri"], e["sin_controlador"])
 elif orden == "controlador":
     lpinfo = open(sys.argv[3]).read()
     alt = [("epson-inkjet-printer-escpr", "Epson L3250 Series"), ("gutenprint-cups", "Epson L3250")]
@@ -108,6 +121,9 @@ elif orden == "paquetes":
     print(" ".join(li.paquetes_para({"conexion": "usb", "modelo_catalogo": e})))
     print(" ".join(li.paquetes_para({"conexion": "red", "sin_controlador": True})))
     print(" ".join(li.paquetes_para({"conexion": "usb", "marca": "Samsung"})))
+    red = {"conexion": "red", "sin_controlador": True, "modelo_catalogo": e}
+    print(" ".join(li.paquetes_para(red)))
+    print(" ".join(li.paquetes_para(red, con_controlador=True)))
 elif orden == "gestionar":
     print(li.gestionar("borrar-todo", "x")[0], li.gestionar("quitar", "a;rm -rf")[0])
 EOF
@@ -168,6 +184,10 @@ es "paquetes: CUPS y el controlador del modelo" \
 	'[ "$(sed -n 1p "$TMP/paq.txt")" = "cups cups-openrc cups-client cups-filters epson-inkjet-printer-escpr gutenprint-cups" ]'
 es "paquetes: de red sin controlador, solo CUPS y avahi" \
 	'[ "$(sed -n 2p "$TMP/paq.txt")" = "cups cups-openrc cups-client cups-filters avahi avahi-openrc" ]'
+es "paquetes: de red sin controlador, aunque esté en el catálogo, no baja el de la marca" \
+	'[ "$(sed -n 4p "$TMP/paq.txt")" = "cups cups-openrc cups-client cups-filters avahi avahi-openrc" ]'
+es "paquetes: en el plan B sí baja el de la marca" 'sed -n 5p "$TMP/paq.txt" | grep -q " epson-inkjet-printer-escpr gutenprint-cups$"'
+es "red: impresora que solo se anuncia como ipps" '[ "$(f ipps)" = "ipps://10.0.0.7:443/ipp/print True" ]'
 es "paquetes: Samsung fuera del catálogo usa splix" 'sed -n 3p "$TMP/paq.txt" | grep -q " splix gutenprint-cups$"'
 es "gestionar: rechaza acciones y nombres raros" '[ "$(f gestionar)" = "2 2" ]'
 
@@ -206,6 +226,10 @@ es "administrador: rechaza un nombre de cola raro" '[ "$rc" = 2 ]'
 raiz configurar '{"conexion": "red", "cola": "EPSON_L3250", "nombre": "EPSON L3250", "paquetes": ["cups", "avahi"], "uri": "ipp://192.168.1.50:631/ipp/print", "uri_dnssd": "", "sin_controlador": true, "controlador": "everywhere"}' > /dev/null 2>&1 || true
 es "red: sin controlador (everywhere) y con avahi" \
 	'grep -q "^lpadmin -p EPSON_L3250 -E -v ipp://192.168.1.50:631/ipp/print -m everywhere" "$TMP/llamadas" && grep -qx "rc-update add avahi-daemon default" "$TMP/llamadas"'
+
+: > "$TMP/llamadas"
+raiz configurar '{"conexion": "ip", "ip": "fe80::1", "cola": "IPv6", "nombre": "IPv6", "paquetes": ["cups"], "controlador": "everywhere"}' > /dev/null 2>&1 || true
+es "dirección IPv6 escrita a mano, entre corchetes" 'grep -q "^lpadmin -p IPv6 -E -v ipp://\[fe80::1\]/ipp/print -m everywhere" "$TMP/llamadas"'
 
 # Armado del catálogo con paquetes de mentira.
 C="$TMP/paquetes"

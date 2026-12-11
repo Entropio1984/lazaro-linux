@@ -443,13 +443,15 @@ def impresoras_de_registros(regs):
         e["modelo"] = modelo
         # IPP Everywhere (pwg-raster) o AirPrint (urf): imprime sin
         # instalar controlador.
-        e["sin_controlador"] = "_ipp" in e["servicios"] and (
+        e["sin_controlador"] = ("_ipp" in e["servicios"] or "_ipps" in e["servicios"]) and (
             "image/pwg-raster" in pdl or "image/urf" in pdl or "urf" in t)
         e["uuid"] = t.get("uuid", "")
         e["panel"] = t.get("adminurl", "")
         rp = t.get("rp", "ipp/print").strip("/")
         if e["ip"] and "_ipp" in e["servicios"]:
             e["uri"] = "ipp://%s:%d/%s" % (e["ip"], e["servicios"]["_ipp"], rp)
+        elif e["ip"] and "_ipps" in e["servicios"]:
+            e["uri"] = "ipps://%s:%d/%s" % (e["ip"], e["servicios"]["_ipps"], rp)
         elif e["ip"] and "_pdl-datastream" in e["servicios"]:
             e["uri"] = "socket://%s:%d" % (e["ip"], e["servicios"]["_pdl-datastream"])
         else:
@@ -656,16 +658,20 @@ def genericos(lpinfo, laser=True):
     return r[:2]
 
 
-def paquetes_para(eleccion):
-    """Lo que hay que instalar para una elección (ver la ventana)."""
+def paquetes_para(eleccion, con_controlador=False):
+    """Lo que hay que instalar para una elección (ver la ventana). Una
+    impresora que imprime sin controlador no descarga el de la marca, salvo
+    en el plan B (con_controlador)."""
     paquetes = list(BASE)
     if eleccion.get("conexion") in ("red", "ip"):
         paquetes += RED
+    if eleccion.get("sin_controlador") and not con_controlador:
+        return paquetes
     if eleccion.get("modelo_catalogo"):
         for p, _k in eleccion["modelo_catalogo"]["alternativas"][:2]:
             if p in PERMITIDOS and p not in paquetes:
                 paquetes.append(p)
-    elif not eleccion.get("sin_controlador"):
+    else:
         for p in POR_MARCA.get(eleccion.get("marca", ""), ["gutenprint-cups"]):
             if p not in paquetes:
                 paquetes.append(p)
@@ -866,9 +872,11 @@ def raiz_configurar(datos):
             uri = datos["uri_dnssd"]
     else:
         ip = datos.get("ip", "")
-        if not re.fullmatch(r"[A-Za-z0-9.:-]{1,100}", ip):
+        if not re.fullmatch(r"\[?[A-Za-z0-9.:-]{1,100}\]?", ip):
             detalle(_("La dirección no es válida."))
             return 2
+        if ":" in ip and not ip.startswith("["):
+            ip = "[%s]" % ip  # dirección IPv6
         uri = "ipp://%s/ipp/print" % ip
     if not re.fullmatch(r"(usb|ipp|ipps|dnssd|socket)://[^\s'\"]+", uri):
         detalle("Dirección de la impresora no válida: " + uri)
@@ -895,7 +903,7 @@ def raiz_configurar(datos):
     detalle("Controlador: %s (%s)" % (desc, ppd))
     if conexion == "ip" and ppd != "everywhere":
         # Con controlador, por el puerto de impresión directa (9100).
-        uri = "socket://%s" % datos.get("ip", "")
+        uri = "socket://%s" % ip
 
     paso(_("Configurando la impresora…"))
     existe = correr(["lpstat", "-p", cola])[0] == 0
@@ -1596,6 +1604,10 @@ def ventana_principal(agregar=False):
             existentes = [i["cola"] for i in impresoras_configuradas()]
             if not estado.get("cola_intento"):
                 estado["cola_intento"] = nombre_de_cola(el["nombre"], existentes)
+            if el.get("sin_controlador") and estado.get("intento", 0) > 0:
+                # Plan B de una impresora sin controlador: ahora sí el de
+                # la marca.
+                el["paquetes"] = paquetes_para(el, con_controlador=True)
             datos = {
                 "conexion": el["conexion"], "marca": el.get("marca", ""),
                 "modelo": mc["modelo"] if mc else el.get("modelo", ""),
