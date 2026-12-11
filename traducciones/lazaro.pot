@@ -1272,10 +1272,6 @@ msgid "Conexión: red (wifi o cable)"
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
-msgid "Se pedirá tu contraseña una sola vez."
-msgstr ""
-
-#: live/usr/sbin/lazaro-impresoras
 msgid "Abrir el panel de la impresora"
 msgstr ""
 
@@ -1337,6 +1333,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
 msgid "Papel: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-impresoras
+msgid "Se pedirá tu contraseña una sola vez."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras

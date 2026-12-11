@@ -457,9 +457,11 @@ def separar_direccion(texto):
             equipo = "[%s]" % equipo
     except ValueError:
         # Un nombre (impresora.local): partes de letras, números y guiones.
-        if not all(re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?", p)
-                   for p in equipo.rstrip(".").split(".")):
+        partes = equipo.rstrip(".").split(".")
+        if not all(re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?", p) for p in partes):
             return None
+        if partes[-1].isdigit():
+            return None  # una IP mal escrita (192.168.1.350), no un nombre
     return equipo, int(puerto) if puerto else None
 
 
@@ -892,9 +894,16 @@ def instalar_paquetes(paquetes):
         detalle("Ya estaba instalado: " + " ".join(paquetes))
         return True
     detalle("Se instala: " + " ".join(falta))
-    if not repos_usb(falta):
-        # El USB no lo trae todo (o no hay USB): la lista de internet.
-        apk_turno(["update", "-q"])
+    if repos_usb(falta):
+        # El USB de la Completa lo trae todo: solo desde el USB. Si el
+        # equipo tuvo internet antes, su lista conoce versiones más nuevas
+        # que apk querría bajar (y sin internet fallaría).
+        rc, sal = apk_turno(["--no-network", "--repositories-file", "/dev/null", "add"] + falta)
+        detalle(sal)
+        if rc == 0:
+            return True
+        detalle("Con el USB solo no alcanzó: se prueba con internet.")
+    apk_turno(["update", "-q"])
     rc, sal = apk_turno(["add", "--upgrade"] + falta)
     detalle(sal)
     if rc != 0 and "trying to overwrite" in sal:
@@ -994,7 +1003,11 @@ def raiz_configurar(datos):
             detalle(_("La dirección no es válida."))
             return 2
         equipo, puerto = direccion
-        uri = "ipp://%s%s/ipp/print" % (equipo, ":%d" % puerto if puerto else "")
+        if puerto == 9100:
+            # El puerto de impresión directa (JetDirect): socket, no IPP.
+            uri = "socket://%s:9100" % equipo
+        else:
+            uri = "ipp://%s%s/ipp/print" % (equipo, ":%d" % puerto if puerto else "")
     if not re.fullmatch(r"(usb|ipp|ipps|dnssd|socket)://[^\s'\"]+", uri):
         detalle("Dirección de la impresora no válida: " + uri)
         return 2
@@ -1014,7 +1027,7 @@ def raiz_configurar(datos):
             # Intento 0 fue "sin controlador": los de la marca siguen desde
             # el intento 1.
             candidatos.insert(0, ("everywhere", "IPP Everywhere"))
-        elif conexion == "ip":
+        elif conexion == "ip" and not uri.startswith("socket://"):
             candidatos.append(("everywhere", "IPP Everywhere"))
         candidatos += [g for g in genericos(lpinfo, datos.get("laser", True)) if g not in candidatos]
     if intento >= len(candidatos):
@@ -1458,7 +1471,9 @@ def ventana_principal(agregar=False):
                 e["marca"] = e["modelo_catalogo"]["marca"]
             return e
 
-        def mostrar_detectadas(lista):
+        def mostrar_detectadas(n, lista):
+            if n != estado.get("busqueda"):
+                return False  # de una búsqueda anterior
             giro.stop()
             limpiar(detect)
             if not lista:
@@ -1488,8 +1503,10 @@ def ventana_principal(agregar=False):
             giro.start()
             limpiar(detect)
 
+            n = estado["busqueda"] = estado.get("busqueda", 0) + 1
+
             def trabajo():
-                GLib.idle_add(mostrar_detectadas, detectar_usb() + detectar_red())
+                GLib.idle_add(mostrar_detectadas, n, detectar_usb() + detectar_red())
             threading.Thread(target=trabajo, daemon=True).start()
 
         def abrir_agregar():
@@ -1647,7 +1664,9 @@ def ventana_principal(agregar=False):
                 nivel = "basico"
                 explicacion = _("Este modelo no está en la lista de Lázaro: se probará con el controlador "
                                 "general de la marca. Si no imprime bien, se puede probar otro.")
-            se_puede = nivel != "atencion" or bool(mc and len(mc["alternativas"]) > 1)
+            # "Requiere atención" solo queda cuando no hay otro controlador
+            # que el de HP (hplip o hplip-ppd), que pide el complemento.
+            se_puede = nivel != "atencion"
             encabezado(nombre, _("Revisa y pulsa «Instalar».") if se_puede else
                        _("Lázaro no tiene un controlador que funcione con este modelo."))
             conf_caja.pack_start(semaforo(nivel), False, False, 0)
@@ -1666,8 +1685,10 @@ def ventana_principal(agregar=False):
             paquetes = paquetes_para(el)
             el["paquetes"] = paquetes
             descarga = etiqueta(_("Revisando qué hace falta instalar…"))
-            conf_caja.pack_start(descarga, False, False, 0)
-            conf_caja.pack_start(etiqueta(_("Se pedirá tu contraseña una sola vez."), ("dim-label",)), False, False, 0)
+            if se_puede:
+                conf_caja.pack_start(descarga, False, False, 0)
+                conf_caja.pack_start(etiqueta(_("Se pedirá tu contraseña una sola vez."), ("dim-label",)),
+                                     False, False, 0)
             if el.get("panel"):
                 b = Gtk.LinkButton.new_with_label(el["panel"], _("Abrir el panel de la impresora"))
                 b.set_halign(Gtk.Align.START)
@@ -1702,7 +1723,8 @@ def ventana_principal(agregar=False):
                 b_instalar.set_sensitive(ok and se_puede)
                 b_reintentar.set_visible(not ok and se_puede)
                 return False
-            threading.Thread(target=revisar, daemon=True).start()
+            if se_puede:
+                threading.Thread(target=revisar, daemon=True).start()
 
         # --- Progreso ----------------------------------------------------
         p_prog = pagina("progreso")
@@ -1802,8 +1824,11 @@ def ventana_principal(agregar=False):
         def empezar():
             el = estado["eleccion"]
             mc = el.get("modelo_catalogo")
-            existentes = [i["cola"] for i in impresoras_configuradas()]
             if not estado.get("cola_intento"):
+                # Las impresoras que ya hay (leídas en "Mis impresoras"; si
+                # se abrió directo en "Agregar", se leen ahora).
+                ya = json.loads(firma_mis["t"]) if firma_mis["t"] else impresoras_configuradas()
+                existentes = [i["cola"] for i in ya]
                 estado["cola_intento"] = nombre_de_cola(el["nombre"], existentes)
             if el.get("sin_controlador") and estado.get("intento", 0) > 0:
                 # Plan B de una impresora sin controlador: ahora sí el de
@@ -1864,7 +1889,8 @@ def ventana_principal(agregar=False):
             # Una impresora sin controlador prueba primero así (un solo
             # candidato) y después con los controladores de la marca.
             if estado["eleccion"].get("sin_controlador") and estado["intento"] == 0:
-                return True
+                # Solo si llegó a probar (no si falló apk o CUPS).
+                return estado.get("candidatos", 0) > 0
             return estado["intento"] + 1 < estado.get("candidatos", 0)
 
         def no_salio():

@@ -134,7 +134,7 @@ def modelos_drv(carpeta):
                 m = ATRIBUTO.match(linea)
                 if m:
                     pila[-1]["NickName"] = m.group(1)
-                sin_texto = re.sub(r'"[^"]*"', "", linea)
+                sin_texto = re.sub(r'"(?:\\.|[^"\\])*"', "", linea)
                 for c in sin_texto:
                     if c == "{":
                         pila.append({})
@@ -225,7 +225,7 @@ def main(carpeta):
     # Los fabricantes que declaran los controladores: solo una de estas
     # marcas puede cambiar la marca por la primera palabra del nombre.
     fabricantes = set(li.MARCAS) | {li.normalizar_marca(f) for lista in fuentes.values() for f, _n in lista if f}
-    fabricantes.discard("")
+    fabricantes -= {"", "Generic"}  # "Generic PCL..." no es una marca
     modelos = {}
     for paquete, lista in fuentes.items():
         for fab, nombre in lista:
