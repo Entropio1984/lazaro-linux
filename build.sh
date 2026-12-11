@@ -505,6 +505,10 @@ grep -rhoiE 'usb:v[0-9a-f]{4}p[0-9a-f]{4}' "$t_hw" | tr 'A-F' 'a-f' |
 rm -rf "$t_hw"
 [ -s "$DATOS_HW/usr/share/lazaro/huellas.ids" ] || die "no se encontraron lectores de huellas en libfprint"
 echo "  lectores de huellas: $(wc -l < "$DATOS_HW/usr/share/lazaro/huellas.ids")"
+# Catálogo de Lázaro Impresoras: los modelos que manejan los controladores
+# de Alpine, con su semáforo (lazaro-instalar lo copia al sistema).
+sh "$LAZARO_DIR/perfil/catalogo-impresoras.sh" "$DATOS_HW/usr/share/lazaro/impresoras.tsv" ||
+	die "no se pudo armar el catálogo de impresoras"
 # Firmware de Intel PRO/Wireless 2100/2200 (paquete de Debian). Su licencia
 # permite repartirlo junto con ella; se instala solo si el usuario la acepta.
 # Versión fija de Debian 13 (estable; queda en el servidor por años) con su

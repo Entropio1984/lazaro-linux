@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Impresoras
+Name[en]=Printers
+Name[pt_BR]=Impressoras
+GenericName=Agregar y cuidar impresoras
+GenericName[en]=Add and manage printers
+GenericName[pt_BR]=Adicionar e cuidar de impressoras
+Comment=Busca tu impresora, instala lo que necesita y la deja lista para imprimir
+Comment[en]=Finds your printer, installs what it needs and gets it ready to print
+Comment[pt_BR]=Encontra sua impressora, instala o que ela precisa e a deixa pronta para imprimir
+Exec=lazaro-impresoras
+Icon=printer
+Terminal=false
+Categories=System;Settings;HardwareSettings;Printing;
+Keywords=impresora;imprimir;escáner;cups;printer;
+Keywords[en]=printer;print;scanner;cups;
+Keywords[pt_BR]=impressora;imprimir;scanner;cups;

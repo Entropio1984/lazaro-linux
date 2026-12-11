@@ -1275,6 +1275,18 @@ paso_bienvenida() { # RAIZ
 				"$1/usr/share/applications/lazaro-espejo.desktop"
 		fi
 	fi
+	# Lázaro Impresoras (botón "Impresoras" y menú): agrega la impresora
+	# sin terminal. Su catálogo de modelos se arma al compilar.
+	if [ -x /usr/sbin/lazaro-impresoras ]; then
+		install -Dm755 /usr/sbin/lazaro-impresoras "$1/usr/local/sbin/lazaro-impresoras"
+		[ ! -f "$DATOS/impresoras.tsv" ] ||
+			install -Dm644 "$DATOS/impresoras.tsv" "$1/usr/share/lazaro/impresoras.tsv"
+		if [ -f "$DATOS/lazaro-impresoras.desktop" ]; then
+			install -Dm644 "$DATOS/lazaro-impresoras.desktop" "$1/usr/share/applications/lazaro-impresoras.desktop"
+			sed -i 's|^Exec=lazaro-impresoras|Exec=/usr/local/sbin/lazaro-impresoras|' \
+				"$1/usr/share/applications/lazaro-impresoras.desktop"
+		fi
+	fi
 	mkdir -p "$1/usr/share/lazaro"
 	rm -rf "$1/usr/share/lazaro/bienvenida"
 	cp -a "$DATOS/bienvenida" "$1/usr/share/lazaro/"

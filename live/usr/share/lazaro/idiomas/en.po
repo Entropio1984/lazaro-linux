@@ -1627,3 +1627,327 @@ msgstr "With NVIDIA and LightDM (XFCE, MATE) the desktop starts again on Alpine 
 
 msgid "btop muestra la tarjeta NVIDIA junto al procesador y la memoria"
 msgstr "btop shows the NVIDIA card next to the processor and memory"
+
+msgid "Lista"
+msgstr "Ready"
+
+msgid "En pausa: no imprime hasta que la reanudes"
+msgstr "Paused: won't print until you resume it"
+
+msgid "Sin papel"
+msgstr "Out of paper"
+
+msgid "Papel atascado"
+msgstr "Paper jam"
+
+msgid "Sin tinta o tóner"
+msgstr "Out of ink or toner"
+
+msgid "Apagada o desconectada"
+msgstr "Off or disconnected"
+
+msgid "Impresora"
+msgstr "Printer"
+
+msgid "Instalando el controlador y el servicio de impresión…"
+msgstr "Installing the driver and the printing service…"
+
+msgid "Activando el servicio de impresión…"
+msgstr "Turning on the printing service…"
+
+msgid "Buscando la impresora…"
+msgstr "Looking for the printer…"
+
+msgid "Eligiendo el controlador…"
+msgstr "Choosing the driver…"
+
+msgid "Configurando la impresora…"
+msgstr "Setting up the printer…"
+
+msgid "Imprimiendo 1 hoja"
+msgstr "Printing 1 page"
+
+msgid "No se pudieron instalar los programas (¿sin internet?)."
+msgstr "The programs could not be installed (no internet?)."
+
+msgid "El servicio de impresión (CUPS) no arrancó."
+msgstr "The printing service (CUPS) did not start."
+
+msgid "No quedan más controladores para probar."
+msgstr "There are no more drivers to try."
+
+msgid "Este equipo"
+msgstr "This computer"
+
+msgid "En la red"
+msgstr "On the network"
+
+msgid "CUPS no aceptó la impresora con este controlador."
+msgstr "CUPS did not accept the printer with this driver."
+
+msgid "Totalmente compatible"
+msgstr "Fully compatible"
+
+msgid "Tiene controlador propio en Lázaro: imprime con todas sus funciones."
+msgstr "It has its own driver in Lázaro: it prints with all its features."
+
+msgid "Compatible básica"
+msgstr "Basic compatibility"
+
+msgid "Imprime con un controlador general: puede que falten funciones avanzadas (niveles de tinta, algunas calidades)."
+msgstr "It prints with a general driver: some advanced features may be missing (ink levels, some quality modes)."
+
+msgid "Requiere atención especial"
+msgstr "Needs special attention"
+
+msgid "El fabricante solo ofrece un controlador cerrado que no funciona en Lázaro. Si la impresora tiene wifi, conéctala a la red: muchas imprimen sin controlador (AirPrint o Mopria)."
+msgstr "The manufacturer only offers a closed driver that does not work on Lázaro. If the printer has wifi, connect it to the network: many print without a driver (AirPrint or Mopria)."
+
+msgid "Buscando impresoras conectadas por USB y en tu red…"
+msgstr "Looking for printers connected by USB and on your network…"
+
+msgid "¿Dónde veo el modelo de mi impresora?"
+msgstr "Where do I find my printer's model?"
+
+msgid "Buscar de nuevo"
+msgstr "Search again"
+
+msgid "Por cable USB"
+msgstr "By USB cable"
+
+msgid "Por wifi o cable de red"
+msgstr "By wifi or network cable"
+
+msgid "Continuar"
+msgstr "Continue"
+
+msgid "Volver a revisar"
+msgstr "Check again"
+
+msgid "Imprimir página de prueba"
+msgstr "Print test page"
+
+msgid "Sí, salió bien"
+msgstr "Yes, it came out fine"
+
+msgid "No salió bien"
+msgstr "It didn't come out right"
+
+msgid "Ir a Mis impresoras"
+msgstr "Go to My printers"
+
+msgid "Imprimiendo %s trabajos"
+msgstr "Printing %s jobs"
+
+msgid "No se encontró la impresora por USB. ¿Está encendida y conectada?"
+msgstr "The printer was not found on USB. Is it on and connected?"
+
+msgid "Impresoras"
+msgstr "Printers"
+
+msgid "Agregar impresora"
+msgstr "Add printer"
+
+msgid "Opciones avanzadas"
+msgstr "Advanced options"
+
+msgid "Abre la configuración de impresión completa (para quien sabe)."
+msgstr "Opens the full printing settings (for experienced users)."
+
+msgid "Mis impresoras"
+msgstr "My printers"
+
+msgid "Las impresoras de este equipo y lo que están haciendo."
+msgstr "The printers of this computer and what they are doing."
+
+msgid "¿No aparece? Elige la marca o escribe el modelo:"
+msgstr "Not listed? Choose the brand or type the model:"
+
+msgid "Otra marca"
+msgstr "Other brand"
+
+msgid "Modelo, por ejemplo: L3250 o DeskJet 2130"
+msgstr "Model, for example: L3250 or DeskJet 2130"
+
+msgid "Buscar"
+msgstr "Search"
+
+msgid "Casi siempre está escrito en el frente, cerca de los botones o arriba de la bandeja del papel (por ejemplo «EcoTank L3250» o «DeskJet 2130»). Si no, búscalo en la etiqueta de atrás o de abajo, junto a «Model» o «Modelo». Basta con las letras y números: L3250, 2130, HL-1210W."
+msgstr "It is almost always written on the front, near the buttons or above the paper tray (for example “EcoTank L3250” or “DeskJet 2130”). If not, look at the label on the back or bottom, next to “Model”. The letters and numbers are enough: L3250, 2130, HL-1210W."
+
+msgid "Conecta la impresora y enciéndela. Lázaro la busca solo."
+msgstr "Connect the printer and turn it on. Lázaro finds it by itself."
+
+msgid "Escribe el modelo (letras y números)"
+msgstr "Type the model (letters and numbers)"
+
+msgid "Escribe el modelo como aparece en la impresora."
+msgstr "Type the model as it appears on the printer."
+
+msgid "Si apareció en la búsqueda, vuelve atrás y elígela allí. Si no, escribe su dirección IP (la muestra la impresora en su pantalla o en la hoja de configuración que imprime):"
+msgstr "If it showed up in the search, go back and choose it there. If not, type its IP address (the printer shows it on its screen or on the configuration page it prints):"
+
+msgid "¿Cómo está conectada la impresora?"
+msgstr "How is the printer connected?"
+
+msgid "Revisa y pulsa «Instalar»."
+msgstr "Check and press “Install”."
+
+msgid "Esta impresora imprime sin controlador (IPP Everywhere, AirPrint o Mopria): no hace falta descargar nada de la marca."
+msgstr "This printer prints without a driver (IPP Everywhere, AirPrint or Mopria): nothing needs to be downloaded from the brand."
+
+msgid "Ver detalles"
+msgstr "Show details"
+
+msgid "Instalando…"
+msgstr "Installing…"
+
+msgid "Revisa que tenga papel y tinta, y que no esté en pausa. Si sigue sin imprimir, usa «Diagnóstico» en la Bienvenida y pide ayuda: el informe incluye lo que hizo esta herramienta."
+msgstr "Check that it has paper and ink, and that it is not paused. If it still doesn't print, use “Diagnostics” in the Welcome window and ask for help: the report includes what this tool did."
+
+msgid "La dirección no es válida."
+msgstr "The address is not valid."
+
+msgid "No se pudo hacer."
+msgstr "It could not be done."
+
+msgid "Página de prueba"
+msgstr "Test page"
+
+msgid "No se pudo enviar la página de prueba."
+msgstr "The test page could not be sent."
+
+msgid "Quitar"
+msgstr "Remove"
+
+msgid "No se encontró ninguna impresora. Revisa que esté encendida y conectada (o en la misma red wifi), y pulsa «Buscar de nuevo»."
+msgstr "No printer was found. Check that it is on and connected (or on the same wifi network), and press “Search again”."
+
+msgid "Impresoras encontradas:"
+msgstr "Printers found:"
+
+msgid "por USB"
+msgstr "by USB"
+
+msgid "en la red"
+msgstr "on the network"
+
+msgid "No se encontró ese modelo. Revisa las letras y números, o prueba solo con los números. Si es de red y de 2015 o más nueva, vuelve atrás: probablemente aparece en «Impresoras encontradas» y funciona sin controlador."
+msgstr "That model was not found. Check the letters and numbers, or try with the numbers only. If it is a network printer from 2015 or newer, go back: it probably appears under “Printers found” and works without a driver."
+
+msgid "Elegir el modelo"
+msgstr "Choose the model"
+
+msgid "Este modelo no está en la lista de Lázaro: se probará con el controlador general de la marca. Si no imprime bien, se puede probar otro."
+msgstr "This model is not in Lázaro's list: the brand's general driver will be tried. If it doesn't print well, another one can be tried."
+
+msgid "Conexión: cable USB"
+msgstr "Connection: USB cable"
+
+msgid "Conexión: red (wifi o cable)"
+msgstr "Connection: network (wifi or cable)"
+
+msgid "Se instala desde el USB de Lázaro."
+msgstr "It is installed from the Lázaro USB."
+
+msgid "Se pedirá tu contraseña una sola vez."
+msgstr "Your password will be asked only once."
+
+msgid "Abrir el panel de la impresora"
+msgstr "Open the printer's panel"
+
+msgid "Imprime una página de prueba para comprobar que todo sale bien."
+msgstr "Print a test page to check that everything comes out fine."
+
+msgid "Espera un momento a que la impresora termine. Si salió en blanco, con símbolos raros o no salió nada, pulsa «No salió bien»: se prueba con otro controlador."
+msgstr "Wait a moment for the printer to finish. If it came out blank, with strange symbols or nothing came out, press “It didn't come out right”: another driver will be tried."
+
+msgid "Reanudar"
+msgstr "Resume"
+
+msgid "Pausar"
+msgstr "Pause"
+
+msgid "Usar como predeterminada"
+msgstr "Make default"
+
+msgid "Deja de aparecer al imprimir. Puedes volver a agregarla cuando quieras."
+msgstr "It stops appearing when you print. You can add it again whenever you want."
+
+msgid "Conecta y enciende la impresora, y pulsa «Agregar impresora»."
+msgstr "Connect and turn on the printer, and press “Add printer”."
+
+msgid "Configurar esta impresora"
+msgstr "Set up this printer"
+
+msgid "Falta la lista de modelos. Actualiza el sistema y vuelve a intentar."
+msgstr "The list of models is missing. Update the system and try again."
+
+msgid "Impresoras %s"
+msgstr "%s printers"
+
+msgid "Escribe la dirección IP de la impresora."
+msgstr "Type the printer's IP address."
+
+msgid "Conexión: red, dirección %s"
+msgstr "Connection: network, address %s"
+
+msgid "Papel: %s"
+msgstr "Paper: %s"
+
+msgid "No se instaló: no se aceptó la contraseña."
+msgstr "Not installed: the password was not accepted."
+
+msgid "No se pudo configurar la impresora."
+msgstr "The printer could not be set up."
+
+msgid "Cancelar trabajos (%s)"
+msgstr "Cancel jobs (%s)"
+
+msgid "¿Cancelar todo lo que espera para imprimir?"
+msgstr "Cancel everything waiting to print?"
+
+msgid "Se borran los trabajos pendientes de esta impresora. Los documentos no se pierden: puedes volver a imprimirlos."
+msgstr "The pending jobs of this printer are deleted. Your documents are not lost: you can print them again."
+
+msgid "Cancelar trabajos"
+msgstr "Cancel jobs"
+
+msgid "¿Quitar %s?"
+msgstr "Remove %s?"
+
+msgid "Todavía no hay impresoras en este equipo."
+msgstr "There are no printers on this computer yet."
+
+msgid "Carta"
+msgstr "Letter"
+
+msgid "Se descargan unos %s MB de internet."
+msgstr "About %s MB will be downloaded from the internet."
+
+msgid "Hace falta internet: se descargan unos %s MB. Conéctate (o conecta el USB de Lázaro Completa) y pulsa «Volver a revisar»."
+msgstr "Internet is needed: about %s MB will be downloaded. Connect (or plug in the Lázaro Complete USB) and press “Check again”."
+
+msgid "¡La impresora quedó lista!"
+msgstr "The printer is ready!"
+
+msgid "Probar otro controlador"
+msgstr "Try another driver"
+
+msgid "¿Salió bien la hoja?"
+msgstr "Did the page come out fine?"
+
+msgid "%s modelos encontrados."
+msgstr "%s models found."
+
+msgid "Revisa la conexión a internet y que la impresora esté encendida. Los detalles quedaron en %s."
+msgstr "Check the internet connection and that the printer is on. The details were saved in %s."
+
+msgid "Predeterminada"
+msgstr "Default"
+
+msgid "Se puede probar con otro controlador."
+msgstr "Another driver can be tried."
+
+msgid "Busca tu impresora (por USB o wifi), instala lo que necesita y la deja lista. También para cancelar trabajos atascados o reanudar una impresora en pausa."
+msgstr "Finds your printer (by USB or wifi), installs what it needs and gets it ready. Also to cancel stuck print jobs or resume a paused printer."
