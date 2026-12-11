@@ -147,6 +147,10 @@ elif orden == "generador":
     c.exec_module(gen)
     print("[" + gen.sin_comentario('Attribute "cupsUrl" "" "http://x.org/{" // nota') + "]")
     print("[" + gen.sin_comentario('ModelName "Uno \\" // dos" // nota') + "]")
+    import tempfile
+    d = tempfile.mkdtemp()
+    open(os.path.join(d, "x.drv"), "w").write('Manufacturer "Brother"\n{\n  ModelName "HL \\" { \\" A"\n}\n{\n  ModelName "HL-B"\n}\n')
+    print("drv:" + "|".join(n for _f, n in gen.modelos_drv(d)))
     for m in ("Epson L3250 Series", "Epson L805", "Epson L1800", "Epson L120", "Epson L4260"):
         print(m, bool(gen.MULTIFUNCION.search(m)))
 EOF
@@ -213,11 +217,11 @@ es "paquetes: en el plan B sí baja el de la marca" 'sed -n 5p "$TMP/paq.txt" | 
 es "red: impresora que solo se anuncia como ipps" '[ "$(f ipps)" = "ipps://10.0.0.7:443/ipp/print True" ]'
 es "paquetes: Samsung fuera del catálogo usa splix" 'sed -n 3p "$TMP/paq.txt" | grep -q " splix gutenprint-cups$"'
 es "gestionar: rechaza acciones y nombres raros" '[ "$(f gestionar)" = "2 2" ]'
-f direccion 192.168.1.50 192.168.1.50:631 fe80::1 "[fe80::1]:8631" impresora.local "a b" "1.2.3.4:99999" "x;y" > "$TMP/dir.txt"
+f direccion 192.168.1.50 192.168.1.50:631 fe80::1 "[fe80::1]:8631" impresora.local "a b" "1.2.3.4:99999" "x;y" 192.168.1.350 > "$TMP/dir.txt"
 es "dirección escrita a mano: IPv4, con puerto, IPv6 y nombre" \
 	'grep -qx "192.168.1.50 (.192.168.1.50., None)" "$TMP/dir.txt" && grep -qx "192.168.1.50:631 (.192.168.1.50., 631)" "$TMP/dir.txt" && grep -qx "fe80::1 (.\[fe80::1\]., None)" "$TMP/dir.txt" && grep -qx "\[fe80::1\]:8631 (.\[fe80::1\]., 8631)" "$TMP/dir.txt" && grep -qx "impresora.local (.impresora.local., None)" "$TMP/dir.txt"'
 es "dirección escrita a mano: rechaza lo que no es una dirección" \
-	'grep -qx "a b None" "$TMP/dir.txt" && grep -qx "1.2.3.4:99999 None" "$TMP/dir.txt" && grep -qx "x;y None" "$TMP/dir.txt"'
+	'grep -qx "a b None" "$TMP/dir.txt" && grep -qx "1.2.3.4:99999 None" "$TMP/dir.txt" && grep -qx "x;y None" "$TMP/dir.txt" && grep -qx "192.168.1.350 None" "$TMP/dir.txt"'
 f panel "http://EPSON123.local/PRESENTATION" "https://10.0.0.7/" "file:///etc/passwd" "javascript:alert(1)" "smb://x/y" > "$TMP/panel.txt"
 es "panel de la impresora: solo páginas web (http o https)" \
 	'grep -qx "http://EPSON123.local/PRESENTATION -> http://EPSON123.local/PRESENTATION" "$TMP/panel.txt" && grep -qx "https://10.0.0.7/ -> https://10.0.0.7/" "$TMP/panel.txt" && [ "$(grep -c -- "-> nada$" "$TMP/panel.txt")" = 3 ]'
@@ -226,8 +230,9 @@ es "hplip-ppd: también instala hplip (su filtro) y acepta PPD en lsb/usr/HP" \
 	'sed -n 1p "$TMP/hpppd.txt" | grep -q " hplip hplip-ppd$" && sed -n 2p "$TMP/hpppd.txt" | grep -q "lsb/usr/HP/hp-laserjet_1018.ppd.gz"'
 f generador "$DIR/perfil/catalogo-impresoras.py" > "$TMP/gen-f.txt"
 es "catálogo: un // dentro de comillas no es un comentario" 'sed -n 1p "$TMP/gen-f.txt" | grep -qF "\"http://x.org/{\" ]" && sed -n 2p "$TMP/gen-f.txt" | grep -qF "// dos\" ]"'
+es "catálogo: una comilla escapada en un .drv no desarma los bloques" 'grep -qx "drv:Brother HL \\\" { \\\" A|Brother HL-B" "$TMP/gen-f.txt"'
 es "catálogo: escáner en L3250 y L4260, no en L805, L1800 ni L120" \
-	'[ "$(sed -n 3,7p "$TMP/gen-f.txt" | tr "\n" "|")" = "Epson L3250 Series True|Epson L805 False|Epson L1800 False|Epson L120 False|Epson L4260 True|" ]'
+	'[ "$(sed -n 4,8p "$TMP/gen-f.txt" | tr "\n" "|")" = "Epson L3250 Series True|Epson L805 False|Epson L1800 False|Epson L120 False|Epson L4260 True|" ]'
 # USB de Lázaro de mentira: la Ligera (sin controladores) y la Completa.
 for ed in ligera completa; do
 	mkdir -p "$TMP/media/$ed/apks/x86_64" "$TMP/idx-$ed"
@@ -296,6 +301,18 @@ es "dirección IPv6 escrita a mano, entre corchetes" 'grep -q "^lpadmin -p IPv6 
 : > "$TMP/llamadas"
 raiz configurar '{"conexion": "ip", "ip": "192.168.1.50:631", "cola": "Puerto", "nombre": "Puerto", "paquetes": ["cups"]}' > /dev/null 2>&1 || true
 es "dirección con puerto: no se confunde con IPv6" 'grep -q "^lpadmin -p Puerto -E -v ipp://192.168.1.50:631/ipp/print -m everywhere" "$TMP/llamadas"'
+: > "$TMP/llamadas"
+raiz configurar '{"conexion": "ip", "ip": "192.168.1.70:9100", "cola": "Directa", "nombre": "Epson", "marca": "Epson", "modelo": "Epson L3250 Series", "paquetes": ["cups"], "alternativas": [["epson-inkjet-printer-escpr", "Epson L3250 Series"]]}' > /dev/null 2>&1 || true
+es "dirección con el puerto 9100: impresión directa (socket://)" \
+	'grep -q "^lpadmin -p Directa -E -v socket://192.168.1.70:9100 -m epson-inkjet-printer-escpr/" "$TMP/llamadas"'
+# Con el USB de la Completa (lo trae todo): solo desde el USB, sin internet.
+mkdir -p "$TMP/media-c/LAZARO/apks/x86_64" "$TMP/idx-c"
+for q in cups cups-openrc cups-client cups-filters epson-inkjet-printer-escpr; do printf 'P:%s\nV:1\n\n' "$q"; done > "$TMP/idx-c/APKINDEX"
+tar -czf "$TMP/media-c/LAZARO/apks/x86_64/APKINDEX.tar.gz" -C "$TMP/idx-c" APKINDEX
+: > "$TMP/llamadas"
+LAZARO_MEDIA="$TMP/media-c" LAZARO_APK_ARCH=x86_64 raiz configurar "$datos" > /dev/null 2>&1 || true
+es "USB de la Completa: instala solo del USB, sin buscar en internet" \
+	'grep -q "^apk --repository $TMP/media-c/LAZARO/apks --no-network --repositories-file /dev/null add " "$TMP/llamadas" && ! grep -q "^apk.* update" "$TMP/llamadas"'
 rc=0; raiz configurar '{"conexion": "ip", "ip": "a b", "cola": "Mal", "paquetes": ["cups"]}' > /dev/null 2>&1 || rc=$?
 : > "$TMP/llamadas"
 raiz configurar '{"conexion": "ip", "ip": "192.168.1.60:8631", "cola": "Con_PPD", "nombre": "Epson", "marca": "Epson", "modelo": "Epson L3250 Series", "paquetes": ["cups"], "alternativas": [["epson-inkjet-printer-escpr", "Epson L3250 Series"]]}' > /dev/null 2>&1 || true
@@ -331,6 +348,9 @@ printf '*Manufacturer: "Samsung"\n*NickName: "ML-2165, SpliX V. 2.0.1"\n' > "$C/
 mkdir -p "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global"
 printf '*Manufacturer: "Canon"\n*ModelName: "Canon PIXMA iP4200"\n*NickName: "Canon PIXMA iP4200 - CUPS+Gutenprint v5.3.5 Simplified"\n' \
 	| gzip > "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-PIXMA-iP4200.5.3.sim.ppd.gz"
+# Un controlador genérico: no es una marca de impresora.
+printf '*Manufacturer: "Generic"\n*NickName: "Generic PCL 6 Printer - CUPS+Gutenprint v5.3.5"\n' \
+	| gzip > "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global/stp-pcl-6.5.3.ppd.gz"
 cat > "$C/gutenprint.txt" <<'EOF'
 "gutenprint.5.3://escp2-l3250/expert" en "Epson" "Epson L3250 - CUPS+Gutenprint v5.3.5" ""
 "gutenprint.5.3://escp2-l3250/simple" en "Epson" "Epson L3250 - CUPS+Gutenprint v5.3.5 Simplified" ""
@@ -349,6 +369,7 @@ es "catálogo: Brother (brlaser) y Samsung (splix)" \
 	'grep -q "^Brother	Brother HL-1210W series	total	brlaser|" "$TMP/gen.tsv" && grep -q "^Samsung	Samsung ML-2160	total	splix|" "$TMP/gen.tsv"'
 es "catálogo: un PPD sin la marca en el nombre no inventa una marca" \
 	'grep -q "^Samsung	ML-2165	total	splix|" "$TMP/gen.tsv" && ! grep -qi "^Ml" "$TMP/gen.tsv"'
+es "catálogo: «Generic» no aparece como marca" '! grep -q "^Generic" "$TMP/gen.tsv"'
 es "catálogo: Canon solo con Gutenprint es compatible básica" 'grep -q "^Canon	Canon PIXMA MG2500	basico	gutenprint-cups|" "$TMP/gen.tsv"'
 es "catálogo: también lee los PPD de Gutenprint" 'grep -q "^Canon	Canon PIXMA iP4200	basico	gutenprint-cups|Canon PIXMA iP4200	" "$TMP/gen.tsv"'
 rc=0; python3 "$DIR/perfil/catalogo-impresoras.py" "$C" > /dev/null 2>&1 || rc=$?
