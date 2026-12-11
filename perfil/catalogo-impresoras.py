@@ -111,8 +111,14 @@ def sin_comentario(linea):
     return linea
 
 
-DIRECTIVA = re.compile(r'^\s*(Manufacturer|ModelName|NickName)\s+"([^"]*)"')
-ATRIBUTO = re.compile(r'^\s*Attribute\s+"NickName"\s+"[^"]*"\s+"([^"]*)"')
+# Un texto entre comillas de un .drv, con sus \" adentro.
+_TEXTO = r'"((?:\\.|[^"\\])*)"'
+DIRECTIVA = re.compile(r'^\s*(Manufacturer|ModelName|NickName)\s+' + _TEXTO)
+ATRIBUTO = re.compile(r'^\s*Attribute\s+"NickName"\s+' + _TEXTO + r'\s+' + _TEXTO)
+
+
+def sin_escapes(texto):
+    return re.sub(r"\\(.)", r"\1", texto)
 
 
 def modelos_drv(carpeta):
@@ -130,10 +136,10 @@ def modelos_drv(carpeta):
                 linea = sin_comentario(linea)
                 m = DIRECTIVA.match(linea)
                 if m:
-                    pila[-1][m.group(1)] = m.group(2)
+                    pila[-1][m.group(1)] = sin_escapes(m.group(2))
                 m = ATRIBUTO.match(linea)
                 if m:
-                    pila[-1]["NickName"] = m.group(1)
+                    pila[-1]["NickName"] = sin_escapes(m.group(2))
                 sin_texto = re.sub(r'"(?:\\.|[^"\\])*"', "", linea)
                 for c in sin_texto:
                     if c == "{":
@@ -233,6 +239,9 @@ def main(carpeta):
                 continue
             marca = li.normalizar_marca(fab)
             primera = li.normalizar_marca(nombre.split()[0])
+            # "Generic" (PCL, PostScript...) no es una marca de impresora.
+            marca = "" if marca == "Generic" else marca
+            primera = "" if primera == "Generic" else primera
             if primera in fabricantes and primera != marca and \
                     not (marca == "HP" and nombre.lower().startswith("hewlett")):
                 # El nombre es de otra marca conocida (pasa en Gutenprint

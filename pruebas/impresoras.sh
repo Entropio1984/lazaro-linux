@@ -149,7 +149,7 @@ elif orden == "generador":
     print("[" + gen.sin_comentario('ModelName "Uno \\" // dos" // nota') + "]")
     import tempfile
     d = tempfile.mkdtemp()
-    open(os.path.join(d, "x.drv"), "w").write('Manufacturer "Brother"\n{\n  ModelName "HL \\"A\\" {"\n}\n{\n  ModelName "HL-B"\n}\n')
+    open(os.path.join(d, "x.drv"), "w").write('Manufacturer "Brother"\n{\n  ModelName "HL \\" { \\" A"\n}\n{\n  ModelName "HL-B"\n}\n')
     print("drv:" + "|".join(n for _f, n in gen.modelos_drv(d)))
     for m in ("Epson L3250 Series", "Epson L805", "Epson L1800", "Epson L120", "Epson L4260"):
         print(m, bool(gen.MULTIFUNCION.search(m)))
@@ -230,7 +230,7 @@ es "hplip-ppd: también instala hplip (su filtro) y acepta PPD en lsb/usr/HP" \
 	'sed -n 1p "$TMP/hpppd.txt" | grep -q " hplip hplip-ppd$" && sed -n 2p "$TMP/hpppd.txt" | grep -q "lsb/usr/HP/hp-laserjet_1018.ppd.gz"'
 f generador "$DIR/perfil/catalogo-impresoras.py" > "$TMP/gen-f.txt"
 es "catálogo: un // dentro de comillas no es un comentario" 'sed -n 1p "$TMP/gen-f.txt" | grep -qF "\"http://x.org/{\" ]" && sed -n 2p "$TMP/gen-f.txt" | grep -qF "// dos\" ]"'
-es "catálogo: una comilla escapada en un .drv no desarma los bloques" 'grep -q "^drv:Brother HL [^|]*|Brother HL-B$" "$TMP/gen-f.txt"'
+es "catálogo: una comilla escapada en un .drv no desarma los bloques" 'grep -qx "drv:Brother HL \\\" { \\\" A|Brother HL-B" "$TMP/gen-f.txt"'
 es "catálogo: escáner en L3250 y L4260, no en L805, L1800 ni L120" \
 	'[ "$(sed -n 4,8p "$TMP/gen-f.txt" | tr "\n" "|")" = "Epson L3250 Series True|Epson L805 False|Epson L1800 False|Epson L120 False|Epson L4260 True|" ]'
 # USB de Lázaro de mentira: la Ligera (sin controladores) y la Completa.
@@ -348,6 +348,9 @@ printf '*Manufacturer: "Samsung"\n*NickName: "ML-2165, SpliX V. 2.0.1"\n' > "$C/
 mkdir -p "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global"
 printf '*Manufacturer: "Canon"\n*ModelName: "Canon PIXMA iP4200"\n*NickName: "Canon PIXMA iP4200 - CUPS+Gutenprint v5.3.5 Simplified"\n' \
 	| gzip > "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-PIXMA-iP4200.5.3.sim.ppd.gz"
+# Un controlador genérico: no es una marca de impresora.
+printf '*Manufacturer: "Generic"\n*NickName: "Generic PCL 6 Printer - CUPS+Gutenprint v5.3.5"\n' \
+	| gzip > "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global/stp-pcl-6.5.3.ppd.gz"
 cat > "$C/gutenprint.txt" <<'EOF'
 "gutenprint.5.3://escp2-l3250/expert" en "Epson" "Epson L3250 - CUPS+Gutenprint v5.3.5" ""
 "gutenprint.5.3://escp2-l3250/simple" en "Epson" "Epson L3250 - CUPS+Gutenprint v5.3.5 Simplified" ""
@@ -366,6 +369,7 @@ es "catálogo: Brother (brlaser) y Samsung (splix)" \
 	'grep -q "^Brother	Brother HL-1210W series	total	brlaser|" "$TMP/gen.tsv" && grep -q "^Samsung	Samsung ML-2160	total	splix|" "$TMP/gen.tsv"'
 es "catálogo: un PPD sin la marca en el nombre no inventa una marca" \
 	'grep -q "^Samsung	ML-2165	total	splix|" "$TMP/gen.tsv" && ! grep -qi "^Ml" "$TMP/gen.tsv"'
+es "catálogo: «Generic» no aparece como marca" '! grep -q "^Generic" "$TMP/gen.tsv"'
 es "catálogo: Canon solo con Gutenprint es compatible básica" 'grep -q "^Canon	Canon PIXMA MG2500	basico	gutenprint-cups|" "$TMP/gen.tsv"'
 es "catálogo: también lee los PPD de Gutenprint" 'grep -q "^Canon	Canon PIXMA iP4200	basico	gutenprint-cups|Canon PIXMA iP4200	" "$TMP/gen.tsv"'
 rc=0; python3 "$DIR/perfil/catalogo-impresoras.py" "$C" > /dev/null 2>&1 || rc=$?
