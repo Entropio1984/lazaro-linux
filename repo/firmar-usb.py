@@ -18,7 +18,7 @@ compilación (ni a los programas que baja, ni a los paquetes que instala).
   junto a la ISO (llave-usb-prueba.rsa), en la que solo confía esa ISO.
 
 Quita las firmas viejas del índice, pone la nueva (como abuild-sign:
-.SIGN.RSA.<llave>.pub, SHA-1), reemplaza el archivo dentro de la ISO con
+.SIGN.RSA256.<llave>.pub, SHA-256), reemplaza el archivo dentro de la ISO con
 xorriso conservando el arranque (BIOS y UEFI), rehace el .sha256 y borra
 la llave privada de prueba.
 """
@@ -89,7 +89,7 @@ def sin_firmas(indice):
 
 def bloque_firma(nombre, firma):
     """El trozo gzip de la firma: un tar sin el cierre (abuild-tar --cut)."""
-    ti = tarfile.TarInfo(".SIGN.RSA." + nombre)
+    ti = tarfile.TarInfo(".SIGN.RSA256." + nombre)
     ti.size = len(firma)
     ti.mode = 0o644
     ti.uid = ti.gid = 0
@@ -106,8 +106,8 @@ def firmar_indice(indice, llave, pub, nombre, tmp):
     with open(ruta, "wb") as f:
         f.write(resto)
     firma = os.path.join(tmp, "firma")
-    correr("openssl", "dgst", "-sha1", "-sign", llave, "-out", firma, ruta)
-    correr("openssl", "dgst", "-sha1", "-verify", pub, "-signature", firma, ruta,
+    correr("openssl", "dgst", "-sha256", "-sign", llave, "-out", firma, ruta)
+    correr("openssl", "dgst", "-sha256", "-verify", pub, "-signature", firma, ruta,
            stdout=subprocess.DEVNULL)
     with open(firma, "rb") as f:
         nuevo = bloque_firma(nombre, f.read()) + resto
