@@ -1925,8 +1925,8 @@ msgstr "Letter"
 msgid "Se descargan unos %s MB de internet."
 msgstr "About %s MB will be downloaded from the internet."
 
-msgid "Hace falta internet: se descargan unos %s MB. Conéctate (o conecta el USB de Lázaro Completa) y pulsa «Volver a revisar»."
-msgstr "Internet is needed: about %s MB will be downloaded. Connect (or plug in the Lázaro Complete USB) and press “Check again”."
+msgid "Hace falta internet: se descargan unos %s MB. Conéctate y pulsa «Volver a revisar»."
+msgstr "Internet is needed: about %s MB will be downloaded. Connect and press “Check again”."
 
 msgid "¡La impresora quedó lista!"
 msgstr "The printer is ready!"

@@ -1734,8 +1734,8 @@ def ventana_principal(agregar=False):
                     GLib.idle_add(revisado, revision, True, _("Se descargan unos %s MB de internet.") % mb)
                 else:
                     GLib.idle_add(revisado, revision, False,
-                                  _("Hace falta internet: se descargan unos %s MB. Conéctate (o conecta el USB de "
-                                    "Lázaro Completa) y pulsa «Volver a revisar».") % mb)
+                                  _("Hace falta internet: se descargan unos %s MB. Conéctate y pulsa "
+                                    "«Volver a revisar».") % mb)
 
             def revisado(n, ok, t):
                 if n != estado.get("revision") or pila.get_visible_child_name() != "confirmar":
