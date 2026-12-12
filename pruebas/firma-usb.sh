@@ -97,7 +97,15 @@ with tarfile.open(fileobj=b, mode="w") as t:
 sin = gzip.compress(b.getvalue())
 open(os.path.join(d, "sin"), "wb").write(sin)
 firmado = f.firmar_indice(sin, os.path.join(d, "cache.rsa"), os.path.join(d, "cache.rsa.pub"), "lazaro-linux.rsa.pub", d)
-open(os.path.join(d, "raiz/apks/x86_64/APKINDEX.tar.gz"), "wb").write(firmado)
+# Como el tar de Alpine (abuild-sign): la firma con cabecera PAX y sin cierre.
+z = __import__("zlib").decompressobj(16 + 15); firma_tar = z.decompress(firmado)
+firma = firma_tar[512:512 + 256]
+ti = tarfile.TarInfo(".SIGN.RSA.lazaro-linux.rsa.pub"); ti.size = len(firma)
+ti.pax_headers = {"mtime": "1765497600.5"}
+pax = ti.tobuf(format=tarfile.PAX_FORMAT) + firma
+pax += b"\0" * (-len(pax) % 512)
+assert not pax[:100].split(b"\0")[0].startswith(b".SIGN.")
+open(os.path.join(d, "raiz/apks/x86_64/APKINDEX.tar.gz"), "wb").write(gzip.compress(pax) + z.unused_data)
 PY
 	dd if=/dev/zero of="$ISO/raiz/boot/arranque.img" bs=2048 count=4 2>/dev/null
 	echo hola > "$ISO/raiz/apks/.boot_repository"

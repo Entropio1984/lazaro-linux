@@ -62,11 +62,15 @@ def miembros_gzip(datos):
 
 
 def es_firma(plano):
-    """Si un trozo descomprimido es un tar con solo la firma (.SIGN.*)."""
-    if len(plano) < 512:
+    """Si un trozo descomprimido es un tar con solo firmas (.SIGN.*). El
+    tar de abuild-sign viene sin cierre y, con el tar de Alpine, con
+    cabeceras PAX (./PaxHeaders/...): se lee con tarfile."""
+    try:
+        with tarfile.open(fileobj=io.BytesIO(plano + b"\0" * 1024), mode="r:") as t:
+            nombres = t.getnames()
+    except tarfile.TarError:
         return False
-    nombre = plano[:100].split(b"\0", 1)[0]
-    return nombre.startswith(b".SIGN.")
+    return bool(nombres) and all(n.startswith(".SIGN.") for n in nombres)
 
 
 def sin_firmas(indice):
@@ -106,7 +110,12 @@ def firmar_indice(indice, llave, pub, nombre, tmp):
     correr("openssl", "dgst", "-sha1", "-verify", pub, "-signature", firma, ruta,
            stdout=subprocess.DEVNULL)
     with open(firma, "rb") as f:
-        return bloque_firma(nombre, f.read()) + resto
+        nuevo = bloque_firma(nombre, f.read()) + resto
+    # Una sola firma, la nueva, y después el índice.
+    trozos = miembros_gzip(nuevo)
+    if sum(es_firma(p) for _, p in trozos) != 1 or not es_firma(trozos[0][1]):
+        die("el índice firmado no quedó con una sola firma")
+    return nuevo
 
 
 def volumen(iso):
