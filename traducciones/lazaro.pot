@@ -1404,7 +1404,7 @@ msgid "Se descargan unos %s MB de internet."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
-msgid "Hace falta internet: se descargan unos %s MB. Conéctate (o conecta el USB de Lázaro Completa) y pulsa «Volver a revisar»."
+msgid "Hace falta internet: se descargan unos %s MB. Conéctate y pulsa «Volver a revisar»."
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras

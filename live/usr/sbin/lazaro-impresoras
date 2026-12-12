@@ -790,6 +790,27 @@ def paquetes_del_indice(ruta):
     return nombres
 
 
+def firma_conocida(ruta):
+    """Si este equipo confía en quien firmó el APKINDEX.tar.gz (su llave
+    está en /etc/apk/keys). El USB de Lázaro está firmado con la llave de
+    la ISO, que el instalador quita al terminar: en un equipo ya instalado
+    apk lo rechazaría, así que no se puede prometer instalar desde él."""
+    llaves = os.environ.get("LAZARO_APK_KEYS", "/etc/apk/keys")
+    try:
+        with tarfile.open(ruta, "r:gz") as t:
+            for m in t:
+                if m.name.startswith(".SIGN."):
+                    partes = m.name.split(".", 3)
+                    if len(partes) == 4 and "/" not in partes[3] and \
+                            os.path.isfile(os.path.join(llaves, partes[3])):
+                        return True
+                elif m.name == "APKINDEX":
+                    break  # la firma va antes del índice
+    except (OSError, tarfile.TarError, EOFError):
+        pass
+    return False
+
+
 def arquitectura():
     """La arquitectura de Alpine de este equipo (/etc/apk/arch)."""
     return os.environ.get("LAZARO_APK_ARCH") or _leer("/etc/apk/arch")
@@ -814,9 +835,11 @@ def repos_usb(paquetes=None):
             if not indices:
                 continue
             if paquetes:
+                # Solo los índices que apk aceptaría (firma conocida).
                 hay = set()
                 for i in indices:
-                    hay |= paquetes_del_indice(i)
+                    if firma_conocida(i):
+                        hay |= paquetes_del_indice(i)
                 if not set(paquetes) <= hay:
                     continue
             r.append(ruta)
@@ -1711,8 +1734,8 @@ def ventana_principal(agregar=False):
                     GLib.idle_add(revisado, revision, True, _("Se descargan unos %s MB de internet.") % mb)
                 else:
                     GLib.idle_add(revisado, revision, False,
-                                  _("Hace falta internet: se descargan unos %s MB. Conéctate (o conecta el USB de "
-                                    "Lázaro Completa) y pulsa «Volver a revisar».") % mb)
+                                  _("Hace falta internet: se descargan unos %s MB. Conéctate y pulsa "
+                                    "«Volver a revisar».") % mb)
 
             def revisado(n, ok, t):
                 if n != estado.get("revision") or pila.get_visible_child_name() != "confirmar":
@@ -1797,6 +1820,7 @@ def ventana_principal(agregar=False):
             prog_barra.set_fraction(1.0 if rc == 0 else 0.0)
             el = estado["eleccion"]
             if rc == 0 and estado["cola"]:
+                firma_mis["t"] = None  # hay una impresora más: leer de nuevo
                 encabezado(el["nombre"], estado.get("controlador", ""))
                 prog_paso.set_markup("<b>%s</b>" % GLib.markup_escape_text(_("¡La impresora quedó lista!")))
                 prog_msg.set_text(_("Imprime una página de prueba para comprobar que todo sale bien."))
@@ -1860,6 +1884,7 @@ def ventana_principal(agregar=False):
             ir("progreso")
             estado["trabajando"] = True
             estado["cola"] = ""
+            estado["candidatos"] = 0  # lo dice este intento, no el anterior
             GLib.timeout_add(120, pulso)
 
             def trabajo():

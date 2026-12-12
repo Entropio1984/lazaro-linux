@@ -1925,8 +1925,8 @@ msgstr "Carta"
 msgid "Se descargan unos %s MB de internet."
 msgstr "Serão baixados uns %s MB da internet."
 
-msgid "Hace falta internet: se descargan unos %s MB. Conéctate (o conecta el USB de Lázaro Completa) y pulsa «Volver a revisar»."
-msgstr "É preciso internet: serão baixados uns %s MB. Conecte-se (ou conecte o USB do Lázaro Completa) e clique em «Verificar de novo»."
+msgid "Hace falta internet: se descargan unos %s MB. Conéctate y pulsa «Volver a revisar»."
+msgstr "É preciso internet: serão baixados uns %s MB. Conecte-se e clique em «Verificar de novo»."
 
 msgid "¡La impresora quedó lista!"
 msgstr "A impressora está pronta!"
