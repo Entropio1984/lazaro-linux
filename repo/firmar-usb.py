@@ -27,6 +27,7 @@ import gzip
 import hashlib
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -150,23 +151,32 @@ def firmar_iso(iso, llave, pub, nombre):
             f.write(nuevo)
 
         vol = volumen(iso)
-        salida = iso + ".firmando"
-        if os.path.exists(salida):
-            os.unlink(salida)
-        # "replay" vuelve a poner el arranque tal como estaba (El Torito,
-        # el MBR híbrido y la partición EFI).
-        correr("xorriso", "-indev", iso, "-outdev", salida,
-               "-boot_image", "any", "replay",
-               "-map", ruta_nuevo, dentro,
-               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if volumen(salida) != vol:
-            os.unlink(salida)
-            die("la ISO firmada cambió de nombre de volumen")
-        revisado = os.path.join(tmp, "revisado.tar.gz")
-        if not extraer(salida, dentro, revisado) or open(revisado, "rb").read() != nuevo:
-            os.unlink(salida)
-            die("el índice dentro de la ISO firmada no es el esperado")
-        os.replace(salida, iso)
+        # Una carpeta propia junto a la ISO (mismo disco, para os.replace):
+        # dos firmas a la vez no se pisan la copia.
+        carpeta = tempfile.mkdtemp(prefix=os.path.basename(iso) + ".firmando.",
+                                   dir=os.path.dirname(os.path.abspath(iso)))
+        salida = os.path.join(carpeta, os.path.basename(iso))
+        try:
+            # "replay" vuelve a poner el arranque tal como estaba (El Torito,
+            # el MBR híbrido y la partición EFI).
+            r = subprocess.run(["xorriso", "-indev", iso, "-outdev", salida,
+                                "-boot_image", "any", "replay",
+                                "-map", ruta_nuevo, dentro],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            if r.returncode != 0:
+                error = r.stderr.decode("utf-8", "replace").splitlines()[-15:]
+                print("\n".join(error), file=sys.stderr)
+                die("xorriso no pudo escribir la ISO firmada (¿falta espacio en disco?)")
+            if volumen(salida) != vol:
+                die("la ISO firmada cambió de nombre de volumen")
+            revisado = os.path.join(tmp, "revisado.tar.gz")
+            if not extraer(salida, dentro, revisado) or open(revisado, "rb").read() != nuevo:
+                die("el índice dentro de la ISO firmada no es el esperado")
+            os.replace(salida, iso)
+        finally:
+            # Pase lo que pase, sin dejar la copia a medias (en la Completa,
+            # varios GB).
+            shutil.rmtree(carpeta, ignore_errors=True)
 
     h = hashlib.sha256()
     with open(iso, "rb") as f:
