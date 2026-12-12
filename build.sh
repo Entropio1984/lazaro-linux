@@ -85,6 +85,7 @@ if [ "${1:-}" != "--dentro" ]; then
 		-e ALPINE_BRANCH -e ALPINE_ARCH -e ALPINE_MIRROR \
 		-e CALAMARES_VERSION -e ISO_VERSION -e POSTINSTALL_URL -e NUBES_REPO -e NUBES_RAMA -e LAZARO_EDICION \
 		-e LAZARO_COMMIT -e LAZARO_FECHA -e LAZARO_CANAL -e LAZARO_SCRIPT_COMMIT -e LAZARO_NIVEL \
+		-e LAZARO_FIRMA_USB \
 		-e SALIDA=/salida -e CACHE=/cache \
 		-v "$LAZARO_DIR:/src:ro" \
 		-v "$SALIDA:/salida" \
@@ -352,13 +353,38 @@ su constructor -c "git clone --quiet --depth 1 --filter=blob:none --sparse \
 mkdir -p "$CONSTRUCTOR_HOME/.mkimage"
 cp "$LAZARO_DIR"/perfil/mkimg.lazaro.sh "$LAZARO_DIR"/perfil/genapkovl-lazaro.sh \
 	"$CONSTRUCTOR_HOME/.mkimage/"
+# Llaves del repositorio de la ISO (lo que queda en el USB). Aquí se
+# firma con la llave de la caché, como siempre; después, fuera de esta
+# compilación y sin nada más corriendo, repo/firmar-usb.sh vuelve a
+# firmar el índice con la llave oficial (lazaro.rsa.pub, la que ya tiene
+# cada equipo instalado por el repositorio de Lázaro). Así un equipo
+# instalado acepta el USB para instalar programas sin internet. La
+# llave privada oficial nunca entra a este contenedor.
+# La sesión de prueba y el arranque (--hostkeys) confían en la oficial y,
+# fuera de main y las versiones (LAZARO_FIRMA_USB distinto de
+# "oficial"), en una de prueba de un solo uso que se crea aquí y con la
+# que repo/firmar-usb.sh firma en su lugar. El instalador quita al
+# terminar la de la caché y la de prueba; la oficial se queda.
+cp "$LAZARO_DIR/repo/lazaro.rsa.pub" /etc/apk/keys/lazaro.rsa.pub
+LLAVES_USB="$LLAVE.pub /etc/apk/keys/lazaro.rsa.pub"
+LLAVES_QUITAR="$(basename "$LLAVE").pub"
+rm -f "$SALIDA/llave-usb-prueba.rsa" "$SALIDA/llave-usb-prueba.rsa.pub" /etc/apk/keys/lazaro-usb-prueba.rsa.pub
+if [ "${LAZARO_FIRMA_USB:-}" != oficial ]; then
+	mkdir -p "$SALIDA"
+	(umask 077; openssl genrsa -out "$SALIDA/llave-usb-prueba.rsa" 2048 2>/dev/null)
+	openssl rsa -in "$SALIDA/llave-usb-prueba.rsa" -pubout -out /etc/apk/keys/lazaro-usb-prueba.rsa.pub 2>/dev/null
+	cp /etc/apk/keys/lazaro-usb-prueba.rsa.pub "$SALIDA/llave-usb-prueba.rsa.pub"
+	LLAVES_USB="$LLAVES_USB /etc/apk/keys/lazaro-usb-prueba.rsa.pub"
+	LLAVES_QUITAR="$LLAVES_QUITAR lazaro-usb-prueba.rsa.pub"
+fi
+
 cat > "$CONSTRUCTOR_HOME/version.env" <<EOF
 ALPINE_BRANCH="$ALPINE_BRANCH"
 ALPINE_ARCH="$ALPINE_ARCH"
 ALPINE_MIRROR="$ALPINE_MIRROR"
 ISO_VERSION="$ISO_VERSION"
 CALAMARES_VERSION="$CALAMARES_VERSION"
-LAZARO_LLAVE="$(basename "$LLAVE").pub"
+LAZARO_LLAVE="$LLAVES_QUITAR"
 LAZARO_EDICION="$LAZARO_EDICION"
 EOF
 chown -R constructor:abuild "$CONSTRUCTOR_HOME"
@@ -638,7 +664,7 @@ su constructor -c "cd $CONSTRUCTOR_HOME && \
 	LAZARO_DATOS_HW='$DATOS_HW' \
 	LAZARO_SCRIPT='$SCRIPT' \
 	LAZARO_VERSION_ENV='$CONSTRUCTOR_HOME/version.env' \
-	LAZARO_PUBKEY='$LLAVE.pub' \
+	LAZARO_PUBKEY='$LLAVES_USB' \
 	LAZARO_EDICION='$LAZARO_EDICION' \
 	ALPINE_ARCH='$ALPINE_ARCH' \
 	LAZARO_PAQUETES_COMPLETA='$PAQUETES_COMPLETA' \
@@ -653,6 +679,7 @@ su constructor -c "cd $CONSTRUCTOR_HOME && \
 		--repository '$ALPINE_REPO_MAIN' \
 		--repository '$ALPINE_REPO_COMMUNITY' \
 		--repository '$REPO_PROPIO/paquetes' \
+		--hostkeys \
 		--profile lazaro"
 
 ISO_GENERADA="$SALIDA/lazaro-linux-$ISO_VERSION-$ALPINE_ARCH.iso"

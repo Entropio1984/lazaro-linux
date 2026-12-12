@@ -7,7 +7,7 @@
 #   LAZARO_SCRIPT    ruta a desktop-postinstall.sh
 #   LAZARO_VERSION_ENV  archivo con la versión de Alpine y de la ISO
 #   LAZARO_WORLD     paquetes de la sesión live
-#   LAZARO_PUBKEY    llave pública que firma el repositorio de la ISO
+#   LAZARO_PUBKEY    llaves públicas del repositorio de la ISO (separadas por espacios)
 
 HOSTNAME="$1"
 [ -n "$HOSTNAME" ] || { echo "uso: $0 nombre-de-host" >&2; exit 1; }
@@ -314,8 +314,12 @@ else
 fi
 
 # El índice del repositorio de la ISO lo firma nuestra llave, no la de
-# Alpine: sin ella, setup-disk no podría instalar desde la ISO.
-install -Dm644 "$LAZARO_PUBKEY" "$tmp/etc/apk/keys/$(basename "$LAZARO_PUBKEY")"
+# Alpine: sin ella, setup-disk no podría instalar desde la ISO. Son dos:
+# la de la caché (firma Calamares y los demás paquetes propios) y la que
+# firma el índice del USB (la oficial, lazaro.rsa.pub, o una de prueba).
+for llave in $LAZARO_PUBKEY; do
+	install -Dm644 "$llave" "$tmp/etc/apk/keys/$(basename "$llave")"
+done
 
 echo "$HOSTNAME" > "$tmp"/etc/hostname
 mkdir -p "$tmp"/etc/apk

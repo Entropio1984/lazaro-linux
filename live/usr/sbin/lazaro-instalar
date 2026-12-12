@@ -1833,10 +1833,15 @@ flatpak_desde_usb() { # RAIZ EXTRAS
 }
 
 # Repositorios definitivos: los de internet (el de la ISO deja de
-# existir al reiniciar), y fuera la llave que solo firmaba la ISO.
+# existir al reiniciar), y fuera las llaves que solo firmaban la ISO (la
+# de la caché y, en una ISO de prueba, la del USB). La oficial
+# (lazaro.rsa.pub) se queda: con ella el USB sigue sirviendo después.
 repos_definitivos() { # RAIZ
 	escribir_repos "$1/etc/apk/repositories" "" si
-	[ -z "${LAZARO_LLAVE:-}" ] || rm -f "$1/etc/apk/keys/$LAZARO_LLAVE"
+	for llave in ${LAZARO_LLAVE:-}; do
+		case "$llave" in */*|lazaro.rsa.pub) continue ;; esac
+		rm -f "$1/etc/apk/keys/$llave"
+	done
 }
 
 # Inicio automático: queda anotado en /etc/lazaro/autologin y el

@@ -792,9 +792,10 @@ def paquetes_del_indice(ruta):
 
 def firma_conocida(ruta):
     """Si este equipo confía en quien firmó el APKINDEX.tar.gz (su llave
-    está en /etc/apk/keys). El USB de Lázaro está firmado con la llave de
-    la ISO, que el instalador quita al terminar: en un equipo ya instalado
-    apk lo rechazaría, así que no se puede prometer instalar desde él."""
+    está en /etc/apk/keys). Desde la 0.3 el USB va firmado con la llave
+    oficial (lazaro.rsa.pub, que todo equipo instalado tiene); uno más
+    viejo lleva una llave solo de la ISO, que el instalador quita: apk lo
+    rechazaría, así que no se puede prometer instalar desde él."""
     llaves = os.environ.get("LAZARO_APK_KEYS", "/etc/apk/keys")
     try:
         with tarfile.open(ruta, "r:gz") as t:
