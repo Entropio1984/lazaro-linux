@@ -72,7 +72,11 @@ es "build.sh confía en la oficial (repo/lazaro.rsa.pub) al arrancar" 'grep -q "
 FLUJO="$DIR/.github/workflows/lazaro-iso.yml"
 es "el flujo solo da la llave al paso que firma (ni build.sh, ni env del flujo o del trabajo)" '! awk "/^[^ #]/ || /^  [^ #]/ { paso = \"\" } /^      - / { paso = \$0 } /^ *#/ { next } /LAZARO_APK_KEY/ && paso !~ /name: Firmar el USB\$/ { m = 1 } END { exit !m }" "$FLUJO"'
 es "el flujo firma el USB con repo/firmar-usb.py en las tres ISOs" '[ "$(grep -c "python3 repo/firmar-usb.py" "$FLUJO")" -eq 3 ]'
-es "el flujo solo da la llave en main y versiones, nunca a un PR" '! grep "secrets.LAZARO_APK_KEY" "$FLUJO" | grep -v "github.ref == .refs/heads/main. || startsWith(github.ref, .refs/tags/v.)) && github.event_name != .pull_request." | grep -q .'
+# Cada línea con el secreto tiene que ser exactamente esta (sin otros
+# "||" que lo den en otras ramas).
+LINEA_LLAVE="LAZARO_APK_KEY: \${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}"
+es "el flujo solo da la llave en main y versiones, nunca a un PR" \
+	'[ "$(grep -c "LAZARO_APK_KEY" "$FLUJO")" -eq "$(grep -cxF "          $LINEA_LLAVE" "$FLUJO")" ] && [ "$(grep -cxF "          $LINEA_LLAVE" "$FLUJO")" -eq 3 ]'
 
 # --- firmar-usb.py con una ISO de mentira --------------------------------
 FIRMAR="$DIR/repo/firmar-usb.py"
