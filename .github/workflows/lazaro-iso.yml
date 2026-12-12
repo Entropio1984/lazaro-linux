@@ -191,6 +191,9 @@ jobs:
       - name: Compilar la ISO
         env:
           ALPINE_BRANCH: ${{ steps.version.outputs.branch }}
+          # Firma el USB con la llave oficial; nunca llega a un PR (ahí
+          # se firma con una de prueba).
+          LAZARO_APK_KEY: ${{ github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}
         run: ./build.sh
 
       # La descarga oficial es un archivo de una versión (Release) de
@@ -320,6 +323,8 @@ jobs:
           ALPINE_BRANCH: ${{ steps.version.outputs.branch }}
           LAZARO_EDICION: completa
           LAZARO_FLATPAK_USB: ${{ github.workspace }}/flatpak-usb
+          # Firma el USB con la llave oficial (nunca en un PR).
+          LAZARO_APK_KEY: ${{ github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}
         run: |
           (cd nvidia-raiz && sha256sum -c ./*.sha256)
           LAZARO_NVIDIA_RAIZ="$(ls "$PWD"/nvidia-raiz/lazaro-nvidia-raiz-*.tar.zst)" ./build.sh
@@ -447,6 +452,8 @@ jobs:
         env:
           ALPINE_BRANCH: ${{ steps.version.outputs.branch }}
           ALPINE_ARCH: x86
+          # Firma el USB con la llave oficial (nunca en un PR).
+          LAZARO_APK_KEY: ${{ github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}
         run: ./build.sh
 
       - name: Tamaño de la ISO (límite de GitHub, 2 GB)
@@ -619,6 +626,12 @@ jobs:
       # Traducciones de las herramientas (inglés y portugués de Brasil):
       # completas, con los mismos %s, y leídas igual por el shell y por
       # Python (también con el awk de busybox, el de la ISO).
+      # Firma del USB: el instalador deja la llave oficial y quita las de
+      # la ISO; con el apk de Alpine, un índice firmado por una llave
+      # conocida deja instalar paquetes firmados por otra (como el USB en
+      # un equipo ya instalado).
+      - run: sh pruebas/firma-usb.sh
+      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh pruebas/firma-usb.sh
       - run: sh pruebas/traducciones.sh
       - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/traducciones.sh'
 

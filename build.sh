@@ -85,6 +85,7 @@ if [ "${1:-}" != "--dentro" ]; then
 		-e ALPINE_BRANCH -e ALPINE_ARCH -e ALPINE_MIRROR \
 		-e CALAMARES_VERSION -e ISO_VERSION -e POSTINSTALL_URL -e NUBES_REPO -e NUBES_RAMA -e LAZARO_EDICION \
 		-e LAZARO_COMMIT -e LAZARO_FECHA -e LAZARO_CANAL -e LAZARO_SCRIPT_COMMIT -e LAZARO_NIVEL \
+		-e LAZARO_APK_KEY \
 		-e SALIDA=/salida -e CACHE=/cache \
 		-v "$LAZARO_DIR:/src:ro" \
 		-v "$SALIDA:/salida" \
@@ -103,6 +104,17 @@ if [ "$ALPINE_ARCH" = x86 ] && [ "$(uname -m)" = x86_64 ] && command -v linux32 
 fi
 [ "$(apk --print-arch)" = "$ALPINE_ARCH" ] ||
 	die "este Alpine es de $(apk --print-arch) y se pidió compilar para $ALPINE_ARCH (para 32 bits usa ./build.sh con Docker, que elige el contenedor i386)"
+
+# Clave oficial de Lázaro (LAZARO_APK_KEY, el secreto de GitHub; nunca
+# llega a un PR): firma el repositorio de la ISO, el que queda en el USB.
+# Pasa a un archivo solo para root y sale del entorno, para que no la vea
+# nada de lo que corre después (abuild, descargas).
+LLAVE_OFICIAL=""
+if [ -n "${LAZARO_APK_KEY:-}" ]; then
+	LLAVE_OFICIAL=/root/lazaro-oficial.rsa
+	(umask 077; printf '%s\n' "$LAZARO_APK_KEY" > "$LLAVE_OFICIAL")
+fi
+unset LAZARO_APK_KEY
 
 msg "Preparando el entorno de compilación"
 printf '%s\n%s\n' "$ALPINE_REPO_MAIN" "$ALPINE_REPO_COMMUNITY" > /etc/apk/repositories
@@ -352,13 +364,45 @@ su constructor -c "git clone --quiet --depth 1 --filter=blob:none --sparse \
 mkdir -p "$CONSTRUCTOR_HOME/.mkimage"
 cp "$LAZARO_DIR"/perfil/mkimg.lazaro.sh "$LAZARO_DIR"/perfil/genapkovl-lazaro.sh \
 	"$CONSTRUCTOR_HOME/.mkimage/"
+# Llave que firma el repositorio de la ISO (lo que queda en el USB). Con
+# la oficial, un equipo ya instalado confía en el USB (tiene
+# lazaro.rsa.pub, la del repositorio de Lázaro) y puede instalar
+# programas desde él sin internet, por ejemplo controladores de
+# impresoras. Sin ella (PRs, compilaciones en casa) se usa una de prueba
+# de un solo uso, por el mismo camino; el instalador la quita al
+# terminar. Los paquetes propios siguen firmados con la llave de la
+# caché: apk los acepta porque el índice firmado guarda su suma.
+LLAVES_ISO="$CONSTRUCTOR_HOME/.llave-iso"
+rm -rf "$LLAVES_ISO"
+mkdir -p "$LLAVES_ISO" && chmod 700 "$LLAVES_ISO"
+if [ -n "$LLAVE_OFICIAL" ]; then
+	LLAVE_ISO="$LLAVES_ISO/lazaro.rsa"
+	mv "$LLAVE_OFICIAL" "$LLAVE_ISO"
+	openssl rsa -in "$LLAVE_ISO" -pubout -out "$LLAVE_ISO.pub" 2>/dev/null ||
+		die "LAZARO_APK_KEY no es una clave RSA válida"
+	cmp -s "$LLAVE_ISO.pub" "$LAZARO_DIR/repo/lazaro.rsa.pub" ||
+		die "LAZARO_APK_KEY no corresponde a repo/lazaro.rsa.pub: los equipos rechazarían el USB"
+	LLAVES_QUITAR="$(basename "$LLAVE").pub"
+	msg "El USB se firma con la llave oficial de Lázaro"
+else
+	LLAVE_ISO="$LLAVES_ISO/lazaro-usb-prueba.rsa"
+	(umask 077; openssl genrsa -out "$LLAVE_ISO" 2048 2>/dev/null)
+	openssl rsa -in "$LLAVE_ISO" -pubout -out "$LLAVE_ISO.pub" 2>/dev/null
+	LLAVES_QUITAR="$(basename "$LLAVE").pub $(basename "$LLAVE_ISO").pub"
+	msg "AVISO: sin LAZARO_APK_KEY; el USB se firma con una llave de prueba"
+fi
+echo "PACKAGER_PRIVKEY=\"$LLAVE_ISO\"" > "$LLAVES_ISO/abuild.conf"
+chmod 600 "$LLAVE_ISO"
+chown -R constructor:abuild "$LLAVES_ISO"
+cp "$LLAVE_ISO.pub" /etc/apk/keys/
+
 cat > "$CONSTRUCTOR_HOME/version.env" <<EOF
 ALPINE_BRANCH="$ALPINE_BRANCH"
 ALPINE_ARCH="$ALPINE_ARCH"
 ALPINE_MIRROR="$ALPINE_MIRROR"
 ISO_VERSION="$ISO_VERSION"
 CALAMARES_VERSION="$CALAMARES_VERSION"
-LAZARO_LLAVE="$(basename "$LLAVE").pub"
+LAZARO_LLAVE="$LLAVES_QUITAR"
 LAZARO_EDICION="$LAZARO_EDICION"
 EOF
 chown -R constructor:abuild "$CONSTRUCTOR_HOME"
@@ -638,7 +682,8 @@ su constructor -c "cd $CONSTRUCTOR_HOME && \
 	LAZARO_DATOS_HW='$DATOS_HW' \
 	LAZARO_SCRIPT='$SCRIPT' \
 	LAZARO_VERSION_ENV='$CONSTRUCTOR_HOME/version.env' \
-	LAZARO_PUBKEY='$LLAVE.pub' \
+	LAZARO_PUBKEY='$LLAVE.pub $LLAVE_ISO.pub' \
+	ABUILD_USERCONF='$LLAVES_ISO/abuild.conf' \
 	LAZARO_EDICION='$LAZARO_EDICION' \
 	ALPINE_ARCH='$ALPINE_ARCH' \
 	LAZARO_PAQUETES_COMPLETA='$PAQUETES_COMPLETA' \
@@ -653,10 +698,30 @@ su constructor -c "cd $CONSTRUCTOR_HOME && \
 		--repository '$ALPINE_REPO_MAIN' \
 		--repository '$ALPINE_REPO_COMMUNITY' \
 		--repository '$REPO_PROPIO/paquetes' \
+		--hostkeys \
 		--profile lazaro"
+# La parte privada ya no hace falta.
+rm -f "$LLAVE_ISO"
 
 ISO_GENERADA="$SALIDA/lazaro-linux-$ISO_VERSION-$ALPINE_ARCH.iso"
 [ -f "$ISO_GENERADA" ] || die "No se generó la ISO"
 mv "$ISO_GENERADA" "$SALIDA/$ISO_FILE"
+
+# El repositorio del USB tiene que estar firmado con la llave de la ISO
+# y apk tiene que aceptarlo confiando solo en ella (como un equipo
+# instalado, que no tiene la llave de la caché).
+msg "Revisando la firma del repositorio del USB"
+REV="$(mktemp -d)"
+mkdir -p "$REV/repo/$ALPINE_ARCH" "$REV/llaves" "$REV/raiz"
+xorriso -osirrox on -indev "$SALIDA/$ISO_FILE" \
+	-extract "/apks/$ALPINE_ARCH/APKINDEX.tar.gz" "$REV/repo/$ALPINE_ARCH/APKINDEX.tar.gz" >/dev/null 2>&1 ||
+	die "la ISO no tiene apks/$ALPINE_ARCH/APKINDEX.tar.gz"
+tar -tzf "$REV/repo/$ALPINE_ARCH/APKINDEX.tar.gz" | grep -q "^\.SIGN\.[A-Z0-9]*\.$(basename "$LLAVE_ISO").pub\$" ||
+	die "el repositorio del USB no está firmado con $(basename "$LLAVE_ISO").pub"
+cp "$LLAVE_ISO.pub" "$REV/llaves/"
+apk --root "$REV/raiz" --arch "$ALPINE_ARCH" --initdb --no-network --keys-dir "$REV/llaves" \
+	--repositories-file /dev/null --repository "$REV/repo" add --simulate calamares >/dev/null ||
+	die "apk no acepta el repositorio del USB con solo $(basename "$LLAVE_ISO").pub"
+rm -rf "$REV"
 (cd "$SALIDA" && sha256sum "$ISO_FILE" > "$ISO_FILE.sha256")
 msg "Listo: $SALIDA/$ISO_FILE ($(du -h "$SALIDA/$ISO_FILE" | cut -f1))"

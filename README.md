@@ -1137,8 +1137,11 @@ aparece.
 **Sin internet:** si ya está todo instalado, no descarga nada. Si falta
 algo, avisa cuántos MB va a bajar. En la sesión de prueba de **Lázaro
 Completa** instala desde el USB (trae los controladores de todas las
-marcas); en un equipo ya instalado, por ahora, hace falta internet
-(el sistema instalado no acepta el USB como fuente de programas).
+marcas). En un equipo ya instalado también, con el USB de la Completa
+0.3 o más nuevo conectado: va firmado con la llave oficial de Lázaro, la
+misma del repositorio de Lázaro que ya tiene cada equipo. Un USB más
+viejo no sirve (estaba firmado con una llave solo para la ISO, que el
+instalador quita) y la herramienta pide internet.
 Funciona igual en Lázaro de 32 y de 64 bits.
 
 **La lista de modelos** (unas miles de impresoras) se arma al compilar
@@ -1484,6 +1487,10 @@ buscador de modelos, la detección por USB y por la red, la elección del
 controlador y la parte de administrador con `lpadmin` y `apk` de
 mentira); dentro de Alpine arma además la lista de modelos con los
 controladores de verdad, en 64 y 32 bits.
+`pruebas/firma-usb.sh` prueba la firma del USB: el instalador quita las
+llaves que solo servían para la ISO y deja la oficial, y (dentro de
+Alpine, con el `apk` de verdad) un índice firmado con una llave conocida
+deja instalar paquetes firmados con otra.
 `pruebas/traducciones.sh` revisa que las
 traducciones de las herramientas estén completas y que los programas
 las encuentren según el idioma.
@@ -1513,6 +1520,17 @@ sean iguales); la compilación se niega a firmar si no coinciden. Solo se
 publica lo firmado con la clave oficial. Un paquete ya publicado nunca se
 reemplaza por otro con el mismo nombre: cada cambio lleva un número de
 versión nuevo (`git rev-list --count HEAD`, el "nivel").
+
+La misma clave firma el índice del repositorio de la ISO (lo que queda
+en el USB) cuando `build.sh` recibe `LAZARO_APK_KEY` (en GitHub, en
+`main` y al sacar versiones; nunca en un PR). Así un equipo ya
+instalado, que tiene `lazaro.rsa.pub`, acepta el USB para instalar
+programas sin internet. Sin la clave, el USB se firma con una de prueba
+de un solo uso, que el instalador quita al terminar. Los paquetes que
+compila `build.sh` (Calamares y otros) siguen firmados con la llave de
+la caché: apk los acepta porque el índice firmado guarda su suma.
+`build.sh` revisa al final que apk acepte el USB confiando solo en esa
+llave.
 
 **Cuándo se publica** (`.github/workflows/lazaro-repositorio.yml`):
 
