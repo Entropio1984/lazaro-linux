@@ -158,7 +158,7 @@ anterior=""
 for a in "$@"; do
 	if [ "$anterior" = "-outdev" ]; then
 		echo parcial > "$a"
-		echo "xorriso: sin espacio en el disco (de mentira)" >&2
+		printf "xorriso: \\377 sin espacio en el disco (de mentira)\\n" >&2
 		exit 5
 	fi
 	anterior="$a"
@@ -173,7 +173,7 @@ XO
 	es "si xorriso falla, firmar falla" \
 		'! env -u LAZARO_APK_KEY -u LAZARO_FIRMA_USB PATH="$ISO/bin:$PATH" python3 "$FIRMAR" "$ISO/salida/lazaro.iso" >/dev/null 2>"$ISO/error"'
 	es "muestra el motivo que dio xorriso" 'grep -q "sin espacio en el disco" "$ISO/error"'
-	es "no deja la copia a medias" '[ ! -e "$ISO/salida/lazaro.iso.firmando" ]'
+	es "no deja la copia a medias" '[ -z "$(ls "$ISO/salida" | grep firmando)" ]'
 	es "la ISO sigue como estaba" 'cmp -s "$ISO/salida/lazaro.iso" "$ISO/antes.iso"'
 fi
 
