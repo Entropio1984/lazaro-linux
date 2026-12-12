@@ -238,7 +238,7 @@ jobs:
           ALPINE_BRANCH: ${{ steps.version.outputs.branch }}
         run: |
           t="${ALPINE_BRANCH#v}"
-          docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$t" sh pruebas/usb-iso.sh salida/*.iso
+          docker run --rm -e LAZARO_FIRMA_USB -v "$PWD:/src:ro" -w /src "alpine:$t" sh pruebas/usb-iso.sh salida/*.iso
 
       - uses: actions/upload-artifact@v6
         with:
@@ -373,7 +373,7 @@ jobs:
           ALPINE_BRANCH: ${{ steps.version.outputs.branch }}
         run: |
           t="${ALPINE_BRANCH#v}"
-          docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$t" sh pruebas/usb-iso.sh salida/*.iso
+          docker run --rm -e LAZARO_FIRMA_USB -v "$PWD:/src:ro" -w /src "alpine:$t" sh pruebas/usb-iso.sh salida/*.iso
 
       - uses: actions/upload-artifact@v6
         with:
@@ -475,6 +475,11 @@ jobs:
         id: version
         run: |
           . config.env
+          # Una versión numerada debe coincidir con config.env.
+          if [ "${GITHUB_REF#refs/tags/}" != "$GITHUB_REF" ] && [ "$GITHUB_REF_NAME" != "v$ISO_VERSION" ]; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con ISO_VERSION=$ISO_VERSION de config.env."
+            exit 1
+          fi
           echo "branch=$ALPINE_BRANCH" >> "$GITHUB_OUTPUT"
 
       - name: Caché de Calamares compilado (32 bits)
@@ -528,7 +533,7 @@ jobs:
           ALPINE_BRANCH: ${{ steps.version.outputs.branch }}
         run: |
           t="${ALPINE_BRANCH#v}"
-          docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$t" sh pruebas/usb-iso.sh salida/*.iso
+          docker run --rm -e LAZARO_FIRMA_USB -v "$PWD:/src:ro" -w /src "alpine:$t" sh pruebas/usb-iso.sh salida/*.iso
 
       - uses: actions/upload-artifact@v6
         with:
@@ -652,7 +657,7 @@ jobs:
       # (64 y 32 bits) y busca modelos conocidos en él.
       - run: sh pruebas/impresoras.sh
       - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/impresoras.sh'
-      - run: docker run --rm --platform linux/386 -v "$PWD:/src:ro" -w /src "i386/alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/impresoras.sh'
+      - run: docker run --rm --platform linux/386 -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/impresoras.sh'
       # Idioma de la sesión de prueba: qué traducciones se guardan de cada
       # paquete -lang (en Alpine, con uno de verdad) y lo que escribe el
       # selector de idioma y teclado de la Bienvenida.
@@ -935,7 +940,7 @@ jobs:
   # Julián (carpeta "Lázaro Linux/Completa").
   publicar-completa:
     name: Publicar ISO Completa (SourceForge y Google Drive)
-    needs: [pruebas-completa, graficas]
+    needs: [pruebas-completa, graficas, nvidia-470]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     concurrency:
@@ -1025,7 +1030,7 @@ jobs:
   # de main nunca desplaza a la de una versión.
   publicar-version:
     name: Publicar la versión
-    needs: [pruebas, graficas, pruebas-completa, pruebas-32]
+    needs: [pruebas, graficas, pruebas-completa, pruebas-32, nvidia-470]
     if: startsWith(github.ref, 'refs/tags/v') && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     permissions:

@@ -76,17 +76,23 @@ textos_completa() {
 # Ligera de 64 bits: LibreOffice no viene en el USB (para que la ISO entre
 # en 2 GB, ver perfil/mkimg.lazaro.sh): se descarga al instalar, o llega
 # con lazaro-primer-arranque si no había internet.
-textos_ligera_64() {
-	tl_conf="$tmp/etc/calamares/modules/netinstall.conf"
-	tl_viejo="Viene en el USB (en español; otro idioma se descarga)."
-	tl_nuevo="Se descarga de internet al instalar; si no hay internet, llega solo la primera vez que el equipo se conecte."
-	grep -qF -- "$tl_viejo" "$tl_conf" || { echo "genapkovl-lazaro: no está el texto '$tl_viejo' en $tl_conf" >&2; exit 1; }
-	awk -v viejo="$tl_viejo" -v nuevo="$tl_nuevo" '{
+# cambiar_texto ARCHIVO VIEJO NUEVO: reemplaza un texto fijo (falla si no está).
+cambiar_texto() {
+	grep -qF -- "$2" "$1" || { echo "genapkovl-lazaro: no está el texto '$2' en $1" >&2; exit 1; }
+	awk -v viejo="$2" -v nuevo="$3" '{
 		i = index($0, viejo)
 		if (i > 0) $0 = substr($0, 1, i - 1) nuevo substr($0, i + length(viejo))
 		print
-	}' "$tl_conf" > "$tl_conf.nuevo"
-	mv "$tl_conf.nuevo" "$tl_conf"
+	}' "$1" > "$1.nuevo"
+	mv "$1.nuevo" "$1"
+}
+textos_ligera_64() {
+	tl_conf="$tmp/etc/calamares/modules/netinstall.conf"
+	cambiar_texto "$tl_conf" "Viene en el USB (en español; otro idioma se descarga)." \
+		"Se descarga de internet al instalar; si no hay internet, llega solo la primera vez que el equipo se conecte."
+	# El encabezado del grupo tampoco puede decir que todo viene en el USB.
+	cambiar_texto "$tl_conf" "Vienen en el USB: se instalan junto con el sistema, sin necesidad de internet." \
+		"Vienen en el USB y se instalan sin internet, salvo LibreOffice, que se descarga."
 }
 [ "${LAZARO_EDICION:-ligera}" = completa ] || [ "${ALPINE_ARCH:-x86_64}" = x86 ] || textos_ligera_64
 

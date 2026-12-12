@@ -70,9 +70,13 @@ es "sin LAZARO_LLAVE no quita nada" 'llave lazaro-linux.rsa.pub && llave lazaro.
 es "build.sh no recibe LAZARO_APK_KEY" '! grep -q "LAZARO_APK_KEY" "$DIR/build.sh"'
 es "build.sh confía en la oficial (repo/lazaro.rsa.pub) al arrancar" 'grep -q "cp \"\$LAZARO_DIR/repo/lazaro.rsa.pub\" /etc/apk/keys/" "$DIR/build.sh" && grep -q -- "--hostkeys" "$DIR/build.sh"'
 FLUJO="$DIR/.github/workflows/lazaro-iso.yml"
-es "el flujo no pasa la llave a build.sh" '! awk "/^      - /{ if (b ~ /\.\/build\.sh/ && b ~ /LAZARO_APK_KEY/) m=1; b=\"\" } { b = b \"\\n\" \$0 } END { if (b ~ /\.\/build\.sh/ && b ~ /LAZARO_APK_KEY/) m=1; exit !m }" "$FLUJO"'
+es "el flujo solo da la llave al paso que firma (ni build.sh, ni env del flujo o del trabajo)" '! awk "/^[^ #]/ || /^  [^ #]/ { paso = \"\" } /^      - / { paso = \$0 } /^ *#/ { next } /LAZARO_APK_KEY/ && paso !~ /name: Firmar el USB\$/ { m = 1 } END { exit !m }" "$FLUJO"'
 es "el flujo firma el USB con repo/firmar-usb.py en las tres ISOs" '[ "$(grep -c "python3 repo/firmar-usb.py" "$FLUJO")" -eq 3 ]'
-es "el flujo solo da la llave en main y versiones" '! grep "secrets.LAZARO_APK_KEY" "$FLUJO" | grep -v "refs/heads/main" | grep -q .'
+# Cada línea con el secreto tiene que ser exactamente esta (sin otros
+# "||" que lo den en otras ramas).
+LINEA_LLAVE="LAZARO_APK_KEY: \${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}"
+es "el flujo solo da la llave en main y versiones, nunca a un PR" \
+	'[ "$(grep -c "LAZARO_APK_KEY" "$FLUJO")" -eq "$(grep -cxF "          $LINEA_LLAVE" "$FLUJO")" ] && [ "$(grep -cxF "          $LINEA_LLAVE" "$FLUJO")" -eq 3 ]'
 
 # --- firmar-usb.py con una ISO de mentira --------------------------------
 FIRMAR="$DIR/repo/firmar-usb.py"
@@ -123,7 +127,7 @@ PY
 		'env -u LAZARO_APK_KEY -u LAZARO_FIRMA_USB python3 "$FIRMAR" "$ISO/salida/lazaro.iso" >/dev/null'
 	xorriso -osirrox on -indev "$ISO/salida/lazaro.iso" -extract /apks/x86_64/APKINDEX.tar.gz "$ISO/nuevo.tar.gz" >/dev/null 2>&1 || :
 	es "queda solo la firma nueva" \
-		'[ "$(tar -tzf "$ISO/nuevo.tar.gz" | grep "^\.SIGN\." | tr "\n" " ")" = ".SIGN.RSA.lazaro-usb-prueba.rsa.pub " ]'
+		'[ "$(tar -tzf "$ISO/nuevo.tar.gz" | grep "^\.SIGN\." | tr "\n" " ")" = ".SIGN.RSA256.lazaro-usb-prueba.rsa.pub " ]'
 	python3 - "$ISO" <<'PY' && ok "la firma vale y el índice es el mismo" || mal "la firma vale y el índice es el mismo"
 import sys, zlib, subprocess, os
 d = sys.argv[1]
@@ -133,7 +137,7 @@ resto = z.unused_data
 firma = tar[512:512 + int(tar[124:136].strip(b"\0 ") or b"0", 8)]
 assert resto == open(os.path.join(d, "sin"), "rb").read()
 open(os.path.join(d, "firma"), "wb").write(firma); open(os.path.join(d, "resto"), "wb").write(resto)
-subprocess.run(["openssl", "dgst", "-sha1", "-verify", os.path.join(d, "salida/llave-usb-prueba.rsa.pub"),
+subprocess.run(["openssl", "dgst", "-sha256", "-verify", os.path.join(d, "salida/llave-usb-prueba.rsa.pub"),
                 "-signature", os.path.join(d, "firma"), os.path.join(d, "resto")], check=True, stdout=subprocess.DEVNULL)
 PY
 	es "el arranque sigue en la ISO" \
