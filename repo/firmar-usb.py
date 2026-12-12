@@ -155,10 +155,16 @@ def firmar_iso(iso, llave, pub, nombre):
             os.unlink(salida)
         # "replay" vuelve a poner el arranque tal como estaba (El Torito,
         # el MBR híbrido y la partición EFI).
-        correr("xorriso", "-indev", iso, "-outdev", salida,
-               "-boot_image", "any", "replay",
-               "-map", ruta_nuevo, dentro,
-               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        r = subprocess.run(["xorriso", "-indev", iso, "-outdev", salida,
+                            "-boot_image", "any", "replay",
+                            "-map", ruta_nuevo, dentro],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        if r.returncode != 0:
+            # Sin dejar la copia a medias (en la Completa, varios GB).
+            if os.path.exists(salida):
+                os.unlink(salida)
+            print("\n".join(r.stderr.splitlines()[-15:]), file=sys.stderr)
+            die("xorriso no pudo escribir la ISO firmada (¿falta espacio en disco?)")
         if volumen(salida) != vol:
             os.unlink(salida)
             die("la ISO firmada cambió de nombre de volumen")

@@ -31,6 +31,21 @@ cp -a "$LAZARO_LIVE_DIR"/. "$tmp"/
 chown -R root:root "$tmp"
 chmod 0755 "$tmp"/usr/sbin/* "$tmp"/usr/bin/* "$tmp"/etc/init.d/*
 
+# cambiar_texto ARCHIVO VIEJO NUEVO: reemplaza un texto fijo, todas las
+# veces que aparezca (falla si no está, para enterarse si cambió).
+cambiar_texto() {
+	grep -qF -- "$2" "$1" || { echo "genapkovl-lazaro: no está el texto '$2' en $1" >&2; exit 1; }
+	awk -v viejo="$2" -v nuevo="$3" '{
+		resto = $0; hecho = ""
+		while ((i = index(resto, viejo)) > 0) {
+			hecho = hecho substr(resto, 1, i - 1) nuevo
+			resto = substr(resto, i + length(viejo))
+		}
+		print hecho resto
+	}' "$1" > "$1.nuevo"
+	mv "$1.nuevo" "$1"
+}
+
 # Edición Completa: todo viene en el USB. Se corrigen los textos que
 # dicen que GNOME, Plasma, las traducciones o las aplicaciones de Flathub
 # se descargan. Cada cambio se comprueba: si un texto original cambió, la
@@ -38,36 +53,24 @@ chmod 0755 "$tmp"/usr/sbin/* "$tmp"/usr/bin/* "$tmp"/etc/init.d/*
 textos_completa() {
 	tc_cal="$tmp/etc/calamares/modules"
 	tc_qml="$tmp/usr/share/calamares/branding/lazaro/show.qml"
-	tc_cambiar() { # ARCHIVO TEXTO_VIEJO TEXTO_NUEVO
-		grep -qF -- "$2" "$1" || { echo "genapkovl-lazaro: no está el texto '$2' en $1" >&2; exit 1; }
-		awk -v viejo="$2" -v nuevo="$3" '{
-			resto = $0; hecho = ""
-			while ((i = index(resto, viejo)) > 0) {
-				hecho = hecho substr(resto, 1, i - 1) nuevo
-				resto = substr(resto, i + length(viejo))
-			}
-			print hecho resto
-		}' "$1" > "$1.nuevo"
-		mv "$1.nuevo" "$1"
-	}
-	tc_cambiar "$tc_cal/packagechooser-escritorio.conf" "Needs internet." "Installs without internet."
-	tc_cambiar "$tc_cal/packagechooser-escritorio.conf" "Necesita internet." "Se instala sin internet desde el USB."
-	tc_cambiar "$tc_cal/packagechooser-escritorio.conf" \
+	cambiar_texto "$tc_cal/packagechooser-escritorio.conf" "Needs internet." "Installs without internet."
+	cambiar_texto "$tc_cal/packagechooser-escritorio.conf" "Necesita internet." "Se instala sin internet desde el USB."
+	cambiar_texto "$tc_cal/packagechooser-escritorio.conf" \
 		"Installs without internet; its bar and graphical login arrive once online." "Installs without internet."
-	tc_cambiar "$tc_cal/packagechooser-escritorio.conf" \
+	cambiar_texto "$tc_cal/packagechooser-escritorio.conf" \
 		"desde el USB; la barra y la pantalla de inicio gráfica llegan al conectarse a internet." "desde el USB."
-	tc_cambiar "$tc_cal/netinstall.conf" \
+	cambiar_texto "$tc_cal/netinstall.conf" \
 		"Viene en el USB (en español; otro idioma se descarga)." "Viene en el USB, en todos los idiomas."
-	tc_cambiar "$tc_cal/netinstall.conf" \
+	cambiar_texto "$tc_cal/netinstall.conf" \
 		"Aplicaciones Flatpak (se instalan solas después del primer arranque, con internet)" \
 		"Aplicaciones Flatpak (OnlyOffice y Brave Origin vienen en el USB)"
-	tc_cambiar "$tc_cal/netinstall.conf" \
+	cambiar_texto "$tc_cal/netinstall.conf" \
 		"Vienen de Flathub. Se descargan en segundo plano unos minutos después de encender el equipo conectado a internet." \
 		"Vienen de Flathub. OnlyOffice y Brave Origin se instalan desde el USB, sin internet. Google Chrome se instala después, con internet, desde la Bienvenida."
-	tc_cambiar "$tc_qml" \
+	cambiar_texto "$tc_qml" \
 		"Las aplicaciones de Flathub que marcaste (OnlyOffice, Brave Origin) se instalan solas en segundo plano unos minutos después del primer arranque, cuando el equipo tenga internet. Google Chrome se instala desde la Bienvenida, con el botón Aplicaciones de Flathub." \
 		"OnlyOffice y Brave Origin se instalan desde el USB. Google Chrome se instala desde la Bienvenida, con el botón Aplicaciones de Flathub, cuando el equipo tenga internet."
-	tc_cambiar "$tc_qml" \
+	cambiar_texto "$tc_qml" \
 		"Si instalaste sin internet, la configuración final se completa sola la primera vez que el equipo se conecte a una red." \
 		"Esta edición trae todo en el USB: el sistema queda completo aunque no haya internet."
 }
@@ -76,16 +79,6 @@ textos_completa() {
 # Ligera de 64 bits: LibreOffice no viene en el USB (para que la ISO entre
 # en 2 GB, ver perfil/mkimg.lazaro.sh): se descarga al instalar, o llega
 # con lazaro-primer-arranque si no había internet.
-# cambiar_texto ARCHIVO VIEJO NUEVO: reemplaza un texto fijo (falla si no está).
-cambiar_texto() {
-	grep -qF -- "$2" "$1" || { echo "genapkovl-lazaro: no está el texto '$2' en $1" >&2; exit 1; }
-	awk -v viejo="$2" -v nuevo="$3" '{
-		i = index($0, viejo)
-		if (i > 0) $0 = substr($0, 1, i - 1) nuevo substr($0, i + length(viejo))
-		print
-	}' "$1" > "$1.nuevo"
-	mv "$1.nuevo" "$1"
-}
 textos_ligera_64() {
 	tl_conf="$tmp/etc/calamares/modules/netinstall.conf"
 	cambiar_texto "$tl_conf" "Viene en el USB (en español; otro idioma se descarga)." \

@@ -148,6 +148,33 @@ PY
 		'xorriso -osirrox on -indev "$ISO/salida/lazaro.iso" -extract /apks/.boot_repository "$ISO/br" >/dev/null 2>&1 && cmp -s "$ISO/br" "$ISO/raiz/apks/.boot_repository"'
 	es "el .sha256 es el de la ISO nueva" '(cd "$ISO/salida" && sha256sum -c lazaro.iso.sha256 >/dev/null 2>&1)'
 	es "borró la llave privada de prueba" '[ ! -e "$ISO/salida/llave-usb-prueba.rsa" ]'
+
+	# Si xorriso falla a mitad (p. ej. disco lleno), no queda la copia a
+	# medias, se ve el motivo y la ISO sigue como estaba.
+	mkdir -p "$ISO/bin"
+	cat > "$ISO/bin/xorriso" <<'XO'
+#!/bin/sh
+anterior=""
+for a in "$@"; do
+	if [ "$anterior" = "-outdev" ]; then
+		echo parcial > "$a"
+		echo "xorriso: sin espacio en el disco (de mentira)" >&2
+		exit 5
+	fi
+	anterior="$a"
+done
+exec /usr/bin/xorriso "$@"
+XO
+	sed -i "s|/usr/bin/xorriso|$(command -v xorriso)|" "$ISO/bin/xorriso"
+	chmod +x "$ISO/bin/xorriso"
+	(umask 077; openssl genrsa -out "$ISO/salida/llave-usb-prueba.rsa" 2048 2>/dev/null)
+	openssl rsa -in "$ISO/salida/llave-usb-prueba.rsa" -pubout -out "$ISO/salida/llave-usb-prueba.rsa.pub" 2>/dev/null
+	cp "$ISO/salida/lazaro.iso" "$ISO/antes.iso"
+	es "si xorriso falla, firmar falla" \
+		'! env -u LAZARO_APK_KEY -u LAZARO_FIRMA_USB PATH="$ISO/bin:$PATH" python3 "$FIRMAR" "$ISO/salida/lazaro.iso" >/dev/null 2>"$ISO/error"'
+	es "muestra el motivo que dio xorriso" 'grep -q "sin espacio en el disco" "$ISO/error"'
+	es "no deja la copia a medias" '[ ! -e "$ISO/salida/lazaro.iso.firmando" ]'
+	es "la ISO sigue como estaba" 'cmp -s "$ISO/salida/lazaro.iso" "$ISO/antes.iso"'
 fi
 
 # --- apk de verdad (solo en Alpine) --------------------------------------
