@@ -148,7 +148,8 @@ elif orden == "generador":
     print("[" + gen.sin_comentario('Attribute "cupsUrl" "" "http://x.org/{" // nota') + "]")
     print("[" + gen.sin_comentario('ModelName "Uno \\" // dos" // nota') + "]")
     import tempfile
-    d = tempfile.mkdtemp()
+    tmp = tempfile.TemporaryDirectory()
+    d = tmp.name
     open(os.path.join(d, "x.drv"), "w").write('Manufacturer "Brother"\n{\n  ModelName "HL \\" { \\" A"\n}\n{\n  ModelName "HL-B"\n}\n')
     print("drv:" + "|".join(n for _f, n in gen.modelos_drv(d)))
     for m in ("Epson L3250 Series", "Epson L805", "Epson L1800", "Epson L120", "Epson L4260"):
@@ -233,19 +234,27 @@ es "catálogo: un // dentro de comillas no es un comentario" 'sed -n 1p "$TMP/ge
 es "catálogo: una comilla escapada en un .drv no desarma los bloques" 'grep -qx "drv:Brother HL \\\" { \\\" A|Brother HL-B" "$TMP/gen-f.txt"'
 es "catálogo: escáner en L3250 y L4260, no en L805, L1800 ni L120" \
 	'[ "$(sed -n 4,8p "$TMP/gen-f.txt" | tr "\n" "|")" = "Epson L3250 Series True|Epson L805 False|Epson L1800 False|Epson L120 False|Epson L4260 True|" ]'
-# USB de Lázaro de mentira: la Ligera (sin controladores) y la Completa.
+# USB de Lázaro de mentira: la Ligera (sin controladores) y la Completa,
+# con su índice firmado por una llave que este equipo conoce.
+mkdir -p "$TMP/llaves" "$TMP/sin-llaves"
+: > "$TMP/llaves/lazaro.rsa.pub"
+export LAZARO_APK_KEYS="$TMP/llaves"
 for ed in ligera completa; do
 	mkdir -p "$TMP/media/$ed/apks/x86_64" "$TMP/idx-$ed"
 	printf 'C:x\nP:cups\nV:1\n\n' > "$TMP/idx-$ed/APKINDEX"
 	[ "$ed" = ligera ] || printf 'P:epson-inkjet-printer-escpr\nV:1\n\n' >> "$TMP/idx-$ed/APKINDEX"
-	tar -czf "$TMP/media/$ed/apks/x86_64/APKINDEX.tar.gz" -C "$TMP/idx-$ed" APKINDEX
+	: > "$TMP/idx-$ed/.SIGN.RSA.lazaro.rsa.pub"
+	tar -czf "$TMP/media/$ed/apks/x86_64/APKINDEX.tar.gz" -C "$TMP/idx-$ed" .SIGN.RSA.lazaro.rsa.pub APKINDEX
 done
 # El controlador solo para la otra arquitectura (x86) no sirve en x86_64.
 mkdir -p "$TMP/media/ligera/apks/x86" "$TMP/idx-x86"
 printf 'P:cups\nV:1\n\nP:epson-inkjet-printer-escpr\nV:1\n\n' > "$TMP/idx-x86/APKINDEX"
-tar -czf "$TMP/media/ligera/apks/x86/APKINDEX.tar.gz" -C "$TMP/idx-x86" APKINDEX
+: > "$TMP/idx-x86/.SIGN.RSA.lazaro.rsa.pub"
+tar -czf "$TMP/media/ligera/apks/x86/APKINDEX.tar.gz" -C "$TMP/idx-x86" .SIGN.RSA.lazaro.rsa.pub APKINDEX
 es "USB de Lázaro: solo cuenta si trae lo que falta para esta arquitectura (la Ligera no trae controladores)" \
 	'[ "$(LAZARO_MEDIA="$TMP/media" LAZARO_APK_ARCH=x86_64 f usb-repo)" = "1 0 2" ]'
+es "USB de Lázaro: firmado con una llave que este equipo no tiene (la de la ISO), no cuenta" \
+	'[ "$(LAZARO_MEDIA="$TMP/media" LAZARO_APK_ARCH=x86_64 LAZARO_APK_KEYS="$TMP/sin-llaves" f usb-repo)" = "0 0 2" ]'
 
 # Parte de administrador con programas de mentira.
 B="$TMP/bin"
@@ -308,11 +317,16 @@ es "dirección con el puerto 9100: impresión directa (socket://)" \
 # Con el USB de la Completa (lo trae todo): solo desde el USB, sin internet.
 mkdir -p "$TMP/media-c/LAZARO/apks/x86_64" "$TMP/idx-c"
 for q in cups cups-openrc cups-client cups-filters epson-inkjet-printer-escpr; do printf 'P:%s\nV:1\n\n' "$q"; done > "$TMP/idx-c/APKINDEX"
-tar -czf "$TMP/media-c/LAZARO/apks/x86_64/APKINDEX.tar.gz" -C "$TMP/idx-c" APKINDEX
+printf '' > "$TMP/idx-c/.SIGN.RSA.lazaro.rsa.pub"
+tar -czf "$TMP/media-c/LAZARO/apks/x86_64/APKINDEX.tar.gz" -C "$TMP/idx-c" .SIGN.RSA.lazaro.rsa.pub APKINDEX
 : > "$TMP/llamadas"
 LAZARO_MEDIA="$TMP/media-c" LAZARO_APK_ARCH=x86_64 raiz configurar "$datos" > /dev/null 2>&1 || true
 es "USB de la Completa: instala solo del USB, sin buscar en internet" \
 	'grep -q "^apk --repository $TMP/media-c/LAZARO/apks --no-network --repositories-file /dev/null add " "$TMP/llamadas" && ! grep -q "^apk.* update" "$TMP/llamadas"'
+: > "$TMP/llamadas"
+LAZARO_MEDIA="$TMP/media-c" LAZARO_APK_ARCH=x86_64 LAZARO_APK_KEYS="$TMP/sin-llaves" raiz configurar "$datos" > /dev/null 2>&1 || true
+es "USB con firma desconocida: no intenta solo con el USB, va a internet" \
+	'! grep -q -- "--no-network" "$TMP/llamadas" && grep -q "^apk.* update -q" "$TMP/llamadas"'
 rc=0; raiz configurar '{"conexion": "ip", "ip": "a b", "cola": "Mal", "paquetes": ["cups"]}' > /dev/null 2>&1 || rc=$?
 : > "$TMP/llamadas"
 raiz configurar '{"conexion": "ip", "ip": "192.168.1.60:8631", "cola": "Con_PPD", "nombre": "Epson", "marca": "Epson", "modelo": "Epson L3250 Series", "paquetes": ["cups"], "alternativas": [["epson-inkjet-printer-escpr", "Epson L3250 Series"]]}' > /dev/null 2>&1 || true
@@ -349,6 +363,8 @@ mkdir -p "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global"
 printf '*Manufacturer: "Canon"\n*ModelName: "Canon PIXMA iP4200"\n*NickName: "Canon PIXMA iP4200 - CUPS+Gutenprint v5.3.5 Simplified"\n' \
 	| gzip > "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global/stp-bjc-PIXMA-iP4200.5.3.sim.ppd.gz"
 # Un controlador genérico: no es una marca de impresora.
+printf '*Manufacturer: "Generic"\n*NickName: "PCL 5e Printer - CUPS+Gutenprint v5.3.5"\n' \
+	| gzip > "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global/stp-pcl-5e.5.3.ppd.gz"
 printf '*Manufacturer: "Generic"\n*NickName: "Generic PCL 6 Printer - CUPS+Gutenprint v5.3.5"\n' \
 	| gzip > "$C/gutenprint-cups/usr/share/cups/model/gutenprint/5.3/Global/stp-pcl-6.5.3.ppd.gz"
 cat > "$C/gutenprint.txt" <<'EOF'
@@ -369,7 +385,7 @@ es "catálogo: Brother (brlaser) y Samsung (splix)" \
 	'grep -q "^Brother	Brother HL-1210W series	total	brlaser|" "$TMP/gen.tsv" && grep -q "^Samsung	Samsung ML-2160	total	splix|" "$TMP/gen.tsv"'
 es "catálogo: un PPD sin la marca en el nombre no inventa una marca" \
 	'grep -q "^Samsung	ML-2165	total	splix|" "$TMP/gen.tsv" && ! grep -qi "^Ml" "$TMP/gen.tsv"'
-es "catálogo: «Generic» no aparece como marca" '! grep -q "^Generic" "$TMP/gen.tsv"'
+es "catálogo: «Generic» no aparece como marca (ni inventa «Pcl»)" '! grep -q "^Generic" "$TMP/gen.tsv" && ! grep -qi "^Pcl" "$TMP/gen.tsv"'
 es "catálogo: Canon solo con Gutenprint es compatible básica" 'grep -q "^Canon	Canon PIXMA MG2500	basico	gutenprint-cups|" "$TMP/gen.tsv"'
 es "catálogo: también lee los PPD de Gutenprint" 'grep -q "^Canon	Canon PIXMA iP4200	basico	gutenprint-cups|Canon PIXMA iP4200	" "$TMP/gen.tsv"'
 rc=0; python3 "$DIR/perfil/catalogo-impresoras.py" "$C" > /dev/null 2>&1 || rc=$?

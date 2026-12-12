@@ -239,8 +239,13 @@ def main(carpeta):
                 continue
             marca = li.normalizar_marca(fab)
             primera = li.normalizar_marca(nombre.split()[0])
-            # "Generic" (PCL, PostScript...) no es una marca de impresora.
-            marca = "" if marca == "Generic" else marca
+            # "Generic" (PCL, PostScript...) no es una marca de impresora:
+            # un controlador genérico solo entra si el nombre trae una marca
+            # conocida.
+            if marca == "Generic":
+                if primera not in fabricantes:
+                    continue
+                marca = ""
             primera = "" if primera == "Generic" else primera
             if primera in fabricantes and primera != marca and \
                     not (marca == "HP" and nombre.lower().startswith("hewlett")):

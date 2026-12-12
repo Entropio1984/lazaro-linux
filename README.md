@@ -1135,9 +1135,11 @@ aparece.
 <img src="docs/imagenes/impresoras.png" alt="Mis impresoras: una Epson lista y predeterminada, y una HP en pausa con dos trabajos y el botón Reanudar" width="480">
 
 **Sin internet:** si ya está todo instalado, no descarga nada. Si falta
-algo, avisa cuántos MB va a bajar; con el USB de **Lázaro Completa**
-conectado, instala desde el USB (trae los controladores de todas las
-marcas). Funciona igual en Lázaro de 32 y de 64 bits.
+algo, avisa cuántos MB va a bajar. En la sesión de prueba de **Lázaro
+Completa** instala desde el USB (trae los controladores de todas las
+marcas); en un equipo ya instalado, por ahora, hace falta internet
+(el sistema instalado no acepta el USB como fuente de programas).
+Funciona igual en Lázaro de 32 y de 64 bits.
 
 **La lista de modelos** (unas miles de impresoras) se arma al compilar
 Lázaro con los modelos que traen los controladores de Alpine: hplip
