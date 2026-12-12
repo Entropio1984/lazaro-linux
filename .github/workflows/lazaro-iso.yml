@@ -37,6 +37,10 @@ concurrency:
 env:
   # Canal que queda en el sello de compilación de la ISO (version.env).
   LAZARO_CANAL: ${{ startsWith(github.ref, 'refs/tags/v') && 'versión' || (github.event_name == 'pull_request' && 'prueba' || 'en-desarrollo') }}
+  # Con qué llave queda firmado el USB (repo/firmar-usb.py): la oficial
+  # solo en main y en las versiones; en lo demás (PRs, otras ramas), una
+  # de prueba de un solo uso.
+  LAZARO_FIRMA_USB: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event_name != 'pull_request' && 'oficial' || 'prueba' }}
   # Proyecto de SourceForge donde se publican las dos ediciones
   # (sourceforge.net/projects/lazaro-linux, carpetas Ligera y Completa).
   SF_USUARIO: entropio
@@ -191,9 +195,6 @@ jobs:
       - name: Compilar la ISO
         env:
           ALPINE_BRANCH: ${{ steps.version.outputs.branch }}
-          # Firma el USB con la llave oficial; nunca llega a un PR (ahí
-          # se firma con una de prueba).
-          LAZARO_APK_KEY: ${{ github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}
         run: ./build.sh
 
       # La descarga oficial es un archivo de una versión (Release) de
@@ -220,6 +221,24 @@ jobs:
       - name: Permisos de la caché
         if: always()
         run: sudo chown -R "$(id -u):$(id -g)" cache salida || true
+
+      # El USB se vuelve a firmar aparte, sin nada más corriendo: la llave
+      # oficial nunca entra a build.sh (ni a lo que baja o instala). Con
+      # ella, un equipo ya instalado acepta el USB para instalar programas.
+      - name: Instalar xorriso
+        run: command -v xorriso >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q xorriso; }
+      - name: Firmar el USB
+        env:
+          LAZARO_APK_KEY: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}
+        run: python3 repo/firmar-usb.py salida/*.iso
+      # apk (el de Alpine) acepta el USB confiando solo en esa llave, como
+      # un equipo ya instalado.
+      - name: Revisar la firma del USB con apk
+        env:
+          ALPINE_BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          t="${ALPINE_BRANCH#v}"
+          docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$t" sh pruebas/usb-iso.sh salida/*.iso
 
       - uses: actions/upload-artifact@v6
         with:
@@ -323,8 +342,6 @@ jobs:
           ALPINE_BRANCH: ${{ steps.version.outputs.branch }}
           LAZARO_EDICION: completa
           LAZARO_FLATPAK_USB: ${{ github.workspace }}/flatpak-usb
-          # Firma el USB con la llave oficial (nunca en un PR).
-          LAZARO_APK_KEY: ${{ github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}
         run: |
           (cd nvidia-raiz && sha256sum -c ./*.sha256)
           LAZARO_NVIDIA_RAIZ="$(ls "$PWD"/nvidia-raiz/lazaro-nvidia-raiz-*.tar.zst)" ./build.sh
@@ -339,6 +356,24 @@ jobs:
       - name: Permisos de la caché
         if: always()
         run: sudo chown -R "$(id -u):$(id -g)" cache salida || true
+
+      # El USB se vuelve a firmar aparte, sin nada más corriendo: la llave
+      # oficial nunca entra a build.sh (ni a lo que baja o instala). Con
+      # ella, un equipo ya instalado acepta el USB para instalar programas.
+      - name: Instalar xorriso
+        run: command -v xorriso >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q xorriso; }
+      - name: Firmar el USB
+        env:
+          LAZARO_APK_KEY: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}
+        run: python3 repo/firmar-usb.py salida/*.iso
+      # apk (el de Alpine) acepta el USB confiando solo en esa llave, como
+      # un equipo ya instalado.
+      - name: Revisar la firma del USB con apk
+        env:
+          ALPINE_BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          t="${ALPINE_BRANCH#v}"
+          docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$t" sh pruebas/usb-iso.sh salida/*.iso
 
       - uses: actions/upload-artifact@v6
         with:
@@ -452,8 +487,6 @@ jobs:
         env:
           ALPINE_BRANCH: ${{ steps.version.outputs.branch }}
           ALPINE_ARCH: x86
-          # Firma el USB con la llave oficial (nunca en un PR).
-          LAZARO_APK_KEY: ${{ github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}
         run: ./build.sh
 
       - name: Tamaño de la ISO (límite de GitHub, 2 GB)
@@ -478,6 +511,24 @@ jobs:
       - name: Permisos de la caché
         if: always()
         run: sudo chown -R "$(id -u):$(id -g)" cache salida || true
+
+      # El USB se vuelve a firmar aparte, sin nada más corriendo: la llave
+      # oficial nunca entra a build.sh (ni a lo que baja o instala). Con
+      # ella, un equipo ya instalado acepta el USB para instalar programas.
+      - name: Instalar xorriso
+        run: command -v xorriso >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q xorriso; }
+      - name: Firmar el USB
+        env:
+          LAZARO_APK_KEY: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}
+        run: python3 repo/firmar-usb.py salida/*.iso
+      # apk (el de Alpine) acepta el USB confiando solo en esa llave, como
+      # un equipo ya instalado.
+      - name: Revisar la firma del USB con apk
+        env:
+          ALPINE_BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          t="${ALPINE_BRANCH#v}"
+          docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$t" sh pruebas/usb-iso.sh salida/*.iso
 
       - uses: actions/upload-artifact@v6
         with:
@@ -627,11 +678,12 @@ jobs:
       # completas, con los mismos %s, y leídas igual por el shell y por
       # Python (también con el awk de busybox, el de la ISO).
       # Firma del USB: el instalador deja la llave oficial y quita las de
-      # la ISO; con el apk de Alpine, un índice firmado por una llave
-      # conocida deja instalar paquetes firmados por otra (como el USB en
-      # un equipo ya instalado).
-      - run: sh pruebas/firma-usb.sh
-      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh pruebas/firma-usb.sh
+      # la ISO; repo/firmar-usb.py cambia solo la firma y deja el arranque;
+      # con el apk de Alpine, un índice firmado así con una llave conocida
+      # deja instalar paquetes firmados por otra (como el USB en un equipo
+      # ya instalado).
+      - run: sudo apt-get update -q && sudo apt-get install -y -q xorriso && sh pruebas/firma-usb.sh
+      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q xorriso python3 openssl && sh pruebas/firma-usb.sh'
       - run: sh pruebas/traducciones.sh
       - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/traducciones.sh'
 

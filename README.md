@@ -1488,9 +1488,11 @@ controlador y la parte de administrador con `lpadmin` y `apk` de
 mentira); dentro de Alpine arma además la lista de modelos con los
 controladores de verdad, en 64 y 32 bits.
 `pruebas/firma-usb.sh` prueba la firma del USB: el instalador quita las
-llaves que solo servían para la ISO y deja la oficial, y (dentro de
-Alpine, con el `apk` de verdad) un índice firmado con una llave conocida
-deja instalar paquetes firmados con otra.
+llaves que solo servían para la ISO y deja la oficial; `firmar-usb.py`
+cambia solo la firma, deja el arranque y se niega sin la llave oficial
+cuando hace falta; y (dentro de Alpine, con el `apk` de verdad) un
+índice firmado así con una llave conocida deja instalar paquetes
+firmados con otra.
 `pruebas/traducciones.sh` revisa que las
 traducciones de las herramientas estén completas y que los programas
 las encuentren según el idioma.
@@ -1522,15 +1524,20 @@ reemplaza por otro con el mismo nombre: cada cambio lleva un número de
 versión nuevo (`git rev-list --count HEAD`, el "nivel").
 
 La misma clave firma el índice del repositorio de la ISO (lo que queda
-en el USB) cuando `build.sh` recibe `LAZARO_APK_KEY` (en GitHub, en
-`main` y al sacar versiones; nunca en un PR). Así un equipo ya
-instalado, que tiene `lazaro.rsa.pub`, acepta el USB para instalar
-programas sin internet. Sin la clave, el USB se firma con una de prueba
-de un solo uso, que el instalador quita al terminar. Los paquetes que
-compila `build.sh` (Calamares y otros) siguen firmados con la llave de
-la caché: apk los acepta porque el índice firmado guarda su suma.
-`build.sh` revisa al final que apk acepte el USB confiando solo en esa
-llave.
+en el USB), en un paso aparte después de compilar:
+`repo/firmar-usb.py salida/*.iso` cambia solo la firma del índice y deja
+el arranque como estaba (con `xorriso`). Así la clave privada nunca entra
+a `build.sh` ni a lo que este baja o instala. En GitHub lo hace con el
+secreto, solo en `main` y al sacar versiones (`LAZARO_FIRMA_USB=oficial`;
+sin el secreto, ahí falla). Con eso un equipo ya instalado, que tiene
+`lazaro.rsa.pub`, acepta el USB para instalar programas sin internet.
+Fuera de eso (PRs, compilaciones en casa), `build.sh` deja junto a la ISO
+una llave de prueba de un solo uso (`llave-usb-prueba.rsa`), en la que
+solo confía esa ISO, y `firmar-usb.py` firma con ella y la borra. Los
+paquetes que compila `build.sh` (Calamares y otros) siguen firmados con
+la llave de la caché: apk los acepta porque el índice firmado guarda su
+suma. `pruebas/usb-iso.sh` revisa, con el apk de Alpine, que el USB se
+acepte confiando solo en la llave que lo firmó.
 
 **Cuándo se publica** (`.github/workflows/lazaro-repositorio.yml`):
 
