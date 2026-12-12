@@ -33,9 +33,14 @@ for iso in "$@"; do
 		cp "$(dirname "$iso")/llave-usb-prueba.rsa.pub" "$TMP/llaves/lazaro-usb-prueba.rsa.pub" ;;
 	*) echo "ERROR: $iso: el USB no está firmado con la llave de Lázaro (firmas: ${firmas:-ninguna})" >&2; exit 1 ;;
 	esac
-	if ! apk --root "$TMP/raiz" --arch "$arq" add --initdb --simulate --no-network --no-cache \
-		--keys-dir "$TMP/llaves" --repositories-file /dev/null --repository "$TMP/repo" \
-		calamares >"$TMP/apk.txt" 2>&1; then
+	# Un sistema vacío que confía solo en esa llave (como uno instalado,
+	# sin la de la caché) y que ve solo el repositorio del USB.
+	mkdir -p "$TMP/raiz"
+	apkr() {
+		apk --root "$TMP/raiz" --arch "$arq" --no-network --no-cache --keys-dir "$TMP/llaves" \
+			--repositories-file /dev/null --repository "$TMP/repo" "$@"
+	}
+	if ! { apkr add --initdb && apkr add --simulate calamares; } >"$TMP/apk.txt" 2>&1; then
 		cat "$TMP/apk.txt" >&2
 		echo "ERROR: $iso: apk no acepta el USB confiando solo en ${firmas#.SIGN.RSA.}" >&2
 		exit 1
