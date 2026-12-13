@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Aviso de disco lleno
+Name[en]=Full disk notice
+Name[pt_BR]=Aviso de disco cheio
+Comment=Avisa si el disco está casi lleno
+Comment[en]=Warns when the disk is almost full
+Comment[pt_BR]=Avisa quando o disco está quase cheio
+Exec=lazaro-espacio --aviso
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

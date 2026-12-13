@@ -1972,3 +1972,135 @@ msgstr "For this model HP requires a closed add-on (hp-plugin) that does not wor
 
 msgid "Ver modelos"
 msgstr "See models"
+
+msgid "Papelera"
+msgstr "Trash"
+
+msgid "Lo que ya borraste y quedó en la papelera."
+msgstr "What you already deleted and is still in the trash."
+
+msgid "Miniaturas de fotos y videos"
+msgstr "Photo and video thumbnails"
+
+msgid "Las imágenes pequeñas que guarda el explorador de archivos. Se vuelven a crear solas."
+msgstr "The small pictures the file manager keeps. They are created again automatically."
+
+msgid "Caché de los navegadores"
+msgstr "Web browser cache"
+
+msgid "Copias de páginas que ya visitaste. No borra marcadores, contraseñas ni el historial."
+msgstr "Copies of pages you already visited. Bookmarks, passwords and history are not deleted."
+
+msgid "Caché de paquetes del sistema"
+msgstr "System package cache"
+
+msgid "Copias de los programas que ya se instalaron."
+msgstr "Copies of programs that are already installed."
+
+msgid "Registros viejos del sistema"
+msgstr "Old system logs"
+
+msgid "Copias antiguas de los registros. Los que se usan para pedir ayuda no se tocan."
+msgstr "Old copies of the logs. The ones used to ask for help are kept."
+
+msgid "Liberar espacio"
+msgstr "Free up space"
+
+msgid "No volver a avisar"
+msgstr "Don't warn again"
+
+msgid "Ahora no"
+msgstr "Not now"
+
+msgid "Componentes de Flatpak sin uso"
+msgstr "Unused Flatpak components"
+
+msgid "Partes que quedaron de programas de Flathub que ya no están. Cuánto libera se sabe al terminar."
+msgstr "Leftovers from Flathub programs that are no longer installed. How much it frees is known when it finishes."
+
+msgid "Tu disco está casi lleno"
+msgstr "Your disk is almost full"
+
+msgid "Quedan %s libres (%s %% usado). Con el disco lleno fallan las actualizaciones y algunos programas. «Liberar espacio» limpia lo que sobra sin tocar tus documentos."
+msgstr "%s free (%s %% used). With a full disk, updates and some programs fail. “Free up space” cleans what is left over without touching your documents."
+
+msgid "Limpiar"
+msgstr "Clean"
+
+msgid "Archivos grandes"
+msgstr "Large files"
+
+msgid "Cierra el navegador para limpiar esto."
+msgstr "Close the web browser to clean this."
+
+msgid "La caché de los navegadores no se limpió: hay un navegador abierto."
+msgstr "The browser cache was not cleaned: a web browser is open."
+
+msgid "Limpiando la caché de paquetes…"
+msgstr "Cleaning the package cache…"
+
+msgid "Recupera lugar en el disco sin tocar tus documentos."
+msgstr "Recover disk space without touching your documents."
+
+msgid "Calculando cuánto se puede liberar…"
+msgstr "Calculating how much can be freed…"
+
+msgid "Buscando… En un disco viejo puede tardar unos minutos."
+msgstr "Searching… On an old disk this can take a few minutes."
+
+msgid "Quitando componentes de Flatpak sin uso…"
+msgstr "Removing unused Flatpak components…"
+
+msgid "Sistema"
+msgstr "System"
+
+msgid "Marca lo que quieres limpiar."
+msgstr "Tick what you want to clean."
+
+msgid "Se liberarán al menos %s."
+msgstr "At least %s will be freed."
+
+msgid "Limpiando…"
+msgstr "Cleaning…"
+
+msgid "Lo del sistema no se limpió: no se escribió la contraseña."
+msgstr "The system items were not cleaned: the password was not entered."
+
+msgid "Se liberaron %s."
+msgstr "%s freed."
+
+msgid "Los %d archivos más grandes de tu carpeta personal. Lázaro no los borra: abre su carpeta, revísalos y borra tú lo que ya no necesites (por ejemplo, videos o descargas viejas)."
+msgstr "The %d largest files in your home folder. Lázaro does not delete them: open their folder, check them and delete what you no longer need (for example, old videos or downloads)."
+
+msgid "Búsqueda cancelada."
+msgstr "Search cancelled."
+
+msgid "No se encontraron archivos."
+msgstr "No files found."
+
+msgid "Abrir carpeta"
+msgstr "Open folder"
+
+msgid "Borrando registros viejos…"
+msgstr "Deleting old logs…"
+
+msgid "Tus archivos (%s)"
+msgstr "Your files (%s)"
+
+msgid "Para lo del sistema se pide la contraseña."
+msgstr "System items ask for the password."
+
+msgid "No hay nada que limpiar: todo está en orden."
+msgstr "Nothing to clean: everything is in order."
+
+msgid "Algo del sistema no se pudo limpiar."
+msgstr "Some system items could not be cleaned."
+
+msgid "%s libres de %s (%s %% usado)"
+msgstr "%s free of %s (%s %% used)"
+
+msgid "del sistema"
+msgstr "system"
+
+msgid "Mira cuánto disco te queda y limpia lo que sobra (papelera, cachés, restos de programas) sin tocar tus documentos. También muestra tus archivos más grandes."
+msgstr "See how much disk you have left and clean what is left over (trash, caches, program leftovers) without touching your documents. It also shows your largest files."

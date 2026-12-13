@@ -666,8 +666,8 @@ Diagnóstico queda siempre en español, para que quien ayuda lo lea igual.
 Al iniciar sesión (también en la sesión de prueba) se abre la **Bienvenida**, una ventana con botones para
 todo lo que trae Lázaro: instalar (en la sesión de prueba), actualizar,
 controladores, tienda de aplicaciones, aplicaciones de Flathub, nubes
-(Google Drive, OneDrive y Dropbox), revisión del hardware,
-Afinador, Kernel Lázaro, Diagnóstico y cómo pedir ayuda. Toma los colores,
+(Google Drive, OneDrive y Dropbox), revisión del hardware, Liberar
+espacio, Afinador, Kernel Lázaro, Diagnóstico y cómo pedir ayuda. Toma los colores,
 letras e iconos del escritorio que hayas elegido. Si no quieres verla en
 cada inicio, desmarca la casilla "Mostrar esta ventana al iniciar sesión";
 siempre queda en el menú como **Bienvenida**. La página de **Inicio** deja a mano
@@ -946,6 +946,44 @@ lazaro-espejo --medir             # mide y muestra la lista, sin cambiar nada
 doas lazaro-espejo --mejor        # mide y usa el más rápido
 doas lazaro-espejo --aplicar https://dl-cdn.alpinelinux.org/alpine   # volver al de fábrica
 ```
+
+### Liberar espacio
+
+Lázaro suele vivir en discos chicos, y un disco lleno es un problema
+serio: fallan las actualizaciones y a veces ni abre la pantalla de
+inicio. **Liberar espacio** (en la Bienvenida, *Tu equipo*, y en el menú
+de aplicaciones) muestra cuánto disco queda, con un semáforo (amarillo
+pasado el 85 % y rojo pasado el 95 %), y limpia lo que sobra **sin tocar
+tus documentos**:
+
+<img src="docs/imagenes/espacio.png" alt="Ventana Liberar espacio: el disco del sistema en verde y cuatro casillas marcadas (papelera, miniaturas, caché de los navegadores y registros viejos) con lo que libera cada una" width="480">
+
+- **Limpiar:** antes de borrar dice cuánto libera cada cosa. La papelera,
+  las miniaturas de fotos y videos y la caché de los navegadores (solo
+  con el navegador cerrado; marcadores, contraseñas e historial no se
+  tocan) se limpian sin contraseña. Los componentes de Flatpak que ya no
+  usa ningún programa, la caché de paquetes de Alpine (si está activada)
+  y los registros viejos del sistema piden la contraseña. Los registros
+  en uso y los que lee el Diagnóstico no se tocan. Lo que no tiene nada
+  que limpiar no aparece.
+- **Archivos grandes:** busca los 20 archivos más grandes de tu carpeta
+  personal (sin las carpetas ocultas), con un botón para abrir la carpeta
+  de cada uno. Esos no los borra Lázaro: los revisas tú.
+- **Aviso de disco lleno:** al iniciar sesión, si el disco pasa del 90 %,
+  un aviso ofrece abrir Liberar espacio. Sale una vez al día como mucho, y
+  tiene un botón **No volver a avisar**.
+
+Con la terminal:
+
+```sh
+lazaro-espacio --uso                  # cuánto disco queda
+lazaro-espacio --revisar              # qué se puede limpiar y cuánto libera (en bytes)
+lazaro-espacio --limpiar papelera miniaturas navegadores
+lazaro-espacio --grandes              # los archivos más grandes de tu carpeta
+```
+
+Lo que limpia como administrador queda en `/var/log/lazaro-espacio.log`
+(lo junta el Diagnóstico).
 
 ### Actualizaciones de las herramientas
 

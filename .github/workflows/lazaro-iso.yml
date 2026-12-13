@@ -651,6 +651,13 @@ jobs:
       # versión del equipo y que vuelva atrás si apk update falla.
       - run: sh pruebas/espejo.sh
       - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/espejo.sh'
+      # Liberar espacio: qué limpia, que no toque documentos ni la caché
+      # de un navegador abierto, la parte de administrador y el aviso de
+      # disco lleno, con una carpeta personal de mentira. También en el
+      # Python de Alpine de 32 bits.
+      - run: sh pruebas/espacio.sh
+      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/espacio.sh'
+      - run: docker run --rm --platform linux/386 -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/espacio.sh'
       # Lázaro Impresoras: buscador de modelos, detección, controladores y
       # la parte de administrador con programas de mentira. Dentro de
       # Alpine además arma el catálogo con los controladores de verdad

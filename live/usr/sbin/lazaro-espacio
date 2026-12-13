@@ -1,0 +1,980 @@
+#!/usr/bin/python3
+# lazaro-espacio: libera espacio en el disco sin tocar los documentos de
+# la persona. Mismo aspecto que la Bienvenida.
+#
+# Lo que hace:
+#   - muestra cuánto disco queda (el sistema y, si está aparte, /home),
+#     con semáforo: verde, amarillo (más del 85 % usado) y rojo (más
+#     del 95 %);
+#   - limpia, después de mostrar cuánto libera cada cosa: la papelera, las
+#     miniaturas de fotos y videos, la caché de los navegadores (solo con
+#     el navegador cerrado), los componentes de Flatpak que ya no usa
+#     ningún programa, la caché de paquetes de Alpine y los registros
+#     viejos del sistema (nunca los que están en uso). Solo pide la
+#     contraseña si se marcó algo del sistema;
+#   - busca los 20 archivos más grandes de la carpeta personal, con un
+#     botón para abrir la carpeta de cada uno. Esos no los borra: los
+#     revisa la persona;
+#   - con --aviso (al entrar a la sesión) avisa si el disco pasó del 90 %.
+#
+# Nunca toca: documentos, fotos ni nada fuera de esas categorías; el
+# controlador de NVIDIA (/opt/lazaro-nvidia); los registros que usa el
+# diagnóstico.
+#
+# Uso:
+#   lazaro-espacio                abre la ventana
+#   lazaro-espacio --uso          cuánto disco queda (sin ventana)
+#   lazaro-espacio --revisar      qué se puede limpiar y cuánto libera
+#   lazaro-espacio --limpiar CATEGORIA...   limpia lo de la persona
+#                                 (papelera, miniaturas, navegadores)
+#   lazaro-espacio --grandes      los archivos más grandes de la carpeta
+#                                 personal
+#   lazaro-espacio --aviso        (al iniciar sesión) avisa si el disco
+#                                 está casi lleno; una vez al día
+#   lazaro-espacio --comprobar    dice si puede abrir (sin ventana)
+#   lazaro-espacio --raiz limpiar CATEGORIA...   la parte de administrador
+#                                 (paquetes, flatpak, registros); la llama
+#                                 la ventana con pkexec
+#
+# Para las pruebas: LAZARO_ESPACIO_CASA (carpeta personal),
+# LAZARO_ESPACIO_SISTEMA (carpeta que hace de / para /var/log y la caché
+# de apk), LAZARO_ESPACIO_PROC (en vez de /proc), LAZARO_ESPACIO_LOG
+# (registro), LAZARO_ESPACIO_ORDEN (orden que reemplaza a "pkexec
+# lazaro-espacio --raiz"), LAZARO_ESPACIO_PATH (dónde busca apk y flatpak
+# la parte de administrador; permite probarla sin ser root),
+# LAZARO_ESPACIO_USO (porcentaje usado que se finge, para --aviso),
+# LAZARO_ESPACIO_PAGINA=grandes (abre en "Archivos grandes" y busca; para
+# las capturas del manual), LAZARO_ESPACIO_ESPERA (segundos que --aviso
+# espera a que abra el escritorio).
+
+import os
+import re
+import shlex
+import shutil
+import stat
+import subprocess
+import sys
+import threading
+import time
+
+# Traducciones (idiomas/*.po junto a lazaro_texto.py). Sin ellas, español.
+sys.path.insert(0, os.environ.get("LAZARO_TEXTO_DIR", "/usr/share/lazaro"))
+try:
+    from lazaro_texto import _
+except ImportError:
+    def _(texto):
+        return texto
+
+ID_APP = "io.github.entropio1984.lazaro.Espacio"
+LOG = os.environ.get("LAZARO_ESPACIO_LOG") or "/var/log/lazaro-espacio.log"
+SISTEMA = os.environ.get("LAZARO_ESPACIO_SISTEMA", "")
+PROC = os.environ.get("LAZARO_ESPACIO_PROC", "/proc")
+CANDADO_APK = "/run/lazaro-apk.lock"
+RUTA_SISTEMA = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+LOGOS = [
+    "/etc/lazaro/bienvenida/logo.png",
+    "/usr/local/share/lazaro/bienvenida/logo.png",
+    "/usr/share/lazaro/bienvenida/logo.png",
+]
+# Semáforo del disco (porcentaje usado) y el aviso al iniciar sesión.
+AMARILLO = 85
+ROJO = 95
+AVISO = 90
+GRANDES = 20
+
+# Lo que limpia la persona sin contraseña y lo que limpia el administrador.
+DE_LA_PERSONA = ("papelera", "miniaturas", "navegadores")
+DEL_SISTEMA = ("flatpak", "paquetes", "registros")
+
+# Los navegadores: los nombres de sus programas (para saber si están
+# abiertos) y sus carpetas de caché dentro de la carpeta personal. Solo
+# caché: los marcadores, contraseñas e historial no están ahí.
+NAVEGADORES = {"firefox", "firefox-esr", "firefox-bin", "chromium", "chromium-browser", "chrome",
+               "google-chrome", "brave", "brave-browser", "epiphany", "falkon", "badwolf"}
+NAVEGADORES_FLATPAK = ("org.mozilla.firefox", "com.google.Chrome", "com.brave.Browser",
+                       "org.chromium.Chromium", "io.gitlab.librewolf-community")
+CACHES_NAVEGADOR = [".cache/mozilla", ".cache/chromium", ".cache/google-chrome",
+                    ".cache/BraveSoftware", ".cache/epiphany", ".cache/falkon"] + \
+    [".var/app/%s/cache" % a for a in NAVEGADORES_FLATPAK]
+
+# Registros viejos: los que ya rotó logrotate (o un programa) y nadie
+# escribe. Los activos (lazaro-instalar.log, messages...) no terminan así.
+# Los .old no: el diagnóstico lee lightdm.log.old y x-0.log.old (el
+# intento fallido de la pantalla de inicio queda ahí).
+REGISTRO_VIEJO = re.compile(r".+\.(gz|xz|bz2|zst|[0-9]+|[0-9]+\.(gz|xz|bz2|zst))$")
+
+
+def casa():
+    return os.environ.get("LAZARO_ESPACIO_CASA") or os.path.expanduser("~")
+
+
+def en_sistema(ruta):
+    return SISTEMA + ruta if SISTEMA else ruta
+
+
+def idioma():
+    return os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "es"
+
+
+# --- Tamaños --------------------------------------------------------------
+
+def tamano(n):
+    """Bytes en palabras: 850 KB, 12 MB, 1,5 GB (coma salvo en inglés)."""
+    if n < 1024 * 1024:
+        texto = "%d KB" % max(1, round(n / 1024)) if n else "0 MB"
+    elif n < 1024 ** 3:
+        texto = "%d MB" % round(n / 1024 ** 2)
+    else:
+        g = n / 1024 ** 3
+        texto = ("%.1f GB" % g) if g < 100 else ("%d GB" % round(g))
+    if not idioma().startswith("en"):
+        texto = texto.replace(".", ",")
+    return texto
+
+
+def ocupa(ruta, cancelar=None):
+    """Lo que ocupa en el disco una carpeta o archivo (bloques reales), sin
+    seguir enlaces ni pasar a otro disco."""
+    try:
+        st = os.lstat(ruta)
+    except OSError:
+        return 0
+    if not stat.S_ISDIR(st.st_mode):
+        return st.st_blocks * 512
+    total = 0
+    pila = [ruta]
+    disp = st.st_dev
+    while pila:
+        if cancelar and cancelar.is_set():
+            break
+        d = pila.pop()
+        try:
+            with os.scandir(d) as it:
+                for e in it:
+                    try:
+                        s = e.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    total += s.st_blocks * 512
+                    if stat.S_ISDIR(s.st_mode) and s.st_dev == disp:
+                        pila.append(e.path)
+        except OSError:
+            continue
+    return total
+
+
+def uso_disco():
+    """Los discos que importan: el del sistema (/) y el de la carpeta
+    personal si está aparte. Cada uno: (ruta, total, libre, % usado)."""
+    falso = os.environ.get("LAZARO_ESPACIO_USO")
+    r = []
+    vistos = set()
+    for ruta in ("/", casa()):
+        try:
+            st = os.stat(ruta)
+            v = os.statvfs(ruta)
+        except OSError:
+            continue
+        if st.st_dev in vistos:
+            continue
+        vistos.add(st.st_dev)
+        total = v.f_blocks * v.f_frsize
+        libre = v.f_bavail * v.f_frsize
+        usado = (v.f_blocks - v.f_bfree) * v.f_frsize
+        # Como df: lo usado contra lo usado más lo que puede usar la persona.
+        pct = round(100 * usado / (usado + libre)) if usado + libre else 0
+        if falso and re.fullmatch(r"[0-9]{1,3}", falso):
+            pct = int(falso)
+        r.append({"ruta": "/" if ruta == "/" else "/home" if ruta.startswith("/home") else ruta,
+                  "total": total, "libre": libre, "pct": pct})
+    return r
+
+
+def libre_total():
+    return sum(d["libre"] for d in uso_disco())
+
+
+def semaforo(pct):
+    return "rojo" if pct > ROJO else "amarillo" if pct > AMARILLO else "verde"
+
+
+# --- Qué se puede limpiar --------------------------------------------------
+
+def carpetas_de(categoria):
+    c = casa()
+    if categoria == "papelera":
+        base = os.path.join(c, ".local/share/Trash")
+        return [os.path.join(base, x) for x in ("files", "info", "expunged")]
+    if categoria == "miniaturas":
+        return [os.path.join(c, ".cache/thumbnails")]
+    if categoria == "navegadores":
+        return [os.path.join(c, x) for x in CACHES_NAVEGADOR]
+    return []
+
+
+def navegadores_abiertos():
+    """Los navegadores de esta persona que están abiertos (por /proc: el
+    ps de busybox no muestra todo)."""
+    uid = os.getuid()
+    abiertos = set()
+    try:
+        pids = [p for p in os.listdir(PROC) if p.isdigit()]
+    except OSError:
+        return abiertos
+    for pid in pids:
+        try:
+            if os.stat(os.path.join(PROC, pid)).st_uid != uid:
+                continue
+            with open(os.path.join(PROC, pid, "cmdline"), "rb") as f:
+                partes = f.read().split(b"\0")
+        except OSError:
+            continue
+        if not partes or not partes[0]:
+            continue
+        nombre = os.path.basename(partes[0].decode("utf-8", "replace"))
+        if nombre in NAVEGADORES:
+            abiertos.add(nombre)
+            continue
+        linea = b" ".join(partes).decode("utf-8", "replace")
+        for app in NAVEGADORES_FLATPAK:
+            if "flatpak" in linea and app in linea:
+                abiertos.add(app)
+    return abiertos
+
+
+def programa(nombre, ruta=None):
+    return shutil.which(nombre, path=ruta or (os.environ.get("PATH", "") + ":" + RUTA_SISTEMA))
+
+
+def cache_apk():
+    """La carpeta de la caché de paquetes de Alpine, si está activada
+    (/etc/apk/cache es un enlace a ella)."""
+    enlace = en_sistema("/etc/apk/cache")
+    if not os.path.isdir(enlace):
+        return ""
+    return os.path.realpath(enlace)
+
+
+def flatpak_hay():
+    """Si hay programas o componentes de Flatpak instalados (del sistema o
+    de la persona)."""
+    if not programa("flatpak"):
+        return False
+    for d in (en_sistema("/var/lib/flatpak/runtime"), os.path.join(casa(), ".local/share/flatpak/runtime")):
+        try:
+            if os.listdir(d):
+                return True
+        except OSError:
+            pass
+    return False
+
+
+def registros_viejos():
+    base = en_sistema("/var/log")
+    r = []
+    for d, carpetas, archivos in os.walk(base):
+        for a in archivos:
+            ruta = os.path.join(d, a)
+            if REGISTRO_VIEJO.fullmatch(a):
+                try:
+                    if stat.S_ISREG(os.lstat(ruta).st_mode):
+                        r.append(ruta)
+                except OSError:
+                    pass
+    return r
+
+
+def revisar():
+    """Cada categoría: clave, nombre, descripción, bytes (None si no se
+    sabe antes), si necesita contraseña, y el motivo si hoy no se puede."""
+    r = []
+
+    def agregar(clave, nombre, descripcion, n, sistema=False, motivo=""):
+        r.append({"clave": clave, "nombre": nombre, "descripcion": descripcion, "bytes": n,
+                  "sistema": sistema, "motivo": motivo})
+
+    agregar("papelera", _("Papelera"),
+            _("Lo que ya borraste y quedó en la papelera."),
+            sum(ocupa(d) for d in carpetas_de("papelera")))
+    agregar("miniaturas", _("Miniaturas de fotos y videos"),
+            _("Las imágenes pequeñas que guarda el explorador de archivos. Se vuelven a crear solas."),
+            sum(ocupa(d) for d in carpetas_de("miniaturas")))
+    n = sum(ocupa(d) for d in carpetas_de("navegadores"))
+    abiertos = navegadores_abiertos() if n else set()
+    agregar("navegadores", _("Caché de los navegadores"),
+            _("Copias de páginas que ya visitaste. No borra marcadores, contraseñas ni el historial."),
+            n, motivo=_("Cierra el navegador para limpiar esto.") if abiertos else "")
+    if flatpak_hay():
+        agregar("flatpak", _("Componentes de Flatpak sin uso"),
+                _("Partes que quedaron de programas de Flathub que ya no están. "
+                  "Cuánto libera se sabe al terminar."),
+                None, sistema=True)
+    c = cache_apk()
+    n = ocupa(c) if c else 0
+    agregar("paquetes", _("Caché de paquetes del sistema"),
+            _("Copias de los programas que ya se instalaron."), n, sistema=True)
+    agregar("registros", _("Registros viejos del sistema"),
+            _("Copias antiguas de los registros. Los que se usan para pedir ayuda no se tocan."),
+            sum(ocupa(x) for x in registros_viejos()), sistema=True)
+    # Lo que no tiene nada que limpiar no se muestra (salvo Flatpak, que
+    # no se puede medir antes).
+    return [x for x in r if x["bytes"] is None or x["bytes"] > 0]
+
+
+# --- Limpiar --------------------------------------------------------------
+
+def vaciar(carpeta):
+    """Borra lo que hay dentro de la carpeta (no la carpeta). No sigue
+    enlaces: un enlace se borra a él mismo, no a lo que apunta."""
+    if not os.path.isdir(carpeta) or os.path.islink(carpeta):
+        return
+    with os.scandir(carpeta) as it:
+        for e in it:
+            try:
+                if e.is_dir(follow_symlinks=False):
+                    shutil.rmtree(e.path, ignore_errors=True)
+                else:
+                    os.unlink(e.path)
+            except OSError:
+                pass
+
+
+def limpiar_persona(categorias):
+    """Lo que la persona limpia sin contraseña. Devuelve los mensajes."""
+    avisos = []
+    for c in categorias:
+        if c not in DE_LA_PERSONA:
+            continue
+        if c == "navegadores" and navegadores_abiertos():
+            avisos.append(_("La caché de los navegadores no se limpió: hay un navegador abierto."))
+            continue
+        for d in carpetas_de(c):
+            vaciar(d)
+    return avisos
+
+
+def correr(orden, tiempo=600, entrada=None):
+    entorno = dict(os.environ, LANG="C", LC_ALL="C")
+    try:
+        p = subprocess.run(orden, capture_output=True, text=True, timeout=tiempo, env=entorno,
+                           input=entrada, stdin=None if entrada is not None else subprocess.DEVNULL)
+        return p.returncode, p.stdout + p.stderr
+    except (OSError, subprocess.SubprocessError) as e:
+        return 127, str(e)
+
+
+def flatpak_persona():
+    """Los componentes sin uso de la instalación de la persona (sin
+    contraseña). La del sistema la limpia la parte de administrador."""
+    if not programa("flatpak") or not os.path.isdir(os.path.join(casa(), ".local/share/flatpak")):
+        return 0, ""
+    return correr(["flatpak", "uninstall", "--user", "--unused", "-y", "--noninteractive"])
+
+
+# --- Parte de administrador ----------------------------------------------
+
+def registrar(texto):
+    try:
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write("%s %s\n" % (time.strftime("%F %T"), texto))
+    except OSError:
+        pass
+
+
+def paso(texto):
+    print("# " + texto, flush=True)
+    registrar("# " + texto)
+
+
+def con_candado(orden):
+    """apk o flatpak con el candado de Lázaro: si otro programa de Lázaro
+    está instalando, se espera el turno."""
+    try:
+        import fcntl
+        candado = open(CANDADO_APK, "w")
+        fcntl.flock(candado, fcntl.LOCK_EX)
+    except (OSError, ImportError):
+        candado = None
+    try:
+        return correr(orden, 1800)
+    finally:
+        if candado:
+            candado.close()
+
+
+def raiz_limpiar(categorias):
+    rc = 0
+    antes = libre_total()
+    for c in categorias:
+        if c == "paquetes":
+            paso(_("Limpiando la caché de paquetes…"))
+            if cache_apk():
+                r, sal = con_candado(["apk", "cache", "clean"])
+                registrar(sal.strip())
+                rc = rc or r
+        elif c == "flatpak":
+            paso(_("Quitando componentes de Flatpak sin uso…"))
+            if programa("flatpak"):
+                r, sal = con_candado(["flatpak", "uninstall", "--system", "--unused", "-y", "--noninteractive"])
+                registrar(sal.strip())
+                rc = rc or r
+        elif c == "registros":
+            paso(_("Borrando registros viejos…"))
+            for ruta in registros_viejos():
+                try:
+                    os.unlink(ruta)
+                    registrar("borrado " + ruta)
+                except OSError as e:
+                    registrar("no se pudo borrar %s: %s" % (ruta, e))
+    registrar("liberado: %s" % tamano(max(0, libre_total() - antes)))
+    return rc
+
+
+def raiz(argv):
+    if os.geteuid() != 0 and os.environ.get("LAZARO_ESPACIO_PATH") is None:
+        print("Hace falta ser administrador", file=sys.stderr)
+        return 1
+    if len(argv) >= 2 and argv[0] == "--idioma":
+        if re.fullmatch(r"[A-Za-z_]{1,10}(\.[A-Za-z0-9-]+)?(@[A-Za-z0-9_]+)?", argv[1]):
+            os.environ["LANG"] = argv[1]
+            for v in ("LC_ALL", "LC_MESSAGES", "LANGUAGE"):
+                os.environ.pop(v, None)
+        argv = argv[2:]
+    # pkexec borra el entorno: la variable solo sirve en las pruebas.
+    os.environ["PATH"] = os.environ.get("LAZARO_ESPACIO_PATH") or RUTA_SISTEMA
+    if len(argv) >= 2 and argv[0] == "limpiar" and all(c in DEL_SISTEMA for c in argv[1:]):
+        # Sin repetir y en un orden fijo.
+        return raiz_limpiar([c for c in DEL_SISTEMA if c in argv[1:]])
+    print("Uso: lazaro-espacio --raiz [--idioma L] limpiar {%s}..." % "|".join(DEL_SISTEMA), file=sys.stderr)
+    return 2
+
+
+def orden_raiz(argumentos):
+    if os.environ.get("LAZARO_ESPACIO_ORDEN"):
+        return shlex.split(os.environ["LAZARO_ESPACIO_ORDEN"]) + argumentos
+    return ["pkexec", os.path.realpath(__file__), "--raiz", "--idioma", idioma()] + argumentos
+
+
+# --- Archivos grandes -------------------------------------------------------
+
+def mas_grandes(cancelar=None, cuantos=GRANDES):
+    """Los archivos más grandes de la carpeta personal. Sin las carpetas
+    ocultas (cachés, configuraciones, Flatpak: la persona no las ve en el
+    explorador de archivos) ni lo que está en otro disco."""
+    import heapq
+    base = casa()
+    try:
+        disp = os.stat(base).st_dev
+    except OSError:
+        return []
+    monticulo = []
+    pila = [base]
+    while pila:
+        if cancelar and cancelar.is_set():
+            return []
+        d = pila.pop()
+        try:
+            with os.scandir(d) as it:
+                for e in it:
+                    if e.name.startswith("."):
+                        continue
+                    try:
+                        s = e.stat(follow_symlinks=False)
+                    except OSError:
+                        continue
+                    if stat.S_ISDIR(s.st_mode):
+                        if s.st_dev == disp:
+                            pila.append(e.path)
+                    elif stat.S_ISREG(s.st_mode):
+                        n = s.st_blocks * 512
+                        if len(monticulo) < cuantos:
+                            heapq.heappush(monticulo, (n, e.path))
+                        elif n > monticulo[0][0]:
+                            heapq.heapreplace(monticulo, (n, e.path))
+        except OSError:
+            continue
+    return sorted(monticulo, reverse=True)
+
+
+def abrir_carpeta(carpeta):
+    """Como abrir_carpeta de lazaro-diagnostico: LXQt no trae xdg-open."""
+    for orden in (["xdg-open"], ["gio", "open"], ["pcmanfm-qt"], ["pcmanfm"], ["thunar"], ["caja"],
+                  ["nautilus"], ["dolphin"], ["nemo"]):
+        if programa(orden[0]):
+            try:
+                subprocess.Popen(orden + [carpeta], start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return True
+            except OSError:
+                continue
+    return False
+
+
+# --- Aviso al iniciar sesión ----------------------------------------------
+
+def config_persona(nombre):
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(casa(), ".config")
+    return os.path.join(base, "lazaro", nombre)
+
+
+def marca_aviso():
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(casa(), ".cache")
+    return os.path.join(base, "lazaro", "espacio-aviso")
+
+
+def hace_falta_aviso():
+    """El disco lleno de qué hablar, o None: si pasó del 90 %, la persona
+    no lo apagó y no se avisó hoy."""
+    if os.path.exists(config_persona("espacio-sin-aviso")):
+        return None
+    try:
+        with open(marca_aviso(), encoding="utf-8") as f:
+            if f.read().strip() == time.strftime("%F"):
+                return None
+    except OSError:
+        pass
+    llenos = [d for d in uso_disco() if d["pct"] > AVISO]
+    return llenos[0] if llenos else None
+
+
+def escribir(ruta, texto):
+    try:
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
+        with open(ruta, "w", encoding="utf-8") as f:
+            f.write(texto)
+    except OSError:
+        pass
+
+
+def aviso():
+    disco = hace_falta_aviso()
+    if not disco:
+        return 0
+    escribir(marca_aviso(), time.strftime("%F") + "\n")
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+    d = Gtk.MessageDialog(message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.NONE,
+                          text=_("Tu disco está casi lleno"))
+    d.set_title(_("Liberar espacio"))
+    d.set_position(Gtk.WindowPosition.CENTER)
+    d.set_icon_name("drive-harddisk")
+    d.format_secondary_text(
+        _("Quedan %s libres (%s %% usado). Con el disco lleno fallan las actualizaciones y "
+          "algunos programas. «Liberar espacio» limpia lo que sobra sin tocar tus documentos.")
+        % (tamano(disco["libre"]), disco["pct"]))
+    d.add_button(_("No volver a avisar"), 1)
+    d.add_button(_("Ahora no"), Gtk.ResponseType.CANCEL)
+    d.add_button(_("Liberar espacio"), Gtk.ResponseType.OK)
+    d.set_default_response(Gtk.ResponseType.OK)
+    r = d.run()
+    d.destroy()
+    if r == 1:
+        escribir(config_persona("espacio-sin-aviso"), "\n")
+    elif r == Gtk.ResponseType.OK:
+        os.execv(sys.executable, [sys.executable, os.path.realpath(__file__)])
+    return 0
+
+
+# --- Ventana -------------------------------------------------------------
+
+def comprobar():
+    problemas = []
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gtk  # noqa: F401
+    except (ImportError, ValueError) as e:
+        problemas.append("Python no encuentra GTK 3: %s" % e)
+    if not uso_disco():
+        problemas.append("no se pudo leer el uso del disco")
+    for p in problemas:
+        print(p, file=sys.stderr)
+    print("espacio: %s" % ("listo" if not problemas else "%d problemas" % len(problemas)))
+    return 1 if problemas else 0
+
+
+COLORES = {"verde": "#2e7d32", "amarillo": "#e6a100", "rojo": "#c62828"}
+
+
+def ventana_principal():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf, Gio, GLib, Gtk, Pango
+
+    estado = {"trabajando": False, "cancelar": None, "filas": {}}
+
+    def etiqueta(texto, clases=(), **props):
+        e = Gtk.Label(label=texto, xalign=0, wrap=True, **props)
+        e.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        for c in clases:
+            e.get_style_context().add_class(c)
+        return e
+
+    def boton(texto, sugerido=False, al_pulsar=None, *datos):
+        b = Gtk.Button(label=texto)
+        if sugerido:
+            b.get_style_context().add_class("suggested-action")
+        if al_pulsar:
+            b.connect("clicked", lambda *_a: al_pulsar(*datos))
+        return b
+
+    def limpiar_caja(caja):
+        for h in caja.get_children():
+            caja.remove(h)
+            h.destroy()
+
+    def al_activar(app):
+        if app.get_windows():
+            app.get_windows()[0].present()
+            return
+        v = Gtk.ApplicationWindow(application=app, title=_("Liberar espacio"))
+        v.set_default_size(720, 560)
+        v.set_position(Gtk.WindowPosition.CENTER)
+        v.set_icon_name("drive-harddisk")
+
+        raizc = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=20,
+                        margin_start=24, margin_end=24)
+        cab = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        for logo in LOGOS:
+            if os.path.isfile(logo):
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_size(logo, 56, 56)
+                    cab.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+                except GLib.Error:
+                    pass
+                break
+        textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        titulo = Gtk.Label(xalign=0)
+        titulo.set_markup("<span size='x-large' weight='bold'>%s</span>"
+                          % GLib.markup_escape_text(_("Liberar espacio")))
+        textos.pack_start(titulo, False, False, 0)
+        textos.pack_start(etiqueta(_("Recupera lugar en el disco sin tocar tus documentos."),
+                                   ("dim-label",)), False, False, 0)
+        cab.pack_start(textos, True, True, 0)
+        raizc.pack_start(cab, False, False, 0)
+
+        # --- Cuánto disco queda ----------------------------------------
+        caja_discos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        raizc.pack_start(caja_discos, False, False, 0)
+
+        def mostrar_discos():
+            limpiar_caja(caja_discos)
+            for d in uso_disco():
+                nombre = _("Sistema") if d["ruta"] == "/" else _("Tus archivos (%s)") % d["ruta"]
+                fila = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+                arriba = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                n = Gtk.Label(xalign=0)
+                n.set_markup("<b>%s</b>" % GLib.markup_escape_text(nombre))
+                arriba.pack_start(n, False, False, 0)
+                color = COLORES[semaforo(d["pct"])]
+                t = Gtk.Label(xalign=1)
+                t.set_markup("<span foreground='%s'>●</span> %s" % (color, GLib.markup_escape_text(
+                    _("%s libres de %s (%s %% usado)") % (tamano(d["libre"]), tamano(d["total"]), d["pct"]))))
+                arriba.pack_end(t, False, False, 0)
+                fila.pack_start(arriba, False, False, 0)
+                barra = Gtk.LevelBar(min_value=0, max_value=100)
+                barra.set_value(min(100, d["pct"]))
+                # Los colores del semáforo, no los del tema (que cambian
+                # según el porcentaje con sus propias reglas).
+                for nivel in ("low", "high", "full"):
+                    barra.remove_offset_value(nivel)
+                css = Gtk.CssProvider()
+                css.load_from_data(("levelbar block.filled { background-color: %s; border-color: %s; }"
+                                    % (color, color)).encode())
+                barra.get_style_context().add_provider(css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+                barra.set_size_request(-1, 14)
+                fila.pack_start(barra, False, False, 0)
+                caja_discos.pack_start(fila, False, False, 0)
+            caja_discos.show_all()
+
+        # Las dos páginas: limpiar y archivos grandes.
+        pila = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        selector = Gtk.StackSwitcher(stack=pila, halign=Gtk.Align.CENTER)
+        raizc.pack_start(selector, False, False, 0)
+        raizc.pack_start(pila, True, True, 0)
+
+        # --- Limpiar ----------------------------------------------------
+        p_limpiar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        pila.add_titled(p_limpiar, "limpiar", _("Limpiar"))
+        lista = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        rollo = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        rollo.add(lista)
+        p_limpiar.pack_start(rollo, True, True, 0)
+        resumen = etiqueta("", ("dim-label",))
+        p_limpiar.pack_start(resumen, False, False, 0)
+        barra_l = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        giro = Gtk.Spinner()
+        b_limpiar = boton(_("Limpiar"), True, lambda: limpiar())
+        barra_l.pack_end(boton(_("Cerrar"), False, lambda: cerrar()), False, False, 0)
+        barra_l.pack_end(b_limpiar, False, False, 0)
+        barra_l.pack_start(giro, False, False, 0)
+        p_limpiar.pack_end(barra_l, False, False, 0)
+
+        def seleccion():
+            return [c for c, (casilla, x) in estado["filas"].items()
+                    if casilla.get_active() and casilla.get_sensitive()]
+
+        def actualizar_resumen(*_a):
+            elegidas = seleccion()
+            suma = sum(estado["filas"][c][1]["bytes"] or 0 for c in elegidas)
+            sistema = any(estado["filas"][c][1]["sistema"] for c in elegidas)
+            if not elegidas:
+                resumen.set_text(_("Marca lo que quieres limpiar."))
+            else:
+                t = _("Se liberarán al menos %s.") % tamano(suma)
+                if sistema:
+                    t += " " + _("Para lo del sistema se pide la contraseña.")
+                resumen.set_text(t)
+            b_limpiar.set_sensitive(bool(elegidas) and not estado["trabajando"])
+
+        def mostrar_categorias(categorias):
+            giro.stop()
+            limpiar_caja(lista)
+            estado["filas"] = {}
+            if not categorias:
+                lista.pack_start(etiqueta(_("No hay nada que limpiar: todo está en orden.")), False, False, 0)
+            for cat in categorias:
+                marco = Gtk.Frame()
+                fila = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, margin=10)
+                casilla = Gtk.CheckButton()
+                casilla.set_active(not cat["motivo"])
+                casilla.set_sensitive(not cat["motivo"])
+                casilla.connect("toggled", actualizar_resumen)
+                fila.pack_start(casilla, False, False, 0)
+                t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                n = Gtk.Label(xalign=0)
+                n.set_markup("<b>%s</b>%s" % (GLib.markup_escape_text(cat["nombre"]),
+                                             ("  <small>(%s)</small>" % GLib.markup_escape_text(_("del sistema")))
+                                             if cat["sistema"] else ""))
+                t.pack_start(n, False, False, 0)
+                t.pack_start(etiqueta(cat["motivo"] or cat["descripcion"], ("dim-label",)), False, False, 0)
+                fila.pack_start(t, True, True, 0)
+                cuanto = Gtk.Label(label=tamano(cat["bytes"]) if cat["bytes"] is not None else "?", xalign=1)
+                fila.pack_end(cuanto, False, False, 0)
+                marco.add(fila)
+                # Toda la fila marca la casilla.
+                ev = Gtk.EventBox()
+                ev.add(marco)
+                ev.connect("button-release-event",
+                           lambda _w, _e, c=casilla: c.set_active(not c.get_active()) if c.get_sensitive() else None)
+                lista.pack_start(ev, False, False, 0)
+                estado["filas"][cat["clave"]] = (casilla, cat)
+            lista.show_all()
+            actualizar_resumen()
+            return False
+
+        def revisar_de_nuevo():
+            mostrar_discos()
+            giro.start()
+            b_limpiar.set_sensitive(False)
+            resumen.set_text(_("Calculando cuánto se puede liberar…"))
+            threading.Thread(target=lambda: GLib.idle_add(mostrar_categorias, revisar()), daemon=True).start()
+
+        def aviso(texto, tipo=Gtk.MessageType.INFO, secundario=""):
+            d = Gtk.MessageDialog(transient_for=v, modal=True, message_type=tipo,
+                                  buttons=Gtk.ButtonsType.OK, text=texto)
+            if secundario:
+                d.format_secondary_text(secundario)
+            d.run()
+            d.destroy()
+
+        def limpiar():
+            elegidas = seleccion()
+            if not elegidas:
+                return
+            persona = [c for c in elegidas if c in DE_LA_PERSONA]
+            sistema = [c for c in elegidas if c in DEL_SISTEMA]
+            estado["trabajando"] = True
+            lista.set_sensitive(False)
+            b_limpiar.set_sensitive(False)
+            selector.set_sensitive(False)
+            giro.start()
+            resumen.set_text(_("Escribe tu contraseña en la ventana que aparece…") if sistema
+                             else _("Limpiando…"))
+
+            def trabajo():
+                antes = libre_total()
+                avisos = limpiar_persona(persona)
+                rc = 0
+                sal = ""
+                if "flatpak" in sistema:
+                    flatpak_persona()
+                if sistema:
+                    try:
+                        p = subprocess.run(orden_raiz(["limpiar"] + sistema), capture_output=True, text=True,
+                                           timeout=3600, stdin=subprocess.DEVNULL)
+                        rc, sal = p.returncode, p.stdout + p.stderr
+                    except (OSError, subprocess.SubprocessError) as e:
+                        rc, sal = 1, str(e)
+                GLib.idle_add(terminado, max(0, libre_total() - antes), avisos, rc, sal)
+            threading.Thread(target=trabajo, daemon=True).start()
+
+        def terminado(liberado, avisos, rc, sal):
+            estado["trabajando"] = False
+            lista.set_sensitive(True)
+            selector.set_sensitive(True)
+            giro.stop()
+            if rc in (126, 127):
+                # Se canceló la contraseña: lo de la persona igual se limpió.
+                avisos.append(_("Lo del sistema no se limpió: no se escribió la contraseña."))
+            elif rc != 0:
+                avisos.append(_("Algo del sistema no se pudo limpiar.") + "\n" + sal.strip()[-300:])
+            aviso(_("Se liberaron %s.") % tamano(liberado),
+                  Gtk.MessageType.WARNING if avisos else Gtk.MessageType.INFO, "\n".join(avisos))
+            revisar_de_nuevo()
+            return False
+
+        # --- Archivos grandes -------------------------------------------
+        p_grandes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        pila.add_titled(p_grandes, "grandes", _("Archivos grandes"))
+        p_grandes.pack_start(etiqueta(
+            _("Los %d archivos más grandes de tu carpeta personal. Lázaro no los borra: abre su carpeta, "
+              "revísalos y borra tú lo que ya no necesites (por ejemplo, videos o descargas viejas).") % GRANDES,
+            ("dim-label",)), False, False, 0)
+        lista_g = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        rollo_g = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        rollo_g.add(lista_g)
+        p_grandes.pack_start(rollo_g, True, True, 0)
+        barra_g = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        giro_g = Gtk.Spinner()
+        estado_g = Gtk.Label(xalign=0)
+        b_buscar = boton(_("Buscar"), True, lambda: buscar())
+        b_cancelar = boton(_("Cancelar"), False, lambda: estado["cancelar"] and estado["cancelar"].set())
+        barra_g.pack_start(giro_g, False, False, 0)
+        barra_g.pack_start(estado_g, True, True, 0)
+        barra_g.pack_end(boton(_("Cerrar"), False, lambda: cerrar()), False, False, 0)
+        barra_g.pack_end(b_cancelar, False, False, 0)
+        barra_g.pack_end(b_buscar, False, False, 0)
+        p_grandes.pack_end(barra_g, False, False, 0)
+
+        def buscar():
+            limpiar_caja(lista_g)
+            estado["cancelar"] = threading.Event()
+            b_buscar.set_sensitive(False)
+            b_cancelar.show()
+            giro_g.start()
+            estado_g.set_text(_("Buscando… En un disco viejo puede tardar unos minutos."))
+            cancelar = estado["cancelar"]
+
+            def trabajo():
+                # Con baja prioridad, para no trabar el equipo.
+                try:
+                    os.nice(10)
+                except OSError:
+                    pass
+                r = mas_grandes(cancelar)
+                GLib.idle_add(mostrar_grandes, r, cancelar.is_set())
+            threading.Thread(target=trabajo, daemon=True).start()
+
+        def mostrar_grandes(archivos, cancelado):
+            giro_g.stop()
+            b_buscar.set_sensitive(True)
+            b_buscar.set_label(_("Buscar de nuevo"))
+            b_cancelar.hide()
+            estado["cancelar"] = None
+            if cancelado:
+                estado_g.set_text(_("Búsqueda cancelada."))
+                return False
+            estado_g.set_text("" if archivos else _("No se encontraron archivos."))
+            base = casa()
+            for n, ruta in archivos:
+                fila = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, margin_top=2, margin_bottom=2)
+                t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+                nombre = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE)
+                nombre.set_markup("<b>%s</b>" % GLib.markup_escape_text(os.path.basename(ruta)))
+                t.pack_start(nombre, False, False, 0)
+                carpeta = os.path.dirname(ruta)
+                lugar = "~" + carpeta[len(base):] if carpeta.startswith(base) else carpeta
+                d = Gtk.Label(label=lugar, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE)
+                d.get_style_context().add_class("dim-label")
+                t.pack_start(d, False, False, 0)
+                fila.pack_start(t, True, True, 0)
+                b = boton(_("Abrir carpeta"), False, abrir_carpeta, carpeta)
+                fila.pack_end(b, False, False, 0)
+                fila.pack_end(Gtk.Label(label=tamano(n)), False, False, 0)
+                lista_g.pack_start(fila, False, False, 0)
+            lista_g.show_all()
+            return False
+
+        def cerrar():
+            if estado["trabajando"]:
+                return True
+            if estado["cancelar"]:
+                estado["cancelar"].set()
+            app.quit()
+            return False
+
+        v.connect("delete-event", lambda *_a: cerrar())
+        v.add(raizc)
+        v.show_all()
+        b_cancelar.hide()
+        revisar_de_nuevo()
+        if os.environ.get("LAZARO_ESPACIO_PAGINA") == "grandes":
+            pila.set_visible_child_name("grandes")
+            buscar()
+
+    app = Gtk.Application(application_id=ID_APP, flags=Gio.ApplicationFlags.FLAGS_NONE)
+    app.connect("activate", al_activar)
+    return app.run([sys.argv[0]])
+
+
+def main(argv):
+    orden = argv[1] if len(argv) > 1 else ""
+    if orden == "--raiz":
+        return raiz(argv[2:])
+    if orden == "--comprobar":
+        return comprobar()
+    if orden == "--uso":
+        for d in uso_disco():
+            print("%s\t%s\t%s\t%d%%\t%s" % (d["ruta"], tamano(d["libre"]), tamano(d["total"]), d["pct"],
+                                            semaforo(d["pct"])))
+        return 0
+    if orden == "--revisar":
+        for c in revisar():
+            print("%s\t%s\t%s\t%s" % (c["clave"], "?" if c["bytes"] is None else c["bytes"],
+                                      "sistema" if c["sistema"] else "persona", c["motivo"]))
+        return 0
+    if orden == "--limpiar":
+        cats = argv[2:]
+        if not cats or any(c not in DE_LA_PERSONA for c in cats):
+            print("Uso: lazaro-espacio --limpiar {%s}... (lo del sistema: con la ventana)"
+                  % "|".join(DE_LA_PERSONA), file=sys.stderr)
+            return 2
+        for a in limpiar_persona(cats):
+            print(a)
+        return 0
+    if orden == "--grandes":
+        for n, ruta in mas_grandes():
+            print("%d\t%s" % (n, ruta))
+        return 0
+    if orden == "--aviso":
+        if len(argv) > 2 and argv[2] == "--sin-ventana":
+            d = hace_falta_aviso()
+            if d:
+                print("%s\t%d%%" % (d["ruta"], d["pct"]))
+            return 0 if d else 1
+        try:
+            import gi
+            gi.require_version("Gtk", "3.0")
+        except (ImportError, ValueError):
+            return 0
+        # Que el escritorio termine de abrir antes de avisar.
+        time.sleep(float(os.environ.get("LAZARO_ESPACIO_ESPERA", "40")))
+        return aviso()
+    if orden != "":
+        print("Uso: lazaro-espacio [--uso | --revisar | --limpiar CATEGORIA... | --grandes | --aviso | "
+              "--comprobar]", file=sys.stderr)
+        return 2
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+    except (ImportError, ValueError):
+        print("Falta GTK 3 para Python (py3-gobject3): usa lazaro-espacio --uso / --revisar", file=sys.stderr)
+        return 1
+    return ventana_principal()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

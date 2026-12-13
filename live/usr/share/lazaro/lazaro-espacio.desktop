@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Liberar espacio
+Name[en]=Free up space
+Name[pt_BR]=Liberar espaço
+GenericName=Limpiar el disco
+GenericName[en]=Clean up the disk
+GenericName[pt_BR]=Limpar o disco
+Comment=Recupera lugar en el disco sin tocar tus documentos
+Comment[en]=Recovers disk space without touching your documents
+Comment[pt_BR]=Recupera espaço no disco sem mexer nos seus documentos
+Exec=lazaro-espacio
+Icon=drive-harddisk
+Terminal=false
+Categories=System;Utility;
+Keywords=disco;espacio;limpiar;papelera;caché;disk;space;
+Keywords[en]=disk;space;clean;trash;cache;
+Keywords[pt_BR]=disco;espaço;limpar;lixeira;cache;
