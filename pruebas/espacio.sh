@@ -175,17 +175,17 @@ es "registros rotados borrados" '[ ! -e "$S/var/log/messages.0" ] && [ ! -e "$S/
 es "registros activos y los .old del diagnóstico quedan" '[ -f "$S/var/log/messages" ] && [ -f "$S/var/log/lazaro-instalar.log" ] && [ -f "$S/var/log/lightdm/lightdm.log.old" ] && [ -f "$S/var/log/lightdm/x-0.log.old" ]'
 es "queda escrito en el registro" 'grep -q "borrado .*messages.0" "$TMP/espacio.log"'
 # Otro programa tiene el candado de apk: no se espera para siempre.
-if command -v flock > /dev/null 2>&1 && [ -w /run ]; then
+# Solo si se puede tomar el candado (si existe y es de otro, no se prueba).
+if command -v flock > /dev/null 2>&1 && [ -w /run ] && { [ ! -e /run/lazaro-apk.lock ] || [ -w /run/lazaro-apk.lock ]; }; then
 	flock /run/lazaro-apk.lock sleep 12 &
 	sleep 1
 	rc=0
 	rm -f "$TMP/flatpak.txt"
-	inicio=$(date +%s)
 	LAZARO_ESPACIO_ESPERA_CANDADO=3 raiz limpiar flatpak paquetes > "$TMP/candado.txt" 2>&1 || rc=$?
-	fin=$(date +%s)
 	es "con el candado ocupado se rinde" '[ "$rc" != 0 ] && ! grep -q "cache purge" "$TMP/apk.txt" 2>/dev/null && [ ! -s "$TMP/flatpak.txt" ]'
 	es "el motivo llega a la ventana" 'grep -q "Otro programa de Lázaro" "$TMP/candado.txt"'
-	es "no espera dos veces (flatpak y paquetes)" '[ $((fin - inicio)) -lt 6 ]'
+	# Cada espera vencida deja el aviso una vez: con una sola espera, uno.
+	es "no espera dos veces (flatpak y paquetes)" '[ "$(grep -c "Otro programa de Lázaro" "$TMP/candado.txt")" = 1 ]'
 	wait
 fi
 raiz limpiar flatpak paquetes > "$TMP/raiz.txt" 2>&1
