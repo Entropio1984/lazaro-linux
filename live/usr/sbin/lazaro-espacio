@@ -951,8 +951,9 @@ def ventana_principal():
             b_limpiar.set_sensitive(False)
             selector.set_sensitive(False)
             giro.start()
-            resumen.set_text(_("Escribe tu contraseña en la ventana que aparece…") if sistema
-                             else _("Limpiando…"))
+            # Lo de la persona va primero (una papelera enorme tarda): la
+            # contraseña se pide recién cuando se abre su ventana.
+            resumen.set_text(_("Limpiando…"))
 
             def trabajo():
                 antes = libre_total()
@@ -963,6 +964,7 @@ def ventana_principal():
                 try:
                     avisos = limpiar_persona(persona)
                     if sistema:
+                        GLib.idle_add(resumen.set_text, _("Escribe tu contraseña en la ventana que aparece…"))
                         # Línea a línea: cada "# paso" se muestra en cuanto
                         # llega (la contraseña ya se escribió).
                         try:
@@ -1050,6 +1052,9 @@ def ventana_principal():
             b_buscar.set_label(_("Buscar de nuevo"))
             b_cancelar.hide()
             estado["cancelar"] = None
+            # Si borró algo a mano antes de buscar de nuevo, la barra de arriba
+            # también se pone al día.
+            mostrar_discos()
             if cancelado:
                 estado_g.set_text(_("Búsqueda cancelada."))
                 return False
