@@ -35,11 +35,11 @@ msgstr ""
 msgid "Solo actualizar"
 msgstr ""
 
-#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-espejo live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes
+#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-espejo live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes live/usr/sbin/lazaro-usuarios
 msgid "Cerrar"
 msgstr ""
 
-#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-impresoras
+#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-usuarios
 msgid "Escribe tu contraseña en la ventana que aparece…"
 msgstr ""
 
@@ -333,7 +333,7 @@ msgstr ""
 msgid "No se pudo abrir: %s"
 msgstr ""
 
-#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto
+#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto live/usr/sbin/lazaro-usuarios
 msgid "Cancelar"
 msgstr ""
 
@@ -678,7 +678,7 @@ msgstr ""
 msgid "%s: %d cosas no se pudieron borrar."
 msgstr ""
 
-#: live/usr/sbin/lazaro-espacio
+#: live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-usuarios
 msgid "%s tardó demasiado y se detuvo."
 msgstr ""
 
@@ -1886,7 +1886,7 @@ msgstr ""
 msgid "Debe empezar con una letra minúscula."
 msgstr ""
 
-#: live/usr/sbin/lazaro-instalar-texto
+#: live/usr/sbin/lazaro-instalar-texto live/usr/sbin/lazaro-usuarios
 msgid "Contraseña"
 msgstr ""
 
@@ -2049,6 +2049,258 @@ msgstr ""
 msgid "No se pudo instalar la aplicación."
 msgstr ""
 
+#: live/usr/sbin/lazaro-usuarios
+msgid "El nombre de usuario lleva solo minúsculas sin tildes, números, - o _, y empieza con una letra."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Ya hay una cuenta o un grupo con ese nombre de usuario."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Escribe el nombre de la persona."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Escribe la contraseña."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Las dos contraseñas no son iguales."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "La contraseña no puede tener saltos de línea."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "poner la contraseña"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "crear la cuenta"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "cambiar el inicio automático"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "eliminar la cuenta"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "El nombre no puede llevar : ni , y tiene como mucho %d letras."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Nombre de usuario no válido."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Esa cuenta no existe o es del sistema."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Falta la contraseña."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Solo la contraseña de un administrador puede ir también para root."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "No puedes eliminar tu propia cuenta."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Esa cuenta tiene una sesión abierta: ciérrala (o reinicia el equipo) y vuelve a probar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Es el único administrador: el equipo no puede quedar sin ninguno."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "No se encontró el programa passwd."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Crear cuenta"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "hacerla administradora"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "quitarle la administración"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Falta lazaro-autologin: actualiza el sistema y vuelve a probar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios live/usr/share/lazaro/bienvenida/funciones/33-usuarios.conf
+msgid "Cuentas de usuario"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Las personas que usan este equipo, sus contraseñas y quién entra sola al encender."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Administrador"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Usuario estándar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Nadie (pedir la contraseña)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Repítela"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Nombre completo"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Nombre de usuario"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Cambiando la contraseña…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Borrar también sus archivos"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "No se pudo %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Entrar sin contraseña al encender:"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "No se hizo el cambio: no se escribió la contraseña."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Eliminar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Mostrar las contraseñas"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Administrador (puede instalar programas y cambiar el sistema)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Cambiar la contraseña de %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Contraseña actual"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Usar también como contraseña de administración del sistema (root)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Escribe tu contraseña actual."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Se cambió la contraseña de %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Eliminar la cuenta de %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Guardar sus archivos en /home/archivos-de-%s (quedan para ti)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Espera a que termine el cambio."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "No se pudo hacer el cambio."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "tú"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "entra sola al encender"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Quitar administración"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Hacer administrador"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "No hay cuentas de personas en este equipo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Desde el próximo encendido se pedirá la contraseña."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Para cambiar la contraseña de otra persona se pide la de un administrador."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "No se cambió la contraseña. Revisa que la actual esté bien escrita."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "La cuenta «%s» deja de existir y ya no se puede entrar con ella."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Desde el próximo encendido, %s entra sin escribir la contraseña."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Se eliminó la cuenta de %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Se creó la cuenta de %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios live/usr/share/lazaro/bienvenida/funciones/06-idioma.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf
+msgid "Cambiar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Sus archivos están en %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Ya puede entrar con el usuario «%s» y su contraseña."
+msgstr ""
+
 #: live/usr/sbin/lazaro-bienvenida
 msgid "Abrir"
 msgstr ""
@@ -2067,10 +2319,6 @@ msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/06-idioma.conf
 msgid "Idioma y teclado · Language"
-msgstr ""
-
-#: live/usr/share/lazaro/bienvenida/funciones/06-idioma.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf
-msgid "Cambiar"
 msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/06-idioma.conf
@@ -2145,7 +2393,7 @@ msgstr ""
 msgid "Ver el hardware"
 msgstr ""
 
-#: live/usr/share/lazaro/bienvenida/funciones/30-hardware.conf live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf
+#: live/usr/share/lazaro/bienvenida/funciones/30-hardware.conf live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf live/usr/share/lazaro/bienvenida/funciones/33-usuarios.conf live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf
 msgid "Tu equipo"
 msgstr ""
 
@@ -2163,6 +2411,10 @@ msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf
 msgid "Ajusta el sistema para que el equipo responda mejor. Todo lo que hace se puede quitar."
+msgstr ""
+
+#: live/usr/share/lazaro/bienvenida/funciones/33-usuarios.conf
+msgid "Crea cuentas para otras personas, cambia contraseñas, decide quién es administrador y quién entra sin contraseña al encender."
 msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf

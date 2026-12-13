@@ -37,7 +37,8 @@ Programas & La tienda de aplicaciones, Aplicaciones de Flathub (activar
   OneDrive y Dropbox, sección~\ref{sec:nubes}) y YouTube ligero
   (capítulos~\ref{cap:13-programas} y~\ref{cap:10-multimedia}). \\
 Tu equipo & Ver el hardware, Liberar espacio
-  (sección~\ref{sec:espacio}), el Afinador, el Kernel Lázaro y, con
+  (sección~\ref{sec:espacio}), Cuentas de usuario
+  (sección~\ref{sec:usuarios}), el Afinador, el Kernel Lázaro y, con
   tarjetas NVIDIA antiguas, la resolución del modo seguro. \\
 Ayuda & El Diagnóstico, contar un problema y la página del proyecto
   (capítulo~\ref{cap:17-pedir-ayuda}). \\
@@ -245,6 +246,52 @@ descargas viejas, por ejemplo).
 Si el disco pasa del 90\,\%, al iniciar sesión aparece un aviso con el
 botón \menu{Liberar espacio}. Sale como mucho una vez al día y se puede
 apagar con \menu{No volver a avisar}.
+
+\section{Cuentas de usuario}\label{sec:usuarios}
+
+Si en casa varias personas usan el mismo equipo, conviene que cada una
+tenga su cuenta: sus documentos, su fondo de pantalla y sus programas
+quedan aparte. \menu{Cuentas de usuario}, en la Bienvenida (\emph{Tu
+equipo}) y en el menú de aplicaciones, sirve en cualquier escritorio.
+
+\captura{usuarios}{Cuentas de usuario: las personas que usan el equipo}
+
+Para crear una cuenta:
+\begin{enumerate}
+  \item Pulsa \menu{Crear cuenta}.
+  \item Escribe el nombre de la persona. El \termino{nombre de usuario}
+  (con el que entra) se completa solo, en minúsculas y sin tildes; puedes
+  cambiarlo.
+  \item Escribe dos veces la contraseña.
+  \item Marca \menu{Administrador} solo si esa persona debe poder instalar
+  programas y cambiar el sistema. Si no, queda como \textbf{usuario
+  estándar}.
+  \item Pulsa \menu{Crear cuenta} y escribe tu contraseña.
+\end{enumerate}
+
+\captura{usuarios-crear}{Crear una cuenta}
+
+Con los botones de cada cuenta:
+\begin{itemize}
+  \item \menu{Contraseña}: la tuya se cambia escribiendo la actual. La de
+  otra persona pide la contraseña de un administrador. En una cuenta de
+  administrador se puede marcar que sea también la contraseña de
+  administración del sistema (\emph{root}).
+  \item \menu{Hacer administrador} o \menu{Quitar administración}. El
+  equipo nunca se queda sin ningún administrador.
+  \item \menu{Eliminar}: elige si guardar sus archivos (quedan en
+  \texttt{/home/archivos-de-} y el nombre de usuario, para ti) o
+  borrarlos. No se puede eliminar tu propia cuenta ni una que tenga la
+  sesión abierta.
+\end{itemize}
+
+Abajo, \menu{Entrar sin contraseña al encender} elige qué cuenta entra
+sola al encender el equipo (una sola, o \menu{Nadie}). Es lo mismo que la
+casilla del instalador. Ojo: quien encienda el equipo verá los archivos
+de esa cuenta.
+
+Si el único administrador olvidó su contraseña, esta herramienta no
+puede cambiarla (la pide para cualquier cambio).
 
 \section{Controladores: lo que le falta al hardware}\label{sec:controladores}
 

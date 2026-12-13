@@ -667,7 +667,7 @@ Al iniciar sesión (también en la sesión de prueba) se abre la **Bienvenida**,
 todo lo que trae Lázaro: instalar (en la sesión de prueba), actualizar,
 controladores, tienda de aplicaciones, aplicaciones de Flathub, nubes
 (Google Drive, OneDrive y Dropbox), revisión del hardware, Liberar
-espacio, Afinador, Kernel Lázaro, Diagnóstico y cómo pedir ayuda. Toma los colores,
+espacio, Cuentas de usuario, Afinador, Kernel Lázaro, Diagnóstico y cómo pedir ayuda. Toma los colores,
 letras e iconos del escritorio que hayas elegido. Si no quieres verla en
 cada inicio, desmarca la casilla "Mostrar esta ventana al iniciar sesión";
 siempre queda en el menú como **Bienvenida**. La página de **Inicio** deja a mano
@@ -984,6 +984,39 @@ lazaro-espacio --grandes              # los archivos más grandes de tu carpeta
 
 Lo que limpia como administrador queda en `/var/log/lazaro-espacio.log`
 (lo junta el Diagnóstico).
+
+### Cuentas de usuario
+
+Para que cada persona de la casa tenga su cuenta, sin terminal y en
+cualquier escritorio (XFCE, MATE, LXQt, IceWM y Sway no traen una ventana
+para esto). **Cuentas de usuario** está en la Bienvenida (*Tu equipo*) y
+en el menú de aplicaciones:
+
+<img src="docs/imagenes/usuarios.png" alt="Ventana Cuentas de usuario: dos cuentas, Ana (administradora, entra sola al encender) y Pedro (usuario estándar), cada una con los botones Contraseña, tipo de cuenta y Eliminar" width="480">
+
+- **Crear cuenta:** nombre, nombre de usuario (lo sugiere solo, sin
+  tildes), contraseña y si es **administrador** (puede instalar programas
+  y cambiar el sistema) o **usuario estándar**. Queda igual que la cuenta
+  que crea el instalador, con sus carpetas personales.
+- **Contraseña:** la tuya la cambias escribiendo la actual, sin ser
+  administrador. La de otra persona pide la contraseña de un
+  administrador. Si la cuenta es de administrador, se puede usar también
+  como contraseña de administración del sistema (*root*).
+- **Tipo de cuenta:** hacer o dejar de ser administrador. Lázaro no deja
+  que el equipo se quede sin ningún administrador.
+- **Entrar sin contraseña al encender:** una sola cuenta (o ninguna)
+  entra sola al encender, con cualquier pantalla de inicio. Es lo mismo
+  que la casilla del instalador.
+- **Eliminar:** guarda sus archivos en `/home/archivos-de-<usuario>` (para
+  quien la elimina) o los borra. No se puede eliminar la cuenta propia, la
+  que tiene la sesión abierta ni la del último administrador.
+
+Las contraseñas nunca quedan escritas en ningún registro. Lo que se
+cambia queda en `/var/log/lazaro-usuarios.log` (lo junta el Diagnóstico).
+Si el único administrador olvidó su contraseña, esta herramienta no
+puede ayudar (pide esa contraseña).
+
+Con la terminal: `lazaro-usuarios --lista` muestra las cuentas.
 
 ### Actualizaciones de las herramientas
 

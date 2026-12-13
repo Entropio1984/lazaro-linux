@@ -2131,3 +2131,192 @@ msgstr "Outro programa do Lázaro está instalando: tente mais tarde."
 
 msgid "%s tardó demasiado y se detuvo."
 msgstr "%s demorou demais e foi interrompido."
+
+msgid "El nombre de usuario lleva solo minúsculas sin tildes, números, - o _, y empieza con una letra."
+msgstr "O nome de usuário leva só letras minúsculas sem acentos, números, - ou _, e começa com uma letra."
+
+msgid "Ya hay una cuenta o un grupo con ese nombre de usuario."
+msgstr "Já existe uma conta ou um grupo com esse nome de usuário."
+
+msgid "Escribe el nombre de la persona."
+msgstr "Digite o nome da pessoa."
+
+msgid "Escribe la contraseña."
+msgstr "Digite a senha."
+
+msgid "Las dos contraseñas no son iguales."
+msgstr "As duas senhas não são iguais."
+
+msgid "La contraseña no puede tener saltos de línea."
+msgstr "A senha não pode ter quebras de linha."
+
+msgid "poner la contraseña"
+msgstr "definir a senha"
+
+msgid "crear la cuenta"
+msgstr "criar a conta"
+
+msgid "cambiar el inicio automático"
+msgstr "mudar o login automático"
+
+msgid "eliminar la cuenta"
+msgstr "excluir a conta"
+
+msgid "El nombre no puede llevar : ni , y tiene como mucho %d letras."
+msgstr "O nome não pode ter : nem , e tem no máximo %d letras."
+
+msgid "Nombre de usuario no válido."
+msgstr "Nome de usuário inválido."
+
+msgid "Esa cuenta no existe o es del sistema."
+msgstr "Essa conta não existe ou é do sistema."
+
+msgid "Falta la contraseña."
+msgstr "Falta a senha."
+
+msgid "Solo la contraseña de un administrador puede ir también para root."
+msgstr "Só a senha de um administrador pode servir também para o root."
+
+msgid "No puedes eliminar tu propia cuenta."
+msgstr "Você não pode excluir a sua própria conta."
+
+msgid "Esa cuenta tiene una sesión abierta: ciérrala (o reinicia el equipo) y vuelve a probar."
+msgstr "Essa conta tem uma sessão aberta: encerre-a (ou reinicie o computador) e tente de novo."
+
+msgid "Es el único administrador: el equipo no puede quedar sin ninguno."
+msgstr "É o único administrador: o computador não pode ficar sem nenhum."
+
+msgid "No se encontró el programa passwd."
+msgstr "O programa passwd não foi encontrado."
+
+msgid "Crear cuenta"
+msgstr "Criar conta"
+
+msgid "hacerla administradora"
+msgstr "torná-la administradora"
+
+msgid "quitarle la administración"
+msgstr "tirar os direitos de administrador"
+
+msgid "Falta lazaro-autologin: actualiza el sistema y vuelve a probar."
+msgstr "Falta o lazaro-autologin: atualize o sistema e tente de novo."
+
+msgid "Cuentas de usuario"
+msgstr "Contas de usuário"
+
+msgid "Las personas que usan este equipo, sus contraseñas y quién entra sola al encender."
+msgstr "As pessoas que usam este computador, suas senhas e quem entra sozinho ao ligar."
+
+msgid "Administrador"
+msgstr "Administrador"
+
+msgid "Usuario estándar"
+msgstr "Usuário padrão"
+
+msgid "Nadie (pedir la contraseña)"
+msgstr "Ninguém (pedir a senha)"
+
+msgid "Repítela"
+msgstr "Repita"
+
+msgid "Nombre completo"
+msgstr "Nome completo"
+
+msgid "Nombre de usuario"
+msgstr "Nome de usuário"
+
+msgid "Cambiando la contraseña…"
+msgstr "Trocando a senha…"
+
+msgid "Borrar también sus archivos"
+msgstr "Apagar também os arquivos"
+
+msgid "No se pudo %s."
+msgstr "Não foi possível %s."
+
+msgid "Entrar sin contraseña al encender:"
+msgstr "Entrar sem senha ao ligar:"
+
+msgid "No se hizo el cambio: no se escribió la contraseña."
+msgstr "Nada foi mudado: a senha não foi digitada."
+
+msgid "Eliminar"
+msgstr "Excluir"
+
+msgid "Mostrar las contraseñas"
+msgstr "Mostrar as senhas"
+
+msgid "Administrador (puede instalar programas y cambiar el sistema)"
+msgstr "Administrador (pode instalar programas e mudar o sistema)"
+
+msgid "Cambiar la contraseña de %s"
+msgstr "Trocar a senha de %s"
+
+msgid "Contraseña actual"
+msgstr "Senha atual"
+
+msgid "Usar también como contraseña de administración del sistema (root)"
+msgstr "Usar também como senha de administração do sistema (root)"
+
+msgid "Escribe tu contraseña actual."
+msgstr "Digite a sua senha atual."
+
+msgid "Se cambió la contraseña de %s."
+msgstr "A senha de %s foi trocada."
+
+msgid "Eliminar la cuenta de %s"
+msgstr "Excluir a conta de %s"
+
+msgid "Guardar sus archivos en /home/archivos-de-%s (quedan para ti)"
+msgstr "Guardar os arquivos em /home/archivos-de-%s (ficam para você)"
+
+msgid "Espera a que termine el cambio."
+msgstr "Espere a mudança terminar."
+
+msgid "No se pudo hacer el cambio."
+msgstr "Não foi possível fazer a mudança."
+
+msgid "tú"
+msgstr "você"
+
+msgid "entra sola al encender"
+msgstr "entra sozinho ao ligar"
+
+msgid "Quitar administración"
+msgstr "Tirar administrador"
+
+msgid "Hacer administrador"
+msgstr "Tornar administrador"
+
+msgid "No hay cuentas de personas en este equipo."
+msgstr "Não há contas de pessoas neste computador."
+
+msgid "Desde el próximo encendido se pedirá la contraseña."
+msgstr "A partir da próxima vez que ligar, a senha será pedida."
+
+msgid "Para cambiar la contraseña de otra persona se pide la de un administrador."
+msgstr "Para trocar a senha de outra pessoa, é pedida a de um administrador."
+
+msgid "No se cambió la contraseña. Revisa que la actual esté bien escrita."
+msgstr "A senha não foi trocada. Confira se a atual está escrita certa."
+
+msgid "La cuenta «%s» deja de existir y ya no se puede entrar con ella."
+msgstr "A conta “%s” deixa de existir e não dá mais para entrar com ela."
+
+msgid "Desde el próximo encendido, %s entra sin escribir la contraseña."
+msgstr "A partir da próxima vez que ligar, %s entra sem digitar a senha."
+
+msgid "Se eliminó la cuenta de %s."
+msgstr "A conta de %s foi excluída."
+
+msgid "Se creó la cuenta de %s."
+msgstr "A conta de %s foi criada."
+
+msgid "Sus archivos están en %s."
+msgstr "Os arquivos estão em %s."
+
+msgid "Ya puede entrar con el usuario «%s» y su contraseña."
+msgstr "Já pode entrar com o usuário “%s” e a senha."
+
+msgid "Crea cuentas para otras personas, cambia contraseñas, decide quién es administrador y quién entra sin contraseña al encender."
+msgstr "Crie contas para outras pessoas, troque senhas, decida quem é administrador e quem entra sem senha ao ligar."

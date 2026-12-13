@@ -119,6 +119,12 @@ capturas() {
 	printf '#!/bin/sh\nLAZARO_ESPACIO_PAGINA=grandes exec /usr/local/sbin/lazaro-espacio\n' > /tmp/lazaro-espacio-grandes
 	chmod 755 /tmp/lazaro-espacio-grandes
 	foto espacio-grandes 20 /tmp/lazaro-espacio-grandes
+	# Cuentas de usuario: la lista y la ventana para crear una cuenta (no
+	# se crea nada).
+	foto usuarios 15 /usr/local/sbin/lazaro-usuarios
+	printf '#!/bin/sh\nLAZARO_USUARIOS_PAGINA=crear exec /usr/local/sbin/lazaro-usuarios\n' > /tmp/lazaro-usuarios-crear
+	chmod 755 /tmp/lazaro-usuarios-crear
+	foto usuarios-crear 15 /tmp/lazaro-usuarios-crear
 	foto gestor-configuracion 10 xfce4-settings-manager
 	foto youtube-ligero 20 gtk-pipe-viewer
 	f_esc=si foto vlc 15 vlc
