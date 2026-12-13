@@ -133,7 +133,7 @@ python3 -c 'import fcntl, sys, time; f = open(sys.argv[1], "rb"); fcntl.lockf(f,
 tiene=$!
 sleep 1
 es "Flatpak con candado en .ref está abierto" 'XDG_RUNTIME_DIR="$TMP/run" esp --revisar | grep -q "^navegadores	[0-9]*	persona	Cierra"'
-kill "$tiene" 2>/dev/null; wait "$tiene" 2>/dev/null || true
+kill "$tiene" 2>/dev/null || true; wait "$tiene" 2>/dev/null || true
 rm -rf "$TMP/proc/4250"
 rm -rf "$TMP/run"
 mkdir -p "$TMP/proc/4244"
