@@ -81,12 +81,14 @@ es "sin caché de apk no aparece" '! grep -q "^paquetes" "$TMP/revisar.txt"'
 es "sin flatpak no aparece" '! grep -q "^flatpak" "$TMP/revisar.txt"'
 mkdir -p "$TMP/cache-apk" "$S/etc/apk"
 mb "$TMP/cache-apk/firefox-1.apk" 2
+# El índice se queda tras "apk cache purge": no se cuenta.
+mb "$TMP/cache-apk/APKINDEX.abc.tar.gz" 1
 ln -s "$TMP/cache-apk" "$S/etc/apk/cache"
 printf '#!/bin/sh\necho "$@" >> "%s/flatpak.txt"\n' "$TMP" > "$TMP/bin/flatpak"
 chmod +x "$TMP/bin/flatpak"
 mkdir -p "$S/var/lib/flatpak/runtime/org.gnome.Platform"
 esp --revisar > "$TMP/revisar.txt"
-es "con caché de apk aparece (2 MB)" 'entre "$(cuanto paquetes)" 2000000 2300000'
+es "con caché de apk aparece (2 MB, sin el índice)" 'entre "$(cuanto paquetes)" 2000000 2300000'
 es "con Flatpak aparece, sin tamaño" '[ "$(cuanto flatpak)" = "?" ]'
 
 # Un archivo con dos enlaces duros cuenta una vez.
@@ -174,11 +176,16 @@ es "registros activos y los .old del diagnóstico quedan" '[ -f "$S/var/log/mess
 es "queda escrito en el registro" 'grep -q "borrado .*messages.0" "$TMP/espacio.log"'
 # Otro programa tiene el candado de apk: no se espera para siempre.
 if command -v flock > /dev/null 2>&1 && [ -w /run ]; then
-	flock /run/lazaro-apk.lock sleep 8 &
+	flock /run/lazaro-apk.lock sleep 12 &
 	sleep 1
 	rc=0
-	LAZARO_ESPACIO_ESPERA_CANDADO=2 raiz limpiar paquetes > "$TMP/candado.txt" 2>&1 || rc=$?
-	es "con el candado ocupado se rinde y avisa" '[ "$rc" != 0 ] && ! grep -q "cache purge" "$TMP/apk.txt" 2>/dev/null'
+	rm -f "$TMP/flatpak.txt"
+	inicio=$(date +%s)
+	LAZARO_ESPACIO_ESPERA_CANDADO=3 raiz limpiar flatpak paquetes > "$TMP/candado.txt" 2>&1 || rc=$?
+	fin=$(date +%s)
+	es "con el candado ocupado se rinde" '[ "$rc" != 0 ] && ! grep -q "cache purge" "$TMP/apk.txt" 2>/dev/null && [ ! -s "$TMP/flatpak.txt" ]'
+	es "el motivo llega a la ventana" 'grep -q "Otro programa de Lázaro" "$TMP/candado.txt"'
+	es "no espera dos veces (flatpak y paquetes)" '[ $((fin - inicio)) -lt 6 ]'
 	wait
 fi
 raiz limpiar flatpak paquetes > "$TMP/raiz.txt" 2>&1
