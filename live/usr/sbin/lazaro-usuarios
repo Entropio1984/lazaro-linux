@@ -331,8 +331,17 @@ def raiz_crear(usuario, nombre, tipo):
         correr(["deluser", "--remove-home", usuario])
         raise
     hay = grupos()
+    if tipo == "admin":
+        # Sin wheel no sería administradora: mejor no dejar una cuenta a
+        # medias.
+        rc, sal = correr(["addgroup", usuario, "wheel"])
+        if rc != 0:
+            correr(["deluser", "--remove-home", usuario])
+            registrar("falló hacerla administradora: %s" % sal)
+            raise Error(_("No se pudo hacerla administradora, así que no se creó la cuenta.")
+                        + ("\n" + sal[-300:] if sal else ""))
     for g in GRUPOS + (GRUPOS_ADMIN if tipo == "admin" else ()):
-        if g in hay:
+        if g in hay and g != "wheel":
             correr(["addgroup", usuario, g])
     # Las carpetas personales (Documentos, Descargas...) en su idioma.
     if shutil.which("xdg-user-dirs-update"):
@@ -348,7 +357,11 @@ def raiz_clave(usuario, root):
     clave = leer_clave()
     poner_clave(usuario, clave)
     if root:
-        poner_clave("root", clave)
+        rc, sal = correr(["chpasswd"], entrada="root:%s\n" % clave)
+        if rc != 0:
+            registrar("contraseña cambiada: %s; falló la de root: %s" % (usuario, sal))
+            raise Error(_("La contraseña de %s sí cambió, pero la de root no.") % usuario
+                        + ("\n" + sal[-300:] if sal else ""))
     registrar("contraseña cambiada: %s%s" % (usuario, " (y root)" if root else ""))
 
 
@@ -441,24 +454,36 @@ def raiz_eliminar(usuario, archivos):
                    and sum(1 for d in cuentas_todas().values() if d[3] == casa_) == 1)
     guardados = ""
     if casa_valida and archivos == "conservar":
-        # Los archivos quedan para el administrador que elimina la cuenta.
         guardados = lugar_para(en_sistema("/home/archivos-de-%s" % usuario))
         os.rename(casa_real, guardados)
-        duenio = cuentas_todas().get(quien_pide())
-        if duenio:
-            for d, carpetas, archivos_ in os.walk(guardados):
-                for n in [d] + [os.path.join(d, x) for x in carpetas + archivos_]:
-                    try:
-                        os.lchown(n, duenio[0], duenio[1])
-                    except OSError:
-                        pass
-    exigir(correr(["deluser", usuario]), _("eliminar la cuenta"))
+    duenio = cuentas_todas().get(quien_pide())
+    try:
+        exigir(correr(["deluser", usuario]), _("eliminar la cuenta"))
+    except Error:
+        # La cuenta sigue: su carpeta vuelve a su lugar.
+        if guardados:
+            os.rename(guardados, casa_real)
+        raise
+    if guardados and duenio:
+        # Los archivos quedan para el administrador que elimina la cuenta.
+        for d, carpetas, archivos_ in os.walk(guardados):
+            for n in [d] + [os.path.join(d, x) for x in carpetas + archivos_]:
+                try:
+                    os.lchown(n, duenio[0], duenio[1])
+                except OSError:
+                    pass
+    quedan = False
     if casa_valida and archivos == "borrar" and os.path.isdir(casa_real):
         shutil.rmtree(casa_real, ignore_errors=True)
+        quedan = os.path.lexists(casa_real)
     if autologin_actual() == usuario:
         autologin_poner("")
-    registrar("eliminada la cuenta %s (archivos: %s%s)" % (usuario, archivos,
-                                                          " en " + guardados if guardados else ""))
+    registrar("eliminada la cuenta %s (archivos: %s%s%s)" % (
+        usuario, archivos, " en " + guardados if guardados else "",
+        "; quedaron archivos en " + casa_ if quedan else ""))
+    if quedan:
+        raise Error(_("La cuenta se eliminó, pero no se pudieron borrar todos sus archivos: quedan en %s.")
+                    % casa_)
     if guardados:
         print(guardados[len(SISTEMA):] if SISTEMA else guardados)
 

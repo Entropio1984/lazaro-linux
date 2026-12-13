@@ -2320,3 +2320,12 @@ msgstr "Já pode entrar com o usuário “%s” e a senha."
 
 msgid "Crea cuentas para otras personas, cambia contraseñas, decide quién es administrador y quién entra sin contraseña al encender."
 msgstr "Crie contas para outras pessoas, troque senhas, decida quem é administrador e quem entra sem senha ao ligar."
+
+msgid "La cuenta se eliminó, pero no se pudieron borrar todos sus archivos: quedan en %s."
+msgstr "A conta foi excluída, mas nem todos os seus arquivos puderam ser apagados: eles continuam em %s."
+
+msgid "No se pudo hacerla administradora, así que no se creó la cuenta."
+msgstr "Não foi possível torná-la administradora, então a conta não foi criada."
+
+msgid "La contraseña de %s sí cambió, pero la de root no."
+msgstr "A senha de %s mudou, mas a do root não."

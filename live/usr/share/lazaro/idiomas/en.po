@@ -2320,3 +2320,12 @@ msgstr "They can now log in with the user “%s” and their password."
 
 msgid "Crea cuentas para otras personas, cambia contraseñas, decide quién es administrador y quién entra sin contraseña al encender."
 msgstr "Create accounts for other people, change passwords, decide who is an administrator and who logs in without a password at startup."
+
+msgid "La cuenta se eliminó, pero no se pudieron borrar todos sus archivos: quedan en %s."
+msgstr "The account was deleted, but not all of its files could be erased: they remain in %s."
+
+msgid "No se pudo hacerla administradora, así que no se creó la cuenta."
+msgstr "It could not be made an administrator, so the account was not created."
+
+msgid "La contraseña de %s sí cambió, pero la de root no."
+msgstr "The password of %s did change, but root's did not."

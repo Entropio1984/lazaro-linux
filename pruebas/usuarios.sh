@@ -67,14 +67,18 @@ echo "$u:x:$uid:$uid:$nombre:/home/$u:/bin/ash" >> "$LAZARO_USUARIOS_SISTEMA/etc
 echo "$u:x:$uid:" >> "$LAZARO_USUARIOS_SISTEMA/etc/group"
 mkdir -p "$LAZARO_USUARIOS_SISTEMA/home/$u"
 EOF
+# FALLA=... hace fallar una orden, para probar qué pasa entonces.
 cat > "$B/chpasswd" <<'EOF'
 #!/bin/sh
 echo "chpasswd $*" >> "$LAZARO_USUARIOS_SISTEMA/../ordenes.txt"
-cat >> "$LAZARO_USUARIOS_SISTEMA/../claves.txt"
+l="$(cat)"
+[ "${FALLA:-}" = chpasswd-root ] && [ "${l%%:*}" = root ] && exit 1
+echo "$l" >> "$LAZARO_USUARIOS_SISTEMA/../claves.txt"
 EOF
 cat > "$B/addgroup" <<'EOF'
 #!/bin/sh
 echo "addgroup $*" >> "$LAZARO_USUARIOS_SISTEMA/../ordenes.txt"
+[ "${FALLA:-}" = "addgroup $2" ] && exit 1
 g="$LAZARO_USUARIOS_SISTEMA/etc/group"
 awk -F: -v OFS=: -v u="$1" -v g="$2" '$1==g { $4 = ($4=="" ? u : $4 "," u) } { print }' "$g" > "$g.n" && mv "$g.n" "$g"
 EOF
@@ -87,6 +91,7 @@ EOF
 cat > "$B/deluser" <<'EOF'
 #!/bin/sh
 echo "deluser $*" >> "$LAZARO_USUARIOS_SISTEMA/../ordenes.txt"
+[ "${FALLA:-}" = deluser ] && exit 1
 for u; do :; done
 p="$LAZARO_USUARIOS_SISTEMA/etc/passwd"; g="$LAZARO_USUARIOS_SISTEMA/etc/group"
 grep -v "^$u:" "$p" > "$p.n" && mv "$p.n" "$p"
@@ -165,6 +170,9 @@ echo "lpadmin:x:107:" >> "$S/etc/group"
 printf 'otra\n' | raiz crear marta "Marta" admin > /dev/null 2>&1
 es "administradora: wheel, y lpadmin si hay impresión" 'miembros wheel | tr , "\n" | grep -qx marta && miembros lpadmin | tr , "\n" | grep -qx marta'
 es "sin lpadmin para los estándar" '! miembros lpadmin | tr , "\n" | grep -qx laura'
+rc=0
+printf 'otra\n' | FALLA="addgroup wheel" raiz crear rosa "Rosa" admin > "$TMP/sal.txt" 2>&1 || rc=$?
+es "si no puede ser administradora, no queda una cuenta a medias" '[ "$rc" != 0 ] && ! grep -q "^rosa:" "$S/etc/passwd" && grep -q "administradora" "$TMP/sal.txt"'
 us --lista > "$TMP/lista.txt"
 es "aparecen en la lista" 'grep -q "^laura	Laura Díaz	estandar" "$TMP/lista.txt" && grep -q "^marta	Marta	admin" "$TMP/lista.txt"'
 
@@ -175,6 +183,10 @@ es "cambia la de otra cuenta por la entrada de chpasswd" 'grep -qx "pedro:nueva"
 limpiar_ordenes
 printf 'de-ana\n' | raiz clave ana --root > /dev/null 2>&1
 es "administradora: la misma también para root" 'grep -qx "ana:de-ana" "$TMP/claves.txt" && grep -qx "root:de-ana" "$TMP/claves.txt"'
+limpiar_ordenes
+rc=0
+printf 'otra-mas\n' | FALLA=chpasswd-root raiz clave ana --root > "$TMP/sal.txt" 2>&1 || rc=$?
+es "si la de root falla, dice que la de la cuenta sí cambió" '[ "$rc" != 0 ] && grep -qx "ana:otra-mas" "$TMP/claves.txt" && grep -q "ana sí cambió, pero la de root no" "$TMP/sal.txt"'
 limpiar_ordenes
 rc=0
 printf 'x\n' | raiz clave pedro --root > /dev/null 2>&1 || rc=$?
@@ -253,11 +265,24 @@ if [ "$(id -u)" = 0 ]; then
 	es "ni una con la sesión abierta" '[ "$rc" != 0 ] && grep -q "^laura:" "$S/etc/passwd" && grep -q "sesión abierta" "$TMP/sal.txt"'
 	rm -rf "$TMP/proc/4321"
 fi
+rc=0
+FALLA=deluser raiz eliminar pedro conservar > "$TMP/sal.txt" 2>&1 || rc=$?
+es "si deluser falla, su carpeta vuelve a su lugar" '[ "$rc" != 0 ] && grep -q "^pedro:" "$S/etc/passwd" && [ -f "$S/home/pedro/carta.txt" ] && [ ! -e "$S/home/archivos-de-pedro" ]'
 raiz autologin pedro > /dev/null 2>&1
 raiz eliminar pedro conservar > "$TMP/sal.txt" 2>&1
 es "eliminada: ya no está" '! grep -q "^pedro:" "$S/etc/passwd" && ! us --lista | grep -q "^pedro"'
 es "guardar: sus archivos pasan a /home/archivos-de-pedro" '[ -f "$S/home/archivos-de-pedro/carta.txt" ] && [ ! -e "$S/home/pedro" ] && grep -qx "/home/archivos-de-pedro" "$TMP/sal.txt"'
 es "si entraba sola, se apaga el inicio automático" '[ ! -e "$S/etc/lazaro/autologin" ]'
+if [ "$(id -u)" != 0 ]; then
+	# Sin ser root, una carpeta sin permiso de escritura no se puede vaciar.
+	printf 'x\n' | raiz crear sofia "Sofía" estandar > /dev/null 2>&1
+	mkdir -p "$S/home/sofia/fija" && echo "x" > "$S/home/sofia/fija/a.txt" && chmod 555 "$S/home/sofia/fija"
+	rc=0
+	raiz eliminar sofia borrar > "$TMP/sal.txt" 2>&1 || rc=$?
+	es "si no puede borrar todo, lo dice" '[ "$rc" != 0 ] && ! grep -q "^sofia:" "$S/etc/passwd" && grep -q "quedan en /home/sofia" "$TMP/sal.txt"'
+	chmod 755 "$S/home/sofia/fija"
+	rm -rf "$S/home/sofia"
+fi
 echo "nota" > "$S/home/laura/nota.txt"
 raiz eliminar laura borrar > /dev/null 2>&1
 es "borrar: sus archivos también se van" '! grep -q "^laura:" "$S/etc/passwd" && [ ! -e "$S/home/laura" ]'

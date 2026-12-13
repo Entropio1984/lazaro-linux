@@ -2086,10 +2086,6 @@ msgid "cambiar el inicio automático"
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
-msgid "eliminar la cuenta"
-msgstr ""
-
-#: live/usr/sbin/lazaro-usuarios
 msgid "El nombre no puede llevar : ni , y tiene como mucho %d letras."
 msgstr ""
 
@@ -2122,6 +2118,10 @@ msgid "Es el único administrador: el equipo no puede quedar sin ninguno."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
+msgid "eliminar la cuenta"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
 msgid "No se encontró el programa passwd."
 msgstr ""
 
@@ -2139,6 +2139,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
 msgid "Falta lazaro-autologin: actualiza el sistema y vuelve a probar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "La cuenta se eliminó, pero no se pudieron borrar todos sus archivos: quedan en %s."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios live/usr/share/lazaro/bienvenida/funciones/33-usuarios.conf
@@ -2183,6 +2187,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
 msgid "No se pudo %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "No se pudo hacerla administradora, así que no se creó la cuenta."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
@@ -2235,6 +2243,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
 msgid "Espera a que termine el cambio."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "La contraseña de %s sí cambió, pero la de root no."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
