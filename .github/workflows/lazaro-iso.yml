@@ -101,7 +101,7 @@ jobs:
       - name: Instalar LaTeX
         run: |
           mkdir -p ~/latex-debs/partial
-          sudo apt-get update -q
+          { sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d || true; } | sudo xargs -0r rm -f; sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
             -o Dir::Cache::Archives="$HOME/latex-debs" -o Acquire::Retries=3 latexmk \
             texlive-latex-extra texlive-lang-spanish texlive-fonts-recommended \
@@ -226,7 +226,7 @@ jobs:
       # oficial nunca entra a build.sh (ni a lo que baja o instala). Con
       # ella, un equipo ya instalado acepta el USB para instalar programas.
       - name: Instalar xorriso
-        run: command -v xorriso >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q xorriso; }
+        run: command -v xorriso >/dev/null || { { sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d || true; } | sudo xargs -0r rm -f; sudo apt-get update -q && sudo apt-get install -y -q xorriso; }
       - name: Firmar el USB
         env:
           LAZARO_APK_KEY: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}
@@ -300,7 +300,7 @@ jobs:
       # traducciones (.Locale), que Flatpak guarda solo en parte.
       - name: Aplicaciones de Flathub para el USB
         run: |
-          sudo apt-get update -q
+          { sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d || true; } | sudo xargs -0r rm -f; sudo apt-get update -q
           sudo apt-get install -y -q flatpak ostree
           fp="$RUNNER_TEMP/flatpak"
           mkdir -p "$fp/disparadores"
@@ -361,7 +361,7 @@ jobs:
       # oficial nunca entra a build.sh (ni a lo que baja o instala). Con
       # ella, un equipo ya instalado acepta el USB para instalar programas.
       - name: Instalar xorriso
-        run: command -v xorriso >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q xorriso; }
+        run: command -v xorriso >/dev/null || { { sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d || true; } | sudo xargs -0r rm -f; sudo apt-get update -q && sudo apt-get install -y -q xorriso; }
       - name: Firmar el USB
         env:
           LAZARO_APK_KEY: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}
@@ -421,7 +421,7 @@ jobs:
 
       - name: Instalar QEMU
         run: |
-          sudo apt-get update -q
+          { sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d || true; } | sudo xargs -0r rm -f; sudo apt-get update -q
           sudo apt-get install -y -q qemu-system-x86 qemu-utils ovmf xorriso socat imagemagick
 
       - uses: actions/download-artifact@v7
@@ -521,7 +521,7 @@ jobs:
       # oficial nunca entra a build.sh (ni a lo que baja o instala). Con
       # ella, un equipo ya instalado acepta el USB para instalar programas.
       - name: Instalar xorriso
-        run: command -v xorriso >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q xorriso; }
+        run: command -v xorriso >/dev/null || { { sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d || true; } | sudo xargs -0r rm -f; sudo apt-get update -q && sudo apt-get install -y -q xorriso; }
       - name: Firmar el USB
         env:
           LAZARO_APK_KEY: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && github.event_name != 'pull_request' && secrets.LAZARO_APK_KEY || '' }}
@@ -575,7 +575,7 @@ jobs:
 
       - name: Instalar QEMU
         run: |
-          sudo apt-get update -q
+          { sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d || true; } | sudo xargs -0r rm -f; sudo apt-get update -q
           sudo apt-get install -y -q qemu-system-x86 qemu-utils xorriso socat imagemagick
 
       - uses: actions/download-artifact@v7
@@ -699,7 +699,9 @@ jobs:
       # con el apk de Alpine, un índice firmado así con una llave conocida
       # deja instalar paquetes firmados por otra (como el USB en un equipo
       # ya instalado).
-      - run: sudo apt-get update -q && sudo apt-get install -y -q xorriso && sh pruebas/firma-usb.sh
+      - run: |
+          { sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d || true; } | sudo xargs -0r rm -f
+          sudo apt-get update -q && sudo apt-get install -y -q xorriso && sh pruebas/firma-usb.sh
       - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q xorriso python3 openssl && sh pruebas/firma-usb.sh'
       - run: sh pruebas/traducciones.sh
       - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/traducciones.sh'
@@ -746,7 +748,7 @@ jobs:
 
       - name: Instalar QEMU
         run: |
-          sudo apt-get update -q
+          { sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d || true; } | sudo xargs -0r rm -f; sudo apt-get update -q
           sudo apt-get install -y -q qemu-system-x86 qemu-utils ovmf xorriso socat imagemagick
 
       - uses: actions/download-artifact@v7
@@ -804,7 +806,7 @@ jobs:
       - name: Herramientas
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get update -q
+          { sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d || true; } | sudo xargs -0r rm -f; sudo apt-get update -q
           sudo apt-get install -y -q debootstrap debian-archive-keyring zstd wget
       - name: Armar el sysroot
         if: steps.cache.outputs.cache-hit != 'true'
