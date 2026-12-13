@@ -290,6 +290,23 @@ def cache_apk():
     return os.path.realpath(enlace)
 
 
+def paquetes_apk(carpeta):
+    """Lo que ocupan los .apk de la caché: es lo que "apk cache purge"
+    borra (los APKINDEX de los repositorios activos se quedan)."""
+    total = 0
+    try:
+        with os.scandir(carpeta) as it:
+            for e in it:
+                try:
+                    if e.name.endswith(".apk") and e.is_file(follow_symlinks=False):
+                        total += e.stat(follow_symlinks=False).st_blocks * 512
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return total
+
+
 def flatpak_hay():
     """Si hay programas o componentes de Flatpak instalados (del sistema o
     de la persona)."""
@@ -344,9 +361,9 @@ def revisar():
                   "Cuánto libera se sabe al terminar."),
                 None, sistema=True)
     c = cache_apk()
-    n = ocupa(c) if c else 0
-    # "apk cache purge" la vacía entera (clean solo quita lo que ya no
-    # está instalado): lo que se mide es lo que se libera.
+    # "apk cache purge" borra todos los paquetes (clean solo quita lo que
+    # ya no está instalado) y deja los índices: se mide solo lo que se va.
+    n = paquetes_apk(c) if c else 0
     agregar("paquetes", _("Caché de paquetes del sistema"),
             _("Copias de los programas que ya se instalaron."), n, sistema=True)
     agregar("registros", _("Registros viejos del sistema"),
@@ -431,6 +448,7 @@ def paso(texto):
 
 
 ESPERA_CANDADO = int(os.environ.get("LAZARO_ESPACIO_ESPERA_CANDADO") or 900)
+CANDADO_OCUPADO = 75
 
 
 def con_candado(orden):
@@ -449,7 +467,7 @@ def con_candado(orden):
             except BlockingIOError:
                 if time.time() >= fin:
                     candado.close()
-                    return 1, _("Otro programa de Lázaro está instalando: prueba más tarde.")
+                    return CANDADO_OCUPADO, _("Otro programa de Lázaro está instalando: prueba más tarde.")
                 time.sleep(2)
     except (OSError, ImportError):
         candado = None
@@ -463,19 +481,31 @@ def con_candado(orden):
 def raiz_limpiar(categorias):
     rc = 0
     antes = libre_total()
+    ocupado = False
+
+    def con_turno(orden):
+        """Si el candado ya venció una vez, no se esperan otros 15 minutos.
+        El motivo de un error se imprime para que la ventana lo muestre."""
+        nonlocal rc, ocupado
+        if ocupado:
+            return
+        r, sal = con_candado(orden)
+        registrar(sal.strip())
+        if r == CANDADO_OCUPADO:
+            ocupado = True
+        if r != 0 and sal.strip():
+            print(sal.strip(), flush=True)
+        rc = rc or r
+
     for c in categorias:
         if c == "paquetes":
             paso(_("Limpiando la caché de paquetes…"))
             if cache_apk():
-                r, sal = con_candado(["apk", "cache", "purge"])
-                registrar(sal.strip())
-                rc = rc or r
+                con_turno(["apk", "cache", "purge"])
         elif c == "flatpak":
             paso(_("Quitando componentes de Flatpak sin uso…"))
             if programa("flatpak"):
-                r, sal = con_candado(["flatpak", "uninstall", "--system", "--unused", "-y", "--noninteractive"])
-                registrar(sal.strip())
-                rc = rc or r
+                con_turno(["flatpak", "uninstall", "--system", "--unused", "-y", "--noninteractive"])
         elif c == "registros":
             paso(_("Borrando registros viejos…"))
             # Con fwalk y dir_fd: cada archivo se borra en la carpeta que se
