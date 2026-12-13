@@ -118,6 +118,23 @@ rm -rf "$TMP/proc/4243"
 mkdir -p "$TMP/run/.flatpak/1234"
 printf '[Application]\nname=org.mozilla.firefox\nruntime=runtime/org.freedesktop.Platform\n' > "$TMP/run/.flatpak/1234/info"
 es "Firefox de Flathub visto por .flatpak/*/info" 'XDG_RUNTIME_DIR="$TMP/run" esp --revisar | grep -q "^navegadores	[0-9]*	persona	Cierra"'
+# Cerrado de golpe: la carpeta quedó, pero su proceso ya no está.
+printf '{"child-pid": 4250}\n' > "$TMP/run/.flatpak/1234/bwrapinfo.json"
+es "Flatpak cerrado de golpe no cuenta como abierto" '! XDG_RUNTIME_DIR="$TMP/run" esp --revisar | grep -q "^navegadores	[0-9]*	persona	Cierra"'
+mkdir -p "$TMP/proc/4250"
+es "Flatpak con su proceso vivo sí cuenta" 'XDG_RUNTIME_DIR="$TMP/run" esp --revisar | grep -q "^navegadores	[0-9]*	persona	Cierra"'
+rm -rf "$TMP/proc/4250"
+# Con ".ref" se mira el candado de Flatpak (como hace él), no el número de
+# proceso, que otro programa puede haber recibido.
+mkdir -p "$TMP/proc/4250"
+: > "$TMP/run/.flatpak/1234/.ref"
+es "Flatpak sin candado en .ref está cerrado aunque el número exista" '! XDG_RUNTIME_DIR="$TMP/run" esp --revisar | grep -q "^navegadores	[0-9]*	persona	Cierra"'
+python3 -c 'import fcntl, sys, time; f = open(sys.argv[1], "rb"); fcntl.lockf(f, fcntl.LOCK_SH); time.sleep(8)' "$TMP/run/.flatpak/1234/.ref" &
+tiene=$!
+sleep 1
+es "Flatpak con candado en .ref está abierto" 'XDG_RUNTIME_DIR="$TMP/run" esp --revisar | grep -q "^navegadores	[0-9]*	persona	Cierra"'
+kill "$tiene" 2>/dev/null; wait "$tiene" 2>/dev/null || true
+rm -rf "$TMP/proc/4250"
 rm -rf "$TMP/run"
 mkdir -p "$TMP/proc/4244"
 printf '/usr/lib/librewolf/librewolf\0' > "$TMP/proc/4244/cmdline"
@@ -188,6 +205,11 @@ if command -v flock > /dev/null 2>&1 && [ -w /run ] && { [ ! -e /run/lazaro-apk.
 	es "no espera dos veces (flatpak y paquetes)" '[ "$(grep -c "Otro programa de Lázaro" "$TMP/candado.txt")" = 1 ]'
 	wait
 fi
+# Si apk no se puede correr no es "contraseña cancelada" (126/127 son de pkexec).
+mkdir -p "$TMP/vacio"
+rc=0
+LAZARO_ESPACIO_PATH="$TMP/vacio" python3 "$PROG" --raiz limpiar paquetes > "$TMP/sin-apk.txt" 2>&1 || rc=$?
+es "un error de apk no se confunde con la contraseña" '[ "$rc" != 0 ] && [ "$rc" != 126 ] && [ "$rc" != 127 ] && [ -s "$TMP/sin-apk.txt" ]'
 raiz limpiar flatpak paquetes > "$TMP/raiz.txt" 2>&1
 es "paquetes: apk cache purge (vacía lo que se midió)" 'grep -qx "cache purge" "$TMP/apk.txt"'
 es "flatpak: solo lo que no se usa, del sistema" 'grep -qx "uninstall --system --unused -y --noninteractive" "$TMP/flatpak.txt"'
@@ -205,6 +227,11 @@ es "semáforo rojo (más del 95 %)" 'LAZARO_ESPACIO_USO=96 esp --uso | grep -q "
 es "semáforo amarillo (más del 85 %)" 'LAZARO_ESPACIO_USO=90 esp --uso | grep -q "	amarillo$"'
 es "semáforo verde" 'LAZARO_ESPACIO_USO=40 esp --uso | grep -q "	verde$"'
 es "sin disco lleno no avisa" '! LAZARO_ESPACIO_USO=80 esp --aviso --sin-ventana > /dev/null'
+# Al iniciar sesión, sin nada que avisar termina enseguida (no espera 40 s
+# ni carga GTK; el "gi" falso hace como si GTK estuviera).
+mkdir -p "$TMP/gi-falso/gi"
+printf 'def require_version(*a):\n    pass\n' > "$TMP/gi-falso/gi/__init__.py"
+es "sin nada que avisar no se queda esperando" 'LAZARO_ESPACIO_USO=80 LAZARO_ESPACIO_ESPERA=30 PYTHONPATH="$TMP/gi-falso" timeout 3 python3 "$PROG" --aviso'
 es "con más del 90 % avisa" 'LAZARO_ESPACIO_USO=93 esp --aviso --sin-ventana > /dev/null'
 mkdir -p "$C/.cache/lazaro"
 date +%F > "$C/.cache/lazaro/espacio-aviso"
