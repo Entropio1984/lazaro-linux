@@ -283,6 +283,19 @@ def navegadores_abiertos():
 def instancia_viva(carpeta):
     """Si un programa de Flatpak cerrado de golpe dejó su carpeta, su
     proceso ya no está. Sin datos del proceso se cree que sigue abierto."""
+    # Lo mismo que mira Flatpak: mientras el programa corre, bwrap tiene
+    # tomado ".ref" (candado de fcntl). No se confunde con otro proceso que
+    # haya recibido el mismo número.
+    try:
+        import fcntl
+        with open(os.path.join(carpeta, ".ref"), "r+b") as f:
+            try:
+                fcntl.lockf(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return True
+            return False
+    except (OSError, ImportError):
+        pass
     pid = None
     try:
         with open(os.path.join(carpeta, "bwrapinfo.json"), encoding="utf-8") as f:

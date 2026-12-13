@@ -124,6 +124,17 @@ es "Flatpak cerrado de golpe no cuenta como abierto" '! XDG_RUNTIME_DIR="$TMP/ru
 mkdir -p "$TMP/proc/4250"
 es "Flatpak con su proceso vivo sí cuenta" 'XDG_RUNTIME_DIR="$TMP/run" esp --revisar | grep -q "^navegadores	[0-9]*	persona	Cierra"'
 rm -rf "$TMP/proc/4250"
+# Con ".ref" se mira el candado de Flatpak (como hace él), no el número de
+# proceso, que otro programa puede haber recibido.
+mkdir -p "$TMP/proc/4250"
+: > "$TMP/run/.flatpak/1234/.ref"
+es "Flatpak sin candado en .ref está cerrado aunque el número exista" '! XDG_RUNTIME_DIR="$TMP/run" esp --revisar | grep -q "^navegadores	[0-9]*	persona	Cierra"'
+python3 -c 'import fcntl, sys, time; f = open(sys.argv[1], "rb"); fcntl.lockf(f, fcntl.LOCK_SH); time.sleep(8)' "$TMP/run/.flatpak/1234/.ref" &
+tiene=$!
+sleep 1
+es "Flatpak con candado en .ref está abierto" 'XDG_RUNTIME_DIR="$TMP/run" esp --revisar | grep -q "^navegadores	[0-9]*	persona	Cierra"'
+kill "$tiene" 2>/dev/null; wait "$tiene" 2>/dev/null || true
+rm -rf "$TMP/proc/4250"
 rm -rf "$TMP/run"
 mkdir -p "$TMP/proc/4244"
 printf '/usr/lib/librewolf/librewolf\0' > "$TMP/proc/4244/cmdline"
@@ -220,7 +231,7 @@ es "sin disco lleno no avisa" '! LAZARO_ESPACIO_USO=80 esp --aviso --sin-ventana
 # ni carga GTK; el "gi" falso hace como si GTK estuviera).
 mkdir -p "$TMP/gi-falso/gi"
 printf 'def require_version(*a):\n    pass\n' > "$TMP/gi-falso/gi/__init__.py"
-es "sin nada que avisar no se queda esperando" 'LAZARO_ESPACIO_USO=80 LAZARO_ESPACIO_ESPERA=30 PYTHONPATH="$TMP/gi-falso" timeout 10 python3 "$PROG" --aviso'
+es "sin nada que avisar no se queda esperando" 'LAZARO_ESPACIO_USO=80 LAZARO_ESPACIO_ESPERA=30 PYTHONPATH="$TMP/gi-falso" timeout 3 python3 "$PROG" --aviso'
 es "con más del 90 % avisa" 'LAZARO_ESPACIO_USO=93 esp --aviso --sin-ventana > /dev/null'
 mkdir -p "$C/.cache/lazaro"
 date +%F > "$C/.cache/lazaro/espacio-aviso"
