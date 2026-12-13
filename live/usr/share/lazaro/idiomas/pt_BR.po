@@ -2128,3 +2128,6 @@ msgstr "Fechar agora poderia deixar a limpeza pela metade."
 
 msgid "Otro programa de Lázaro está instalando: prueba más tarde."
 msgstr "Outro programa do Lázaro está instalando: tente mais tarde."
+
+msgid "%s tardó demasiado y se detuvo."
+msgstr "%s demorou demais e foi interrompido."

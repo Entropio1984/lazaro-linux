@@ -48,6 +48,7 @@
 # espera a que abra el escritorio).
 
 import glob
+import json
 import os
 import re
 import shlex
@@ -266,6 +267,8 @@ def navegadores_abiertos():
     runtime = os.environ.get("XDG_RUNTIME_DIR", "")
     if os.path.isabs(runtime):
         for info in glob.glob(os.path.join(runtime, ".flatpak", "*", "info")):
+            if not instancia_viva(os.path.dirname(info)):
+                continue
             try:
                 with open(info, encoding="utf-8", errors="replace") as f:
                     texto = f.read()
@@ -275,6 +278,26 @@ def navegadores_abiertos():
             if m and m.group(1) in NAVEGADORES_FLATPAK:
                 abiertos.add(m.group(1))
     return abiertos
+
+
+def instancia_viva(carpeta):
+    """Si un programa de Flatpak cerrado de golpe dejó su carpeta, su
+    proceso ya no está. Sin datos del proceso se cree que sigue abierto."""
+    pid = None
+    try:
+        with open(os.path.join(carpeta, "bwrapinfo.json"), encoding="utf-8") as f:
+            pid = json.load(f).get("child-pid")
+    except (OSError, ValueError, AttributeError):
+        pass
+    if pid is None:
+        try:
+            with open(os.path.join(carpeta, "pid"), encoding="utf-8") as f:
+                pid = f.read().strip()
+        except OSError:
+            return True
+    if not str(pid).isdigit():
+        return True
+    return os.path.isdir(os.path.join(PROC, str(pid)))
 
 
 def programa(nombre, ruta=None):
@@ -428,8 +451,11 @@ def correr(orden, tiempo=600, entrada=None):
         p = subprocess.run(orden, capture_output=True, text=True, timeout=tiempo, env=entorno,
                            input=entrada, stdin=None if entrada is not None else subprocess.DEVNULL)
         return p.returncode, p.stdout + p.stderr
+    except subprocess.TimeoutExpired:
+        return 124, _("%s tardó demasiado y se detuvo.") % orden[0]
     except (OSError, subprocess.SubprocessError) as e:
-        return 127, str(e)
+        # 126 y 127 quedan para pkexec (contraseña cancelada).
+        return 1, str(e)
 
 
 # --- Parte de administrador ----------------------------------------------
@@ -869,12 +895,19 @@ def ventana_principal():
                 cuanto = Gtk.Label(label=tamano(cat["bytes"]) if cat["bytes"] is not None else "?", xalign=1)
                 fila.pack_end(cuanto, False, False, 0)
                 marco.add(fila)
-                # Toda la fila marca la casilla.
+                # Toda la fila marca la casilla. Un clic en la propia casilla
+                # también llega aquí: ya la cambió ella, no se cambia dos veces.
+                propio = [False]
+                casilla.connect("button-press-event", lambda *_a, p=propio: p.__setitem__(0, True))
+
+                def soltar(_w, e, c=casilla, p=propio):
+                    if p[0]:
+                        p[0] = False
+                    elif c.get_sensitive() and e.button == 1:
+                        c.set_active(not c.get_active())
                 ev = Gtk.EventBox()
                 ev.add(marco)
-                ev.connect("button-release-event",
-                           lambda _w, e, c=casilla: c.set_active(not c.get_active())
-                           if c.get_sensitive() and e.button == 1 else None)
+                ev.connect("button-release-event", soltar)
                 lista.pack_start(ev, False, False, 0)
                 estado["filas"][cat["clave"]] = (casilla, cat)
             lista.show_all()
@@ -1099,11 +1132,15 @@ def main(argv):
             print("%d\t%s" % (n, ruta))
         return 0
     if orden == "--aviso":
+        # Casi siempre no hace falta: se termina enseguida, sin cargar GTK
+        # ni quedarse 40 segundos en memoria.
+        d = hace_falta_aviso()
         if len(argv) > 2 and argv[2] == "--sin-ventana":
-            d = hace_falta_aviso()
             if d:
                 print("%s\t%d%%" % (d["ruta"], d["pct"]))
             return 0 if d else 1
+        if not d:
+            return 0
         try:
             import gi
             gi.require_version("Gtk", "3.0")

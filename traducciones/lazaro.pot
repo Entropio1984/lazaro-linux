@@ -675,6 +675,10 @@ msgid "%s: %d cosas no se pudieron borrar."
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
+msgid "%s tardó demasiado y se detuvo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
 msgid "Quitando componentes de Flatpak sin uso…"
 msgstr ""
 
