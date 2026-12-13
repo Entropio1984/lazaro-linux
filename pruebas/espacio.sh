@@ -89,6 +89,12 @@ esp --revisar > "$TMP/revisar.txt"
 es "con caché de apk aparece (2 MB)" 'entre "$(cuanto paquetes)" 2000000 2300000'
 es "con Flatpak aparece, sin tamaño" '[ "$(cuanto flatpak)" = "?" ]'
 
+# Un archivo con dos enlaces duros cuenta una vez.
+mb "$C/.cache/thumbnails/duro" 2
+ln "$C/.cache/thumbnails/duro" "$C/.cache/thumbnails/duro2"
+es "enlaces duros: se cuentan una vez" 'entre "$(esp --revisar | awk -F"\t" "\$1 == \"miniaturas\" { print \$2 }")" 4000000 4400000'
+rm -f "$C/.cache/thumbnails/duro" "$C/.cache/thumbnails/duro2"
+
 # 3. Un navegador abierto: su caché no se toca.
 mkdir -p "$TMP/proc/4242"
 printf '/usr/lib/firefox/firefox\0-P\0perfil\0' > "$TMP/proc/4242/cmdline"
@@ -102,6 +108,15 @@ printf '/usr/bin/bwrap\0--args\0flatpak\0run\0org.mozilla.firefox\0' > "$TMP/pro
 esp --revisar > "$TMP/revisar.txt"
 es "Firefox de Flathub abierto también cuenta" 'grep -q "^navegadores	[0-9]*	persona	Cierra" "$TMP/revisar.txt"'
 rm -rf "$TMP/proc/4243"
+# Flatpak que no muestra su nombre en cmdline: se ve por XDG_RUNTIME_DIR.
+mkdir -p "$TMP/run/.flatpak/1234"
+printf '[Application]\nname=org.mozilla.firefox\nruntime=runtime/org.freedesktop.Platform\n' > "$TMP/run/.flatpak/1234/info"
+es "Firefox de Flathub visto por .flatpak/*/info" 'XDG_RUNTIME_DIR="$TMP/run" esp --revisar | grep -q "^navegadores	[0-9]*	persona	Cierra"'
+rm -rf "$TMP/run"
+mkdir -p "$TMP/proc/4244"
+printf '/usr/lib/librewolf/librewolf\0' > "$TMP/proc/4244/cmdline"
+es "LibreWolf abierto también cuenta" 'esp --revisar | grep -q "^navegadores	[0-9]*	persona	Cierra"'
+rm -rf "$TMP/proc/4244"
 
 # 4. Limpiar lo de la persona.
 rc=0
@@ -154,7 +169,7 @@ es "registros rotados borrados" '[ ! -e "$S/var/log/messages.0" ] && [ ! -e "$S/
 es "registros activos y los .old del diagnóstico quedan" '[ -f "$S/var/log/messages" ] && [ -f "$S/var/log/lazaro-instalar.log" ] && [ -f "$S/var/log/lightdm/lightdm.log.old" ] && [ -f "$S/var/log/lightdm/x-0.log.old" ]'
 es "queda escrito en el registro" 'grep -q "borrado .*messages.0" "$TMP/espacio.log"'
 raiz limpiar flatpak paquetes > "$TMP/raiz.txt" 2>&1
-es "paquetes: apk cache clean" 'grep -qx "cache clean" "$TMP/apk.txt"'
+es "paquetes: apk cache purge (vacía lo que se midió)" 'grep -qx "cache purge" "$TMP/apk.txt"'
 es "flatpak: solo lo que no se usa, del sistema" 'grep -qx "uninstall --system --unused -y --noninteractive" "$TMP/flatpak.txt"'
 es "--raiz avisa cada paso" 'grep -q "^# " "$TMP/raiz.txt"'
 
@@ -180,15 +195,19 @@ mkdir -p "$C/.config/lazaro"
 es "\"No volver a avisar\" se respeta" '! LAZARO_ESPACIO_USO=99 esp --aviso --sin-ventana > /dev/null'
 
 # 8. Tamaños en palabras.
-tam() { LANG="$1" python3 -c 'import importlib.machinery as m, sys
-mod = m.SourceFileLoader("esp", sys.argv[1]).load_module()
+tam() { LANG="$1" python3 -c 'import importlib.machinery as m, importlib.util as u, sys
+cargador = m.SourceFileLoader("esp", sys.argv[1])
+mod = u.module_from_spec(u.spec_from_loader("esp", cargador))
+cargador.exec_module(mod)
 print(mod.tamano(int(sys.argv[2])))' "$PROG" "$2"; }
 es "1,5 GB en español" '[ "$(tam es_CO.UTF-8 1610612736)" = "1,5 GB" ]'
 es "1.5 GB en inglés" '[ "$(tam en_US.UTF-8 1610612736)" = "1.5 GB" ]'
 es "12 MB" '[ "$(tam es_CO.UTF-8 12582912)" = "12 MB" ]'
 
 # 9. Llega a la ISO, al instalador y a los equipos instalados.
-es "va en lazaro-herramientas" 'grep -qE "lazaro-espacio( lazaro-[a-z-]+)*; do" "$DIR/repo/herramientas.sh"'
+es "va en lazaro-herramientas" 'grep -qw "lazaro-espacio" "$DIR/repo/herramientas.sh"'
+es "menú y aviso con la ruta completa (paquete e instalador)" \
+	'grep -q "s|^Exec=lazaro-espacio|Exec=/usr/local/sbin/lazaro-espacio|" "$DIR/repo/herramientas.sh" && grep -c "s|^Exec=lazaro-espacio|Exec=/usr/local/sbin/lazaro-espacio|" "$DIR/live/usr/sbin/lazaro-instalar" | grep -qx 2 && grep -A3 "s|^Exec=lazaro-espacio|" "$DIR/repo/herramientas.sh" | grep -q "lazaro-espacio-aviso.desktop"'
 es "el paquete lleva el menú y el aviso" 'grep -q "lazaro-espacio.desktop" "$DIR/repo/herramientas.sh" && grep -q "lazaro-espacio-aviso.desktop" "$DIR/repo/herramientas.sh"'
 es "el instalador lo copia, con su aviso" 'grep -q "install -Dm755 /usr/sbin/lazaro-espacio" "$DIR/live/usr/sbin/lazaro-instalar" && grep -q "etc/xdg/autostart/lazaro-espacio.desktop" "$DIR/live/usr/sbin/lazaro-instalar"'
 es "los equipos instalados reciben el aviso (instalar y actualizar el paquete)" \

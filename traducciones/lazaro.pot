@@ -598,6 +598,10 @@ msgstr ""
 msgid "Copias antiguas de los registros. Los que se usan para pedir ayuda no se tocan."
 msgstr ""
 
+#: live/usr/sbin/lazaro-espacio
+msgid "Tu disco está casi lleno"
+msgstr ""
+
 #: live/usr/sbin/lazaro-espacio live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf
 msgid "Liberar espacio"
 msgstr ""
@@ -619,7 +623,7 @@ msgid "Partes que quedaron de programas de Flathub que ya no están. Cuánto lib
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
-msgid "Tu disco está casi lleno"
+msgid "El disco de tus archivos (%s) está casi lleno"
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
@@ -683,7 +687,7 @@ msgid "Marca lo que quieres limpiar."
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
-msgid "Se liberarán al menos %s."
+msgid "Cuánto se libera se sabe al terminar."
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
@@ -703,6 +707,10 @@ msgid "Los %d archivos más grandes de tu carpeta personal. Lázaro no los borra
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
+msgid "No se encontró un explorador de archivos para abrir la carpeta."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
 msgid "Búsqueda cancelada."
 msgstr ""
 
@@ -715,11 +723,23 @@ msgid "Abrir carpeta"
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
+msgid "Espera a que termine de limpiar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Cerrar ahora podría dejar la limpieza a medias."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
 msgid "Borrando registros viejos…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
 msgid "Tus archivos (%s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Se liberarán al menos %s."
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
