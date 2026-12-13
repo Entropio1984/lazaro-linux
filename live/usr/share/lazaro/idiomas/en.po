@@ -2104,3 +2104,9 @@ msgstr "system"
 
 msgid "Mira cuánto disco te queda y limpia lo que sobra (papelera, cachés, restos de programas) sin tocar tus documentos. También muestra tus archivos más grandes."
 msgstr "See how much disk you have left and clean what is left over (trash, caches, program leftovers) without touching your documents. It also shows your largest files."
+
+msgid "%s: %d cosas no se pudieron borrar."
+msgstr "%s: %d items could not be deleted."
+
+msgid "No se pudo terminar de limpiar."
+msgstr "The cleanup could not finish."

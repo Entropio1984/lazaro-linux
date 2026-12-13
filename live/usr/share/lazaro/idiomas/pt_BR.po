@@ -2104,3 +2104,9 @@ msgstr "do sistema"
 
 msgid "Mira cuánto disco te queda y limpia lo que sobra (papelera, cachés, restos de programas) sin tocar tus documentos. También muestra tus archivos más grandes."
 msgstr "Veja quanto disco resta e limpe o que sobra (lixeira, caches, restos de programas) sem mexer nos seus documentos. Também mostra seus maiores arquivos."
+
+msgid "%s: %d cosas no se pudieron borrar."
+msgstr "%s: %d itens não puderam ser apagados."
+
+msgid "No se pudo terminar de limpiar."
+msgstr "Não foi possível terminar a limpeza."

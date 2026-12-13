@@ -95,7 +95,7 @@ printf '/usr/lib/firefox/firefox\0-P\0perfil\0' > "$TMP/proc/4242/cmdline"
 esp --revisar > "$TMP/revisar.txt"
 es "con Firefox abierto, la caché dice por qué no" 'grep -q "^navegadores	[0-9]*	persona	Cierra el navegador" "$TMP/revisar.txt"'
 esp --limpiar navegadores > "$TMP/limpiar.txt"
-es "con Firefox abierto no se limpia" '[ -f "$C/.cache/mozilla/firefox/perfil/cache2/b" ] && grep -q "navegador abierto" "$TMP/limpiar.txt"'
+es "con Firefox abierto no se limpia (tampoco la de Flathub)" '[ -f "$C/.cache/mozilla/firefox/perfil/cache2/b" ] && [ -f "$C/.var/app/org.mozilla.firefox/cache/c" ] && grep -q "navegador abierto" "$TMP/limpiar.txt"'
 rm -rf "$TMP/proc/4242"
 mkdir -p "$TMP/proc/4243"
 printf '/usr/bin/bwrap\0--args\0flatpak\0run\0org.mozilla.firefox\0' > "$TMP/proc/4243/cmdline"
@@ -114,6 +114,23 @@ es "un enlace se borra a él, no a lo que apunta" '[ -f "$TMP/afuera/no-borrar" 
 es "caché de los navegadores vacía" '[ ! -e "$C/.cache/mozilla/firefox" ] && [ ! -e "$C/.var/app/org.mozilla.firefox/cache/c" ]'
 es "el perfil del navegador queda" '[ -f "$C/.mozilla/firefox/perfil/places.sqlite" ]'
 es "los documentos quedan" '[ -f "$C/Documentos/carta.odt" ] && [ -f "$C/Videos/boda.mp4" ] && [ -f "$C/Descargas/lazaro.iso" ]'
+
+# Con XDG_CACHE_HOME y XDG_DATA_HOME en otro lugar, se usan esos.
+X="$TMP/xdg"
+mb "$X/cache/thumbnails/x.png" 1
+mb "$X/datos/Trash/files/y" 1
+XDG_CACHE_HOME="$X/cache" XDG_DATA_HOME="$X/datos" esp --limpiar papelera miniaturas > /dev/null
+es "respeta XDG_CACHE_HOME y XDG_DATA_HOME" '[ ! -e "$X/cache/thumbnails/x.png" ] && [ ! -e "$X/datos/Trash/files/y" ]'
+# Lo que no se pudo borrar se avisa (no como administrador: root borra todo).
+if [ "$(id -u)" != 0 ]; then
+	mkdir -p "$C/.cache/thumbnails/fija"
+	echo x > "$C/.cache/thumbnails/fija/z"
+	chmod 555 "$C/.cache/thumbnails/fija"
+	esp --limpiar miniaturas > "$TMP/fallas.txt"
+	chmod 755 "$C/.cache/thumbnails/fija"
+	es "lo que no se pudo borrar se avisa" 'grep -q "no se pudieron borrar" "$TMP/fallas.txt"'
+	rm -rf "$C/.cache/thumbnails/fija"
+fi
 
 # 5. La parte de administrador.
 if [ "$(id -u)" != 0 ]; then

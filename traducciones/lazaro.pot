@@ -667,6 +667,10 @@ msgid "Buscar de nuevo"
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
+msgid "%s: %d cosas no se pudieron borrar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
 msgid "Quitando componentes de Flatpak sin uso…"
 msgstr ""
 
@@ -732,6 +736,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
 msgid "%s libres de %s (%s %% usado)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "No se pudo terminar de limpiar."
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
