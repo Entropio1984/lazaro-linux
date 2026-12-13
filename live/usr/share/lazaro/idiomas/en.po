@@ -2110,3 +2110,21 @@ msgstr "%s: %d items could not be deleted."
 
 msgid "No se pudo terminar de limpiar."
 msgstr "The cleanup could not finish."
+
+msgid "El disco de tus archivos (%s) está casi lleno"
+msgstr "The disk with your files (%s) is almost full"
+
+msgid "Cuánto se libera se sabe al terminar."
+msgstr "How much is freed is known when it finishes."
+
+msgid "No se encontró un explorador de archivos para abrir la carpeta."
+msgstr "No file manager was found to open the folder."
+
+msgid "Espera a que termine de limpiar."
+msgstr "Wait until the cleanup finishes."
+
+msgid "Cerrar ahora podría dejar la limpieza a medias."
+msgstr "Closing now could leave the cleanup half done."
+
+msgid "Otro programa de Lázaro está instalando: prueba más tarde."
+msgstr "Another Lázaro program is installing: try again later."

@@ -47,6 +47,7 @@
 # las capturas del manual), LAZARO_ESPACIO_ESPERA (segundos que --aviso
 # espera a que abra el escritorio).
 
+import glob
 import os
 import re
 import shlex
@@ -90,11 +91,13 @@ DEL_SISTEMA = ("flatpak", "paquetes", "registros")
 # abiertos) y sus carpetas de caché dentro de la carpeta personal. Solo
 # caché: los marcadores, contraseñas e historial no están ahí.
 NAVEGADORES = {"firefox", "firefox-esr", "firefox-bin", "chromium", "chromium-browser", "chrome",
-               "google-chrome", "brave", "brave-browser", "epiphany", "falkon", "badwolf"}
+               "google-chrome", "brave", "brave-browser", "epiphany", "falkon", "badwolf",
+               "librewolf", "librewolf-bin", "netsurf", "netsurf-gtk3", "netsurf-gtk"}
 NAVEGADORES_FLATPAK = ("org.mozilla.firefox", "com.google.Chrome", "com.brave.Browser",
                        "org.chromium.Chromium", "io.gitlab.librewolf-community")
 CACHES_NAVEGADOR = [".cache/mozilla", ".cache/chromium", ".cache/google-chrome",
-                    ".cache/BraveSoftware", ".cache/epiphany", ".cache/falkon"] + \
+                    ".cache/BraveSoftware", ".cache/epiphany", ".cache/falkon", ".cache/librewolf",
+                    ".cache/netsurf"] + \
     [".var/app/%s/cache" % a for a in NAVEGADORES_FLATPAK]
 
 # Registros viejos: los que ya rotó logrotate (o un programa) y nadie
@@ -144,6 +147,10 @@ def ocupa(ruta, cancelar=None):
     total = 0
     pila = [ruta]
     disp = st.st_dev
+    # Un archivo con varios enlaces duros ocupa el disco una sola vez, y
+    # solo se libera si todos sus enlaces están aquí: se cuenta cuando se
+    # vio el último.
+    vistos = {}
     while pila:
         if cancelar and cancelar.is_set():
             break
@@ -155,6 +162,11 @@ def ocupa(ruta, cancelar=None):
                         s = e.stat(follow_symlinks=False)
                     except OSError:
                         continue
+                    if s.st_nlink > 1 and not stat.S_ISDIR(s.st_mode):
+                        clave = (s.st_dev, s.st_ino)
+                        vistos[clave] = vistos.get(clave, 0) + 1
+                        if vistos[clave] != s.st_nlink:
+                            continue
                     total += s.st_blocks * 512
                     if stat.S_ISDIR(s.st_mode) and s.st_dev == disp:
                         pila.append(e.path)
@@ -249,6 +261,19 @@ def navegadores_abiertos():
         for app in NAVEGADORES_FLATPAK:
             if "flatpak" in linea and app in linea:
                 abiertos.add(app)
+    # Flatpak deja una carpeta por cada programa abierto, con su nombre en
+    # "info" (bwrap no siempre muestra el nombre en cmdline).
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    if os.path.isabs(runtime):
+        for info in glob.glob(os.path.join(runtime, ".flatpak", "*", "info")):
+            try:
+                with open(info, encoding="utf-8", errors="replace") as f:
+                    texto = f.read()
+            except OSError:
+                continue
+            m = re.search(r"^name=(\S+)", texto, re.M)
+            if m and m.group(1) in NAVEGADORES_FLATPAK:
+                abiertos.add(m.group(1))
     return abiertos
 
 
@@ -320,6 +345,8 @@ def revisar():
                 None, sistema=True)
     c = cache_apk()
     n = ocupa(c) if c else 0
+    # "apk cache purge" la vacía entera (clean solo quita lo que ya no
+    # está instalado): lo que se mide es lo que se libera.
     agregar("paquetes", _("Caché de paquetes del sistema"),
             _("Copias de los programas que ya se instalaron."), n, sistema=True)
     agregar("registros", _("Registros viejos del sistema"),
@@ -347,7 +374,10 @@ def vaciar(carpeta):
     for e in entradas:
         try:
             if e.is_dir(follow_symlinks=False):
-                shutil.rmtree(e.path, onerror=lambda *a: fallas.append(a[1]))
+                if sys.version_info >= (3, 12):
+                    shutil.rmtree(e.path, onexc=lambda *a: fallas.append(a[1]))
+                else:
+                    shutil.rmtree(e.path, onerror=lambda *a: fallas.append(a[1]))
             else:
                 os.unlink(e.path)
         except OSError:
@@ -400,13 +430,27 @@ def paso(texto):
     registrar("# " + texto)
 
 
+ESPERA_CANDADO = int(os.environ.get("LAZARO_ESPACIO_ESPERA_CANDADO") or 900)
+
+
 def con_candado(orden):
     """apk o flatpak con el candado de Lázaro: si otro programa de Lázaro
-    está instalando, se espera el turno."""
+    está instalando, se espera el turno (como mucho 15 minutos; si no, se
+    deja para otra vez)."""
+    candado = None
     try:
         import fcntl
         candado = open(CANDADO_APK, "w")
-        fcntl.flock(candado, fcntl.LOCK_EX)
+        fin = time.time() + ESPERA_CANDADO
+        while True:
+            try:
+                fcntl.flock(candado, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() >= fin:
+                    candado.close()
+                    return 1, _("Otro programa de Lázaro está instalando: prueba más tarde.")
+                time.sleep(2)
     except (OSError, ImportError):
         candado = None
     try:
@@ -423,7 +467,7 @@ def raiz_limpiar(categorias):
         if c == "paquetes":
             paso(_("Limpiando la caché de paquetes…"))
             if cache_apk():
-                r, sal = con_candado(["apk", "cache", "clean"])
+                r, sal = con_candado(["apk", "cache", "purge"])
                 registrar(sal.strip())
                 rc = rc or r
         elif c == "flatpak":
@@ -434,12 +478,24 @@ def raiz_limpiar(categorias):
                 rc = rc or r
         elif c == "registros":
             paso(_("Borrando registros viejos…"))
-            for ruta in registros_viejos():
-                try:
-                    os.unlink(ruta)
-                    registrar("borrado " + ruta)
-                except OSError as e:
-                    registrar("no se pudo borrar %s: %s" % (ruta, e))
+            # Con fwalk y dir_fd: cada archivo se borra en la carpeta que se
+            # recorrió, aunque alguien cambie una carpeta de /var/log por un
+            # enlace en el medio (fwalk no sigue enlaces).
+            base = en_sistema("/var/log")
+            for d, _c, archivos, dfd in os.fwalk(base):
+                for a in archivos:
+                    if not REGISTRO_VIEJO.fullmatch(a):
+                        continue
+                    ruta = os.path.join(d, a)
+                    try:
+                        if not stat.S_ISREG(os.stat(a, dir_fd=dfd, follow_symlinks=False).st_mode):
+                            continue
+                        os.unlink(a, dir_fd=dfd)
+                        registrar("borrado " + ruta)
+                    except FileNotFoundError:
+                        pass
+                    except OSError as e:
+                        registrar("no se pudo borrar %s: %s" % (ruta, e))
     registrar("liberado: %s" % tamano(max(0, libre_total() - antes)))
     return rc
 
@@ -527,13 +583,11 @@ def abrir_carpeta(carpeta):
 # --- Aviso al iniciar sesión ----------------------------------------------
 
 def config_persona(nombre):
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(casa(), ".config")
-    return os.path.join(base, "lazaro", nombre)
+    return os.path.join(xdg("XDG_CONFIG_HOME", ".config"), "lazaro", nombre)
 
 
 def marca_aviso():
-    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(casa(), ".cache")
-    return os.path.join(base, "lazaro", "espacio-aviso")
+    return os.path.join(xdg("XDG_CACHE_HOME", ".cache"), "lazaro", "espacio-aviso")
 
 
 def hace_falta_aviso():
@@ -548,7 +602,7 @@ def hace_falta_aviso():
     except OSError:
         pass
     llenos = [d for d in uso_disco() if d["pct"] > AVISO]
-    return llenos[0] if llenos else None
+    return max(llenos, key=lambda d: d["pct"]) if llenos else None
 
 
 def escribir(ruta, texto):
@@ -564,12 +618,17 @@ def aviso():
     disco = hace_falta_aviso()
     if not disco:
         return 0
-    escribir(marca_aviso(), time.strftime("%F") + "\n")
     import gi
     gi.require_version("Gtk", "3.0")
     from gi.repository import Gtk
+    # Sin pantalla no se avisa, y tampoco se marca el día como avisado.
+    if not Gtk.init_check(sys.argv)[0]:
+        return 0
+    escribir(marca_aviso(), time.strftime("%F") + "\n")
+    titulo = _("Tu disco está casi lleno") if disco["ruta"] == "/" else \
+        _("El disco de tus archivos (%s) está casi lleno") % disco["ruta"]
     d = Gtk.MessageDialog(message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.NONE,
-                          text=_("Tu disco está casi lleno"))
+                          text=titulo)
     d.set_title(_("Liberar espacio"))
     d.set_position(Gtk.WindowPosition.CENTER)
     d.set_icon_name("drive-harddisk")
@@ -617,7 +676,10 @@ def ventana_principal():
     gi.require_version("GdkPixbuf", "2.0")
     from gi.repository import GdkPixbuf, Gio, GLib, Gtk, Pango
 
-    estado = {"trabajando": False, "cancelar": None, "filas": {}}
+    # revision: número de la última revisión pedida (una vieja que termina
+    # tarde no pisa la nueva); desmarcadas: lo que la persona desmarcó, que
+    # sigue desmarcado al revisar de nuevo.
+    estado = {"trabajando": False, "cancelar": None, "filas": {}, "revision": 0, "desmarcadas": set()}
 
     def etiqueta(texto, clases=(), **props):
         e = Gtk.Label(label=texto, xalign=0, wrap=True, **props)
@@ -734,16 +796,25 @@ def ventana_principal():
             elegidas = seleccion()
             suma = sum(estado["filas"][c][1]["bytes"] or 0 for c in elegidas)
             sistema = any(estado["filas"][c][1]["sistema"] for c in elegidas)
+            for c, (casilla, _x) in estado["filas"].items():
+                if casilla.get_sensitive():
+                    (estado["desmarcadas"].discard if casilla.get_active() else estado["desmarcadas"].add)(c)
             if not elegidas:
                 resumen.set_text(_("Marca lo que quieres limpiar."))
             else:
-                t = _("Se liberarán al menos %s.") % tamano(suma)
+                if suma:
+                    t = _("Se liberarán al menos %s.") % tamano(suma)
+                else:
+                    # Solo Flatpak, que no se puede medir antes.
+                    t = _("Cuánto se libera se sabe al terminar.")
                 if sistema:
                     t += " " + _("Para lo del sistema se pide la contraseña.")
                 resumen.set_text(t)
             b_limpiar.set_sensitive(bool(elegidas) and not estado["trabajando"])
 
-        def mostrar_categorias(categorias):
+        def mostrar_categorias(categorias, revision):
+            if revision != estado["revision"]:
+                return False
             giro.stop()
             limpiar_caja(lista)
             estado["filas"] = {}
@@ -753,7 +824,7 @@ def ventana_principal():
                 marco = Gtk.Frame()
                 fila = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, margin=10)
                 casilla = Gtk.CheckButton()
-                casilla.set_active(not cat["motivo"])
+                casilla.set_active(not cat["motivo"] and cat["clave"] not in estado["desmarcadas"])
                 casilla.set_sensitive(not cat["motivo"])
                 casilla.connect("toggled", actualizar_resumen)
                 fila.pack_start(casilla, False, False, 0)
@@ -772,7 +843,8 @@ def ventana_principal():
                 ev = Gtk.EventBox()
                 ev.add(marco)
                 ev.connect("button-release-event",
-                           lambda _w, _e, c=casilla: c.set_active(not c.get_active()) if c.get_sensitive() else None)
+                           lambda _w, e, c=casilla: c.set_active(not c.get_active())
+                           if c.get_sensitive() and e.button == 1 else None)
                 lista.pack_start(ev, False, False, 0)
                 estado["filas"][cat["clave"]] = (casilla, cat)
             lista.show_all()
@@ -784,7 +856,9 @@ def ventana_principal():
             giro.start()
             b_limpiar.set_sensitive(False)
             resumen.set_text(_("Calculando cuánto se puede liberar…"))
-            threading.Thread(target=lambda: GLib.idle_add(mostrar_categorias, revisar()), daemon=True).start()
+            estado["revision"] += 1
+            r = estado["revision"]
+            threading.Thread(target=lambda: GLib.idle_add(mostrar_categorias, revisar(), r), daemon=True).start()
 
         def aviso(texto, tipo=Gtk.MessageType.INFO, secundario=""):
             d = Gtk.MessageDialog(transient_for=v, modal=True, message_type=tipo,
@@ -817,10 +891,17 @@ def ventana_principal():
                 try:
                     avisos = limpiar_persona(persona)
                     if sistema:
+                        # Línea a línea: cada "# paso" se muestra en cuanto
+                        # llega (la contraseña ya se escribió).
                         try:
-                            p = subprocess.run(orden_raiz(["limpiar"] + sistema), capture_output=True,
-                                               text=True, timeout=3600, stdin=subprocess.DEVNULL)
-                            rc, sal = p.returncode, p.stdout + p.stderr
+                            p = subprocess.Popen(orden_raiz(["limpiar"] + sistema), stdout=subprocess.PIPE,
+                                                 stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL)
+                            for linea in p.stdout:
+                                if linea.startswith("# "):
+                                    GLib.idle_add(resumen.set_text, linea[2:].strip())
+                                else:
+                                    sal += linea
+                            rc = p.wait()
                         except (OSError, subprocess.SubprocessError) as e:
                             rc, sal = 1, str(e)
                 except Exception as e:  # noqa: BLE001 (un error raro no deja la ventana trabada)
@@ -886,6 +967,11 @@ def ventana_principal():
                 GLib.idle_add(mostrar_grandes, r, cancelar.is_set())
             threading.Thread(target=trabajo, daemon=True).start()
 
+        def abrir_o_avisar(carpeta):
+            if not abrir_carpeta(carpeta):
+                aviso(_("No se encontró un explorador de archivos para abrir la carpeta."),
+                      Gtk.MessageType.WARNING, carpeta)
+
         def mostrar_grandes(archivos, cancelado):
             giro_g.stop()
             b_buscar.set_sensitive(True)
@@ -904,12 +990,13 @@ def ventana_principal():
                 nombre.set_markup("<b>%s</b>" % GLib.markup_escape_text(os.path.basename(ruta)))
                 t.pack_start(nombre, False, False, 0)
                 carpeta = os.path.dirname(ruta)
-                lugar = "~" + carpeta[len(base):] if carpeta.startswith(base) else carpeta
+                rel = os.path.relpath(carpeta, base)
+                lugar = carpeta if rel.startswith("..") else "~" if rel == "." else "~/" + rel
                 d = Gtk.Label(label=lugar, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE)
                 d.get_style_context().add_class("dim-label")
                 t.pack_start(d, False, False, 0)
                 fila.pack_start(t, True, True, 0)
-                b = boton(_("Abrir carpeta"), False, abrir_carpeta, carpeta)
+                b = boton(_("Abrir carpeta"), False, abrir_o_avisar, carpeta)
                 fila.pack_end(b, False, False, 0)
                 fila.pack_end(Gtk.Label(label=tamano(n)), False, False, 0)
                 lista_g.pack_start(fila, False, False, 0)
@@ -918,6 +1005,8 @@ def ventana_principal():
 
         def cerrar():
             if estado["trabajando"]:
+                aviso(_("Espera a que termine de limpiar."), Gtk.MessageType.INFO,
+                      _("Cerrar ahora podría dejar la limpieza a medias."))
                 return True
             if estado["cancelar"]:
                 estado["cancelar"].set()
@@ -929,7 +1018,11 @@ def ventana_principal():
         def al_volver(*_a):
             # La persona cerró el navegador y volvió a esta ventana: la
             # caché de los navegadores ya se puede marcar.
-            if not estado["trabajando"] and any(c["motivo"] for _x, c in estado["filas"].values()):
+            if estado["trabajando"] or not any(c["motivo"] for _x, c in estado["filas"].values()):
+                return False
+            # Solo si de verdad ya no hay navegador abierto (mirar /proc es
+            # instantáneo); si no, cada vuelta a la ventana revisaría todo.
+            if not navegadores_abiertos():
                 revisar_de_nuevo()
             return False
         v.connect("focus-in-event", al_volver)

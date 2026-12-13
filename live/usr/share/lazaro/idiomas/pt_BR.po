@@ -2110,3 +2110,21 @@ msgstr "%s: %d itens não puderam ser apagados."
 
 msgid "No se pudo terminar de limpiar."
 msgstr "Não foi possível terminar a limpeza."
+
+msgid "El disco de tus archivos (%s) está casi lleno"
+msgstr "O disco dos seus arquivos (%s) está quase cheio"
+
+msgid "Cuánto se libera se sabe al terminar."
+msgstr "Quanto é liberado se sabe ao terminar."
+
+msgid "No se encontró un explorador de archivos para abrir la carpeta."
+msgstr "Não foi encontrado um gerenciador de arquivos para abrir a pasta."
+
+msgid "Espera a que termine de limpiar."
+msgstr "Espere a limpeza terminar."
+
+msgid "Cerrar ahora podría dejar la limpieza a medias."
+msgstr "Fechar agora poderia deixar a limpeza pela metade."
+
+msgid "Otro programa de Lázaro está instalando: prueba más tarde."
+msgstr "Outro programa do Lázaro está instalando: tente mais tarde."
