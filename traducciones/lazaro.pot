@@ -663,6 +663,10 @@ msgid "Calculando cuánto se puede liberar…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
+msgid "Limpiando…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
 msgid "Buscando… En un disco viejo puede tardar unos minutos."
 msgstr ""
 
@@ -692,10 +696,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
 msgid "Cuánto se libera se sabe al terminar."
-msgstr ""
-
-#: live/usr/sbin/lazaro-espacio
-msgid "Limpiando…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
