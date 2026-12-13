@@ -751,6 +751,10 @@ msgid "No hay nada que limpiar: todo está en orden."
 msgstr ""
 
 #: live/usr/sbin/lazaro-espacio
+msgid "Otro programa de Lázaro está instalando: prueba más tarde."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
 msgid "Algo del sistema no se pudo limpiar."
 msgstr ""
 

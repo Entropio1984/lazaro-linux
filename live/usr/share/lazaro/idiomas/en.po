@@ -2125,3 +2125,6 @@ msgstr "Wait until the cleanup finishes."
 
 msgid "Cerrar ahora podría dejar la limpieza a medias."
 msgstr "Closing now could leave the cleanup half done."
+
+msgid "Otro programa de Lázaro está instalando: prueba más tarde."
+msgstr "Another Lázaro program is installing: try again later."

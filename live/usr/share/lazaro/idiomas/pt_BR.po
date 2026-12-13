@@ -2125,3 +2125,6 @@ msgstr "Espere a limpeza terminar."
 
 msgid "Cerrar ahora podría dejar la limpieza a medias."
 msgstr "Fechar agora poderia deixar a limpeza pela metade."
+
+msgid "Otro programa de Lázaro está instalando: prueba más tarde."
+msgstr "Outro programa do Lázaro está instalando: tente mais tarde."

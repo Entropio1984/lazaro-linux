@@ -94,6 +94,10 @@ mb "$C/.cache/thumbnails/duro" 2
 ln "$C/.cache/thumbnails/duro" "$C/.cache/thumbnails/duro2"
 es "enlaces duros: se cuentan una vez" 'entre "$(esp --revisar | awk -F"\t" "\$1 == \"miniaturas\" { print \$2 }")" 4000000 4400000'
 rm -f "$C/.cache/thumbnails/duro" "$C/.cache/thumbnails/duro2"
+mb "$C/.cache/thumbnails/afuera" 2
+ln "$C/.cache/thumbnails/afuera" "$C/Documentos/copia-con-enlace"
+es "enlace duro fuera de la caché: no se cuenta (no se liberaría)" 'entre "$(esp --revisar | awk -F"\t" "\$1 == \"miniaturas\" { print \$2 }")" 2000000 2400000'
+rm -f "$C/.cache/thumbnails/afuera" "$C/Documentos/copia-con-enlace"
 
 # 3. Un navegador abierto: su caché no se toca.
 mkdir -p "$TMP/proc/4242"
@@ -168,6 +172,15 @@ es "--raiz con un idioma raro sigue en español y no rompe" '[ "$rc" = 0 ]'
 es "registros rotados borrados" '[ ! -e "$S/var/log/messages.0" ] && [ ! -e "$S/var/log/rc.log.1.gz" ]'
 es "registros activos y los .old del diagnóstico quedan" '[ -f "$S/var/log/messages" ] && [ -f "$S/var/log/lazaro-instalar.log" ] && [ -f "$S/var/log/lightdm/lightdm.log.old" ] && [ -f "$S/var/log/lightdm/x-0.log.old" ]'
 es "queda escrito en el registro" 'grep -q "borrado .*messages.0" "$TMP/espacio.log"'
+# Otro programa tiene el candado de apk: no se espera para siempre.
+if command -v flock > /dev/null 2>&1 && [ -w /run ]; then
+	flock /run/lazaro-apk.lock sleep 8 &
+	sleep 1
+	rc=0
+	LAZARO_ESPACIO_ESPERA_CANDADO=2 raiz limpiar paquetes > "$TMP/candado.txt" 2>&1 || rc=$?
+	es "con el candado ocupado se rinde y avisa" '[ "$rc" != 0 ] && ! grep -q "cache purge" "$TMP/apk.txt" 2>/dev/null'
+	wait
+fi
 raiz limpiar flatpak paquetes > "$TMP/raiz.txt" 2>&1
 es "paquetes: apk cache purge (vacía lo que se midió)" 'grep -qx "cache purge" "$TMP/apk.txt"'
 es "flatpak: solo lo que no se usa, del sistema" 'grep -qx "uninstall --system --unused -y --noninteractive" "$TMP/flatpak.txt"'

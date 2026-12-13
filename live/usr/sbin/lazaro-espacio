@@ -147,8 +147,10 @@ def ocupa(ruta, cancelar=None):
     total = 0
     pila = [ruta]
     disp = st.st_dev
-    # Un archivo con varios enlaces duros ocupa el disco una sola vez.
-    vistos = set()
+    # Un archivo con varios enlaces duros ocupa el disco una sola vez, y
+    # solo se libera si todos sus enlaces están aquí: se cuenta cuando se
+    # vio el último.
+    vistos = {}
     while pila:
         if cancelar and cancelar.is_set():
             break
@@ -161,9 +163,10 @@ def ocupa(ruta, cancelar=None):
                     except OSError:
                         continue
                     if s.st_nlink > 1 and not stat.S_ISDIR(s.st_mode):
-                        if (s.st_dev, s.st_ino) in vistos:
+                        clave = (s.st_dev, s.st_ino)
+                        vistos[clave] = vistos.get(clave, 0) + 1
+                        if vistos[clave] != s.st_nlink:
                             continue
-                        vistos.add((s.st_dev, s.st_ino))
                     total += s.st_blocks * 512
                     if stat.S_ISDIR(s.st_mode) and s.st_dev == disp:
                         pila.append(e.path)
@@ -427,13 +430,27 @@ def paso(texto):
     registrar("# " + texto)
 
 
+ESPERA_CANDADO = int(os.environ.get("LAZARO_ESPACIO_ESPERA_CANDADO") or 900)
+
+
 def con_candado(orden):
     """apk o flatpak con el candado de Lázaro: si otro programa de Lázaro
-    está instalando, se espera el turno."""
+    está instalando, se espera el turno (como mucho 15 minutos; si no, se
+    deja para otra vez)."""
+    candado = None
     try:
         import fcntl
         candado = open(CANDADO_APK, "w")
-        fcntl.flock(candado, fcntl.LOCK_EX)
+        fin = time.time() + ESPERA_CANDADO
+        while True:
+            try:
+                fcntl.flock(candado, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() >= fin:
+                    candado.close()
+                    return 1, _("Otro programa de Lázaro está instalando: prueba más tarde.")
+                time.sleep(2)
     except (OSError, ImportError):
         candado = None
     try:
