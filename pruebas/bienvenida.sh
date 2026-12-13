@@ -30,7 +30,8 @@ mkdir -p "$TMP/bin" "$TMP/vacio"
 for p in python3 sh; do ln -s "$(command -v "$p")" "$TMP/vacio/$p"; done
 falsos="lazaro-abrir-instalador lazaro-manual alpine-update-root.sh lazaro-actualizador lazaro-controladores
 	lazaro-afinador lazaro-kernel lazaro-diagnostico lazaro-flatpak lazaro-nubes zenity xdg-open
-	gtk-pipe-viewer mpv resolucion-modo-seguro lazaro-espejo lazaro-impresoras"
+	gtk-pipe-viewer mpv resolucion-modo-seguro lazaro-espejo lazaro-impresoras
+	lazaro-espacio"
 for p in $falsos; do printf '#!/bin/sh\n' > "$TMP/bin/$p"; chmod +x "$TMP/bin/$p"; done
 
 correr() { # DONDE PATH ORDEN

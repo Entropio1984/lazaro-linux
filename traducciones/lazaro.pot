@@ -35,11 +35,11 @@ msgstr ""
 msgid "Solo actualizar"
 msgstr ""
 
-#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-espejo live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes
+#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-espejo live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes
 msgid "Cerrar"
 msgstr ""
 
-#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-impresoras
+#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-impresoras
 msgid "Escribe tu contraseña en la ventana que aparece…"
 msgstr ""
 
@@ -333,7 +333,7 @@ msgstr ""
 msgid "No se pudo abrir: %s"
 msgstr ""
 
-#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto
+#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto
 msgid "Cancelar"
 msgstr ""
 
@@ -556,6 +556,194 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-diagnostico
 msgid "Estás en la sesión live: copia el archivo a otro USB o envíalo antes de apagar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Papelera"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Lo que ya borraste y quedó en la papelera."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Miniaturas de fotos y videos"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Las imágenes pequeñas que guarda el explorador de archivos. Se vuelven a crear solas."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Caché de los navegadores"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Copias de páginas que ya visitaste. No borra marcadores, contraseñas ni el historial."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Caché de paquetes del sistema"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Copias de los programas que ya se instalaron."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Registros viejos del sistema"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Copias antiguas de los registros. Los que se usan para pedir ayuda no se tocan."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf
+msgid "Liberar espacio"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "No volver a avisar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Ahora no"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Componentes de Flatpak sin uso"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Partes que quedaron de programas de Flathub que ya no están. Cuánto libera se sabe al terminar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Tu disco está casi lleno"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Quedan %s libres (%s %% usado). Con el disco lleno fallan las actualizaciones y algunos programas. «Liberar espacio» limpia lo que sobra sin tocar tus documentos."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Limpiar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Archivos grandes"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-impresoras
+msgid "Buscar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Cierra el navegador para limpiar esto."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "La caché de los navegadores no se limpió: hay un navegador abierto."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Limpiando la caché de paquetes…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Recupera lugar en el disco sin tocar tus documentos."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Calculando cuánto se puede liberar…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Buscando… En un disco viejo puede tardar unos minutos."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-impresoras
+msgid "Buscar de nuevo"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "%s: %d cosas no se pudieron borrar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Quitando componentes de Flatpak sin uso…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Sistema"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Marca lo que quieres limpiar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Se liberarán al menos %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Limpiando…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Lo del sistema no se limpió: no se escribió la contraseña."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Se liberaron %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Los %d archivos más grandes de tu carpeta personal. Lázaro no los borra: abre su carpeta, revísalos y borra tú lo que ya no necesites (por ejemplo, videos o descargas viejas)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Búsqueda cancelada."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "No se encontraron archivos."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Abrir carpeta"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Borrando registros viejos…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Tus archivos (%s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Para lo del sistema se pide la contraseña."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "No hay nada que limpiar: todo está en orden."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "Algo del sistema no se pudo limpiar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "%s libres de %s (%s %% usado)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "No se pudo terminar de limpiar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-espacio
+msgid "del sistema"
 msgstr ""
 
 #: live/usr/sbin/lazaro-espejo live/usr/share/lazaro/bienvenida/funciones/16-espejo.conf
@@ -1068,10 +1256,6 @@ msgid "¿Dónde veo el modelo de mi impresora?"
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
-msgid "Buscar de nuevo"
-msgstr ""
-
-#: live/usr/sbin/lazaro-impresoras
 msgid "Por cable USB"
 msgstr ""
 
@@ -1149,10 +1333,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
 msgid "Modelo, por ejemplo: L3250 o DeskJet 2130"
-msgstr ""
-
-#: live/usr/sbin/lazaro-impresoras
-msgid "Buscar"
 msgstr ""
 
 #: live/usr/sbin/lazaro-impresoras
@@ -1937,7 +2117,7 @@ msgstr ""
 msgid "Ver el hardware"
 msgstr ""
 
-#: live/usr/share/lazaro/bienvenida/funciones/30-hardware.conf live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf
+#: live/usr/share/lazaro/bienvenida/funciones/30-hardware.conf live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf
 msgid "Tu equipo"
 msgstr ""
 
@@ -1947,6 +2127,10 @@ msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/30-hardware.conf
 msgid "Muestra qué tiene este equipo: procesador, memoria, discos, tarjeta de video, red y sonido."
+msgstr ""
+
+#: live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf
+msgid "Mira cuánto disco te queda y limpia lo que sobra (papelera, cachés, restos de programas) sin tocar tus documentos. También muestra tus archivos más grandes."
 msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf

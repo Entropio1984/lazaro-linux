@@ -36,7 +36,8 @@ Programas & La tienda de aplicaciones, Aplicaciones de Flathub (activar
   sección~\ref{sec:flathub-bienvenida}), Lázaro Nubes (Google Drive,
   OneDrive y Dropbox, sección~\ref{sec:nubes}) y YouTube ligero
   (capítulos~\ref{cap:13-programas} y~\ref{cap:10-multimedia}). \\
-Tu equipo & Ver el hardware, el Afinador, el Kernel Lázaro y, con
+Tu equipo & Ver el hardware, Liberar espacio
+  (sección~\ref{sec:espacio}), el Afinador, el Kernel Lázaro y, con
   tarjetas NVIDIA antiguas, la resolución del modo seguro. \\
 Ayuda & El Diagnóstico, contar un problema y la página del proyecto
   (capítulo~\ref{cap:17-pedir-ayuda}). \\
@@ -203,6 +204,47 @@ cambia el servidor: la versión de Alpine y el repositorio de Lázaro
 quedan como estaban. Si el espejo nuevo falla, vuelve solo al anterior.
 Desde la terminal: \texttt{lazaro-espejo -{}-medir} para ver la lista y
 \texttt{doas lazaro-espejo -{}-mejor} para usar el más rápido.
+
+\section{Liberar espacio}\label{sec:espacio}
+
+Con el disco lleno fallan las actualizaciones y a veces ni abre la
+pantalla de inicio. \menu{Liberar espacio}, en la Bienvenida
+(\emph{Tu equipo}) y en el menú de aplicaciones, muestra cuánto disco
+queda y limpia lo que sobra \textbf{sin tocar tus documentos}. La barra
+se pone amarilla pasado el 85\,\% y roja pasado el 95\,\%.
+
+\captura{espacio}{Liberar espacio: lo que se puede limpiar}
+
+\begin{enumerate}
+  \item En \menu{Limpiar}, mira cuánto libera cada cosa y desmarca lo
+  que quieras dejar.
+  \item Pulsa \menu{Limpiar}. Si marcaste algo \emph{del sistema}, pide
+  tu contraseña.
+  \item Al terminar dice cuánto espacio se liberó.
+\end{enumerate}
+
+Qué limpia:
+\begin{itemize}
+  \item \textbf{Papelera} y \textbf{miniaturas} de fotos y videos (se
+  vuelven a crear solas).
+  \item \textbf{Caché de los navegadores}: copias de páginas ya
+  visitadas. Solo con el navegador cerrado; los marcadores, las
+  contraseñas y el historial no se tocan.
+  \item \textbf{Componentes de Flatpak sin uso}, \textbf{caché de
+  paquetes} y \textbf{registros viejos del sistema} (con contraseña). Los
+  registros que usa el Diagnóstico no se borran.
+\end{itemize}
+
+En \menu{Archivos grandes}, \menu{Buscar} muestra los 20 archivos más
+grandes de tu carpeta personal, cada uno con \menu{Abrir carpeta}. Lázaro
+no los borra: revísalos y borra tú lo que ya no necesites (videos o
+descargas viejas, por ejemplo).
+
+\captura{espacio-grandes}{Los archivos más grandes de la carpeta personal}
+
+Si el disco pasa del 90\,\%, al iniciar sesión aparece un aviso con el
+botón \menu{Liberar espacio}. Sale como mucho una vez al día y se puede
+apagar con \menu{No volver a avisar}.
 
 \section{Controladores: lo que le falta al hardware}\label{sec:controladores}
 

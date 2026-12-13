@@ -1287,6 +1287,21 @@ paso_bienvenida() { # RAIZ
 				"$1/usr/share/applications/lazaro-impresoras.desktop"
 		fi
 	fi
+	# Liberar espacio (botón de la Bienvenida y menú) y su aviso al
+	# iniciar sesión cuando el disco pasa del 90 %.
+	if [ -x /usr/sbin/lazaro-espacio ]; then
+		install -Dm755 /usr/sbin/lazaro-espacio "$1/usr/local/sbin/lazaro-espacio"
+		if [ -f "$DATOS/lazaro-espacio.desktop" ]; then
+			install -Dm644 "$DATOS/lazaro-espacio.desktop" "$1/usr/share/applications/lazaro-espacio.desktop"
+			sed -i 's|^Exec=lazaro-espacio|Exec=/usr/local/sbin/lazaro-espacio|' \
+				"$1/usr/share/applications/lazaro-espacio.desktop"
+		fi
+		if [ -f "$DATOS/lazaro-espacio-aviso.desktop" ] && [ ! -e "$1/etc/lazaro/sin-escritorio" ]; then
+			install -Dm644 "$DATOS/lazaro-espacio-aviso.desktop" "$1/etc/xdg/autostart/lazaro-espacio.desktop"
+			sed -i 's|^Exec=lazaro-espacio|Exec=/usr/local/sbin/lazaro-espacio|' \
+				"$1/etc/xdg/autostart/lazaro-espacio.desktop"
+		fi
+	fi
 	mkdir -p "$1/usr/share/lazaro"
 	rm -rf "$1/usr/share/lazaro/bienvenida"
 	cp -a "$DATOS/bienvenida" "$1/usr/share/lazaro/"

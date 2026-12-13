@@ -29,6 +29,9 @@ install -Dm644 "$S/lazaro.rsa.pub" /etc/apk/keys/lazaro.rsa.pub
 # la casilla (eso queda en su carpeta, no aquí).
 [ -e /etc/lazaro/sin-escritorio ] ||
 	install -Dm644 "$S/lazaro-bienvenida-sesion.desktop" /etc/xdg/autostart/lazaro-bienvenida.desktop
+# Aviso de disco lleno (Liberar espacio), una vez al día si pasa del 90 %.
+[ -e /etc/lazaro/sin-escritorio ] || [ ! -f "$S/lazaro-espacio-aviso.desktop" ] ||
+	install -Dm644 "$S/lazaro-espacio-aviso.desktop" /etc/xdg/autostart/lazaro-espacio.desktop
 if [ ! -e /etc/lazaro/afinador.conf ] && [ -x /usr/local/sbin/lazaro-afinador ]; then
 	/usr/local/sbin/lazaro-afinador --aplicar >/dev/null 2>&1 || true
 fi

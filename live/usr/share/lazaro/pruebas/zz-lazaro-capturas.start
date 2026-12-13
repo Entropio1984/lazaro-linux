@@ -113,6 +113,12 @@ capturas() {
 	foto impresoras 15 /usr/local/sbin/lazaro-impresoras
 	foto impresoras-agregar 20 /usr/local/sbin/lazaro-impresoras --agregar
 	foto impresoras-avanzado 15 system-config-printer
+	# Liberar espacio: lo que se puede limpiar y los archivos más grandes
+	# (no se limpia nada).
+	foto espacio 15 /usr/local/sbin/lazaro-espacio
+	printf '#!/bin/sh\nLAZARO_ESPACIO_PAGINA=grandes exec /usr/local/sbin/lazaro-espacio\n' > /tmp/lazaro-espacio-grandes
+	chmod 755 /tmp/lazaro-espacio-grandes
+	foto espacio-grandes 20 /tmp/lazaro-espacio-grandes
 	foto gestor-configuracion 10 xfce4-settings-manager
 	foto youtube-ligero 20 gtk-pipe-viewer
 	f_esc=si foto vlc 15 vlc
