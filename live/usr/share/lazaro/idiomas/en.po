@@ -2614,3 +2614,12 @@ msgstr "Format a USB drive or SD card, or write an ISO image to install a system
 
 msgid "La imagen cambió después de comprobarla: vuelve a grabarla."
 msgstr "The image changed after it was checked: write it again."
+
+msgid "No se puede leer la imagen: elígela de nuevo."
+msgstr "Can't read the image: choose it again."
+
+msgid "No se pudo leer la imagen: no se grabó nada."
+msgstr "Couldn't read the image: nothing was written."
+
+msgid "Espera a que termine."
+msgstr "Wait until it finishes."

@@ -2614,3 +2614,12 @@ msgstr "Formate um pendrive ou cartão SD, ou grave uma imagem ISO para instalar
 
 msgid "La imagen cambió después de comprobarla: vuelve a grabarla."
 msgstr "A imagem mudou depois de verificada: grave-a de novo."
+
+msgid "No se puede leer la imagen: elígela de nuevo."
+msgstr "Não é possível ler a imagem: escolha-a de novo."
+
+msgid "No se pudo leer la imagen: no se grabó nada."
+msgstr "Não foi possível ler a imagem: nada foi gravado."
+
+msgid "Espera a que termine."
+msgstr "Espere terminar."

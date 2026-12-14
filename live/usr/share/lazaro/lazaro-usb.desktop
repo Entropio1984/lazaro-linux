@@ -13,6 +13,6 @@ Exec=lazaro-usb
 Icon=drive-removable-media-usb
 Terminal=false
 Categories=System;Utility;
-Keywords=usb;memoria;pendrive;formatear;iso;grabar;sd;user;format;write;
+Keywords=usb;memoria;pendrive;formatear;iso;grabar;sd;format;write;
 Keywords[en]=usb;drive;stick;format;iso;write;flash;sd;
 Keywords[pt_BR]=usb;pendrive;formatar;iso;gravar;sd;
