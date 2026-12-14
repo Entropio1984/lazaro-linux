@@ -150,9 +150,15 @@ capturas() {
 	USB
 	chmod 755 /tmp/lazaro-usb-captura
 	foto usb 15 /tmp/lazaro-usb-captura
+	# El envoltorio hace exec: pkill no lo encuentra por su nombre, y una
+	# segunda ventana solo traería al frente la primera.
+	pkill -u prueba -f /usr/local/sbin/lazaro-usb 2>/dev/null || true
+	sleep 2
 	sed 's|^exec|LAZARO_USB_PAGINA=grabar LAZARO_USB_IMAGEN='"$u"'/lazaro-0.3-ligera.iso exec|' /tmp/lazaro-usb-captura > /tmp/lazaro-usb-grabar
 	chmod 755 /tmp/lazaro-usb-grabar
 	foto usb-grabar 15 /tmp/lazaro-usb-grabar
+	pkill -u prueba -f /usr/local/sbin/lazaro-usb 2>/dev/null || true
+	sleep 2
 	foto gestor-configuracion 10 xfce4-settings-manager
 	foto youtube-ligero 20 gtk-pipe-viewer
 	f_esc=si foto vlc 15 vlc
