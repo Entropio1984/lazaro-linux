@@ -43,7 +43,7 @@ elif [ -d /etc/lightdm ]; then
 	addgroup -S autologin 2>/dev/null || true
 	id -nG "$u" | tr ' ' '\n' | grep -qx autologin \
 		|| addgroup "$u" autologin || rc=1
-	sesion="$(primera_sesion /usr/share/xsessions icewm-lxde xfce mate lxqt)" || sesion=""
+	sesion="$(primera_sesion /usr/share/xsessions icewm-lxde icewm-session xfce mate lxqt)" || sesion=""
 	mkdir -p /etc/lightdm/lightdm.conf.d
 	{
 		echo "[Seat:*]"
@@ -75,6 +75,7 @@ if [ -d /etc/gdm ] && command -v gdm >/dev/null 2>&1; then
 		{ print }
 		/^\[daemon\]/ && u != "" { print "AutomaticLoginEnable=True"; print "AutomaticLogin=" u }
 	' "$c" > "$c.lazaro" && mv "$c.lazaro" "$c"; } || rc=1
+	rm -f "$c.lazaro"
 fi
 
 if [ -f /etc/greetd/config.toml ]; then
@@ -95,6 +96,9 @@ if [ -f /etc/greetd/config.toml ]; then
 		&& { [ -z "$u" ] || printf '\n[initial_session]\ncommand = "%s"\nuser = "%s"\n' "$cmd" "$u" >> "$c.lazaro"; } \
 		&& mv "$c.lazaro" "$c" || rc=1
 		rm -f "$c.lazaro"
+	else
+		# Sin sesión que abrir no se puede entrar solo: se avisa.
+		rc=1
 	fi
 fi
 exit "$rc"

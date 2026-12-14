@@ -85,6 +85,7 @@ EOF
 cat > "$B/delgroup" <<'EOF'
 #!/bin/sh
 echo "delgroup $*" >> "$LAZARO_USUARIOS_SISTEMA/../ordenes.txt"
+[ -n "${LENTO:-}" ] && sleep 1
 g="$LAZARO_USUARIOS_SISTEMA/etc/group"
 awk -F: -v OFS=: -v u="$1" -v g="$2" '$1==g { n=split($4,m,","); s=""; for (i=1;i<=n;i++) if (m[i]!=u) s=(s=="" ? m[i] : s "," m[i]); $4=s } { print }' "$g" > "$g.n" && mv "$g.n" "$g"
 EOF
@@ -107,15 +108,20 @@ EOF
 cat > "$B/lazaro-autologin" <<'EOF'
 #!/bin/sh
 echo "lazaro-autologin [$(cat "$LAZARO_USUARIOS_SISTEMA/etc/lazaro/autologin" 2>/dev/null)]" >> "$LAZARO_USUARIOS_SISTEMA/../ordenes.txt"
+[ "${FALLA:-}" = autologin ] && [ -s "$LAZARO_USUARIOS_SISTEMA/etc/lazaro/autologin" ] && { echo "no hay pantalla de inicio"; exit 1; }
+exit 0
 EOF
 # passwd: pide la actual (debe ser "vieja") y dos veces la nueva.
 cat > "$B/passwd" <<'EOF'
 #!/bin/sh
+# Como el de verdad, necesita una terminal propia (/dev/tty).
+{ [ -t 0 ] && : < /dev/tty; } 2>/dev/null || { echo "passwd: sin terminal"; exit 1; }
 echo "Changing password for ana"
 printf 'Current password: '; read -r a
 printf 'New password: '; read -r b
 printf 'Retype new password: '; read -r c
 [ "$a" = vieja ] || { echo "passwd: Authentication token manipulation error"; exit 1; }
+[ "$b" = "debil" ] && { echo "Bad password: too weak"; exit 1; }
 [ "$b" = "$c" ] || { echo "passwd: password mismatch"; exit 1; }
 echo "$b" > "$LAZARO_USUARIOS_SISTEMA/../propia.txt"
 echo "passwd: password updated successfully"
@@ -212,7 +218,10 @@ es "la propia con passwd (contesta la actual y dos veces la nueva)" '[ "$rc" = 0
 rc=0
 propia equivocada otra > "$TMP/propia-sal.txt" 2>&1 || rc=$?
 es "con la actual equivocada falla y dice por qué" '[ "$rc" != 0 ] && grep -q "Authentication" "$TMP/propia-sal.txt"'
-es "passwd nunca muestra las contraseñas" '! grep -q -e vieja -e equivocada "$TMP/propia-sal.txt"'
+rc=0
+propia vieja debil > "$TMP/propia-debil.txt" 2>&1 || rc=$?
+es "si passwd la rechaza por débil, dice por qué" '[ "$rc" != 0 ] && grep -q "Bad password: too weak" "$TMP/propia-debil.txt"'
+es "passwd nunca muestra las contraseñas (la terminal va sin eco)" '! grep -q -e vieja -e equivocada -e otra -e debil "$TMP/propia-sal.txt" "$TMP/propia-debil.txt"'
 
 # 5. Tipo de cuenta.
 raiz tipo pedro admin > /dev/null 2>&1
@@ -223,6 +232,16 @@ raiz tipo marta estandar > /dev/null 2>&1
 rc=0
 raiz tipo ana estandar > "$TMP/sal.txt" 2>&1 || rc=$?
 es "nunca quita al último administrador" '[ "$rc" != 0 ] && miembros wheel | tr , "\n" | grep -qx ana && grep -q "único administrador" "$TMP/sal.txt"'
+# Dos ventanas a la vez quitando a los dos administradores: una espera
+# a la otra, así que la segunda ve que queda uno solo.
+raiz tipo pedro admin > /dev/null 2>&1
+LENTO=1 raiz tipo pedro estandar > /dev/null 2>&1 &
+sleep 0.3
+LENTO=1 raiz tipo ana estandar > /dev/null 2>&1 || true
+wait
+es "dos cambios a la vez nunca dejan sin administrador" '[ -n "$(miembros wheel | tr , "\n" | grep -x -e ana -e pedro)" ]'
+miembros wheel | tr , "\n" | grep -qx ana || raiz tipo ana admin > /dev/null 2>&1
+raiz tipo pedro estandar > /dev/null 2>&1 || true
 rc=0
 raiz tipo root estandar > /dev/null 2>&1 || rc=$?
 es "no toca cuentas del sistema" '[ "$rc" != 0 ]'
@@ -238,6 +257,14 @@ es "solo una cuenta entra sola" '[ "$(cat "$S/etc/lazaro/autologin")" = ana ] &&
 limpiar_ordenes
 raiz autologin - > /dev/null 2>&1
 es "nadie: borra el archivo, llama a lazaro-autologin y apaga el servicio" '[ ! -e "$S/etc/lazaro/autologin" ] && grep -qx "lazaro-autologin \[\]" "$TMP/ordenes.txt" && [ ! -L "$S/etc/runlevels/default/lazaro-autologin" ]'
+raiz autologin ana > /dev/null 2>&1
+rc=0
+FALLA=autologin raiz autologin pedro > "$TMP/sal.txt" 2>&1 || rc=$?
+es "si lazaro-autologin falla, todo vuelve a como estaba" '[ "$rc" != 0 ] && [ "$(cat "$S/etc/lazaro/autologin")" = ana ] && [ -L "$S/etc/runlevels/default/lazaro-autologin" ] && grep -q "no hay pantalla" "$TMP/sal.txt"'
+raiz autologin - > /dev/null 2>&1
+rc=0
+FALLA=autologin raiz autologin pedro > /dev/null 2>&1 || rc=$?
+es "y si no había nadie, no queda nadie ni el servicio encendido" '[ "$rc" != 0 ] && [ ! -e "$S/etc/lazaro/autologin" ] && [ ! -L "$S/etc/runlevels/default/lazaro-autologin" ]'
 rc=0
 raiz autologin root > /dev/null 2>&1 || rc=$?
 es "nunca root ni cuentas del sistema" '[ "$rc" != 0 ] && [ ! -e "$S/etc/lazaro/autologin" ]'
@@ -248,6 +275,11 @@ cp "$B/lazaro-autologin" "$S/usr/share/lazaro/lazaro-autologin"
 rc=0
 LAZARO_USUARIOS_AUTOLOGIN="$TMP/libexec/lazaro-autologin" raiz autologin laura > /dev/null 2>&1 || rc=$?
 es "sin lazaro-autologin, lo instala desde el paquete" '[ "$rc" = 0 ] && [ -x "$TMP/libexec/lazaro-autologin" ]'
+raiz autologin - > /dev/null 2>&1
+mv "$S/etc/init.d/lazaro-autologin" "$TMP/initd-guardado"
+echo "#!/sbin/openrc-run" > "$S/usr/share/lazaro/lazaro-autologin.initd"
+raiz autologin laura > /dev/null 2>&1
+es "sin el servicio, también lo instala desde el paquete" '[ -x "$S/etc/init.d/lazaro-autologin" ] && [ -L "$S/etc/runlevels/default/lazaro-autologin" ]'
 raiz autologin - > /dev/null 2>&1
 
 # 7. Eliminar.
@@ -287,6 +319,17 @@ echo "nota" > "$S/home/laura/nota.txt"
 raiz eliminar laura borrar > /dev/null 2>&1
 es "borrar: sus archivos también se van" '! grep -q "^laura:" "$S/etc/passwd" && [ ! -e "$S/home/laura" ]'
 es "no toca las otras carpetas" '[ -d "$S/home/ana" ] && [ -d "$S/home/marta" ]'
+# Una cuenta con /home como carpeta (un /etc/passwd raro): /home no se toca.
+echo "rara:x:1050:1050:Rara:/home/:/bin/ash" >> "$S/etc/passwd"
+echo "rara:x:1050:" >> "$S/etc/group"
+raiz eliminar rara borrar > /dev/null 2>&1 || true
+es "nunca borra /home entero" '[ -d "$S/home" ] && [ -d "$S/home/ana" ] && ! grep -q "^rara:" "$S/etc/passwd"'
+mkdir -p "$S/srv/beto"
+echo "beto:x:1051:1051:Beto:/srv/beto:/bin/ash" >> "$S/etc/passwd"
+echo "beto:x:1051:" >> "$S/etc/group"
+rc=0
+raiz eliminar beto borrar > "$TMP/sal.txt" 2>&1 || rc=$?
+es "una carpeta fuera de /home no se toca, y lo dice" '[ "$rc" != 0 ] && [ -d "$S/srv/beto" ] && ! grep -q "^beto:" "$S/etc/passwd" && grep -q "/srv/beto no se tocó" "$TMP/sal.txt"'
 rc=0
 raiz eliminar root borrar > /dev/null 2>&1 || rc=$?
 es "nunca elimina cuentas del sistema" '[ "$rc" != 0 ] && grep -q "^root:" "$S/etc/passwd"'

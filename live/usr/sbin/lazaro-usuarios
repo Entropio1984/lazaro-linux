@@ -318,6 +318,7 @@ def poner_clave(usuario, clave):
 
 
 def raiz_crear(usuario, nombre, tipo):
+    nombre = nombre.strip()
     if problema_usuario(usuario):
         raise Error(problema_usuario(usuario))
     if problema_nombre(nombre):
@@ -345,8 +346,8 @@ def raiz_crear(usuario, nombre, tipo):
             correr(["addgroup", usuario, g])
     # Las carpetas personales (Documentos, Descargas...) en su idioma.
     if shutil.which("xdg-user-dirs-update"):
-        correr(["su", "-s", "/bin/sh", usuario, "-c", "LANG=%s xdg-user-dirs-update"
-                % shlex.quote(os.environ.get("LANG", "C"))])
+        correr(["su", "-s", "/bin/sh", usuario, "-c", "HOME=%s LANG=%s xdg-user-dirs-update"
+                % (shlex.quote("/home/" + usuario), shlex.quote(os.environ.get("LANG", "C")))])
     registrar("creada la cuenta %s (%s)" % (usuario, tipo))
 
 
@@ -400,6 +401,9 @@ def autologin_poner(usuario):
         shutil.copy(en_sistema(AUTOLOGIN_ORIGEN + ".initd"), initd)
         os.chmod(initd, 0o755)
     servicio = en_sistema("/etc/runlevels/default/lazaro-autologin")
+    # Si lazaro-autologin falla, todo vuelve a como estaba.
+    antes = autologin_actual()
+    servicio_antes = os.path.lexists(servicio)
     if usuario:
         os.makedirs(os.path.dirname(archivo), exist_ok=True)
         with open(archivo + ".nuevo", "w", encoding="utf-8") as f:
@@ -415,7 +419,21 @@ def autologin_poner(usuario):
             os.unlink(archivo)
         except FileNotFoundError:
             pass
-    exigir(correr([AUTOLOGIN]), _("cambiar el inicio automático"))
+    rc, sal = correr([AUTOLOGIN])
+    if rc != 0:
+        if antes:
+            with open(archivo + ".nuevo", "w", encoding="utf-8") as f:
+                f.write(antes + "\n")
+            os.replace(archivo + ".nuevo", archivo)
+        elif os.path.lexists(archivo):
+            os.unlink(archivo)
+        if servicio_antes and not os.path.lexists(servicio):
+            os.makedirs(os.path.dirname(servicio), exist_ok=True)
+            os.symlink("/etc/init.d/lazaro-autologin", servicio)
+        elif not servicio_antes and os.path.lexists(servicio):
+            os.unlink(servicio)
+        correr([AUTOLOGIN])
+        exigir((rc, sal), _("cambiar el inicio automático"))
     if not usuario and os.path.lexists(servicio):
         # Sin nadie, el servicio no hace falta (y así no toca lo que se
         # elija después en la configuración de GNOME).
@@ -448,10 +466,13 @@ def raiz_eliminar(usuario, archivos):
         raise Error(_("Esa cuenta tiene una sesión abierta: ciérrala (o reinicia el equipo) y vuelve a probar."))
     if administradores() == [usuario]:
         raise Error(_("Es el único administrador: el equipo no puede quedar sin ninguno."))
+    casa_ = os.path.normpath(casa_)
     casa_real = en_sistema(casa_)
-    casa_valida = (casa_.startswith("/home/") and "/.." not in casa_ and os.path.isdir(casa_real)
+    # Solo una carpeta propia directamente dentro de /home (nunca /home).
+    casa_valida = (os.path.dirname(casa_) == "/home" and os.path.basename(casa_) not in ("", ".", "..")
+                   and os.path.isdir(casa_real)
                    and not os.path.islink(casa_real)
-                   and sum(1 for d in cuentas_todas().values() if d[3] == casa_) == 1)
+                   and sum(1 for d in cuentas_todas().values() if os.path.normpath(d[3]) == casa_) == 1)
     guardados = ""
     if casa_valida and archivos == "conservar":
         guardados = lugar_para(en_sistema("/home/archivos-de-%s" % usuario))
@@ -473,19 +494,47 @@ def raiz_eliminar(usuario, archivos):
                 except OSError:
                     pass
     quedan = False
+    # Una carpeta fuera de /home (o enlazada, o compartida) no se toca.
+    sin_tocar = not casa_valida and casa_ not in ("/", "/home") and os.path.lexists(casa_real)
     if casa_valida and archivos == "borrar" and os.path.isdir(casa_real):
         shutil.rmtree(casa_real, ignore_errors=True)
         quedan = os.path.lexists(casa_real)
+    fallo_auto = None
     if autologin_actual() == usuario:
-        autologin_poner("")
+        try:
+            autologin_poner("")
+        except Error as e:
+            fallo_auto = e
     registrar("eliminada la cuenta %s (archivos: %s%s%s)" % (
         usuario, archivos, " en " + guardados if guardados else "",
-        "; quedaron archivos en " + casa_ if quedan else ""))
+        "; quedaron archivos en " + casa_ if quedan or sin_tocar else ""))
+    if fallo_auto:
+        raise Error(_("La cuenta se eliminó, pero no se pudo quitar su inicio automático.")
+                    + (" " + _("Sus archivos están en %s.") % (guardados[len(SISTEMA):] if SISTEMA else guardados)
+                       if guardados else "") + "\n" + str(fallo_auto))
+    if sin_tocar:
+        raise Error(_("La cuenta se eliminó, pero su carpeta %s no se tocó: no es una carpeta "
+                      "propia dentro de /home.") % casa_)
     if quedan:
         raise Error(_("La cuenta se eliminó, pero no se pudieron borrar todos sus archivos: quedan en %s.")
                     % casa_)
     if guardados:
         print(guardados[len(SISTEMA):] if SISTEMA else guardados)
+
+
+CANDADO = []
+
+
+def abrir_candado():
+    import fcntl
+    ruta = en_sistema("/run/lazaro-usuarios.lock")
+    try:
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
+        f = open(ruta, "a")
+    except OSError:
+        return None
+    fcntl.flock(f, fcntl.LOCK_EX)
+    return f
 
 
 def raiz(argv):
@@ -503,6 +552,10 @@ def raiz(argv):
     orden = argv[0] if argv else ""
     a = argv[1:]
     try:
+        # Una orden a la vez (dos ventanas abiertas): así «nunca sin
+        # administrador» y deshacer el inicio automático valen siempre.
+        # (queda tomado hasta que termina el programa)
+        CANDADO.append(abrir_candado())
         if orden == "crear" and len(a) == 3 and a[2] in ("admin", "estandar"):
             raiz_crear(a[0], a[1], a[2])
         elif orden == "clave" and (len(a) == 1 or (len(a) == 2 and a[1] == "--root")):
@@ -544,24 +597,42 @@ def cambiar_propia(actual, nueva, tiempo=30):
     programa = os.environ.get("LAZARO_USUARIOS_PASSWD") or shutil.which("passwd", path=RUTA_SISTEMA)
     if not programa:
         return 1, _("No se encontró el programa passwd.")
-    pid, fd = pty.fork()
-    if pid == 0:
-        os.environ.update(LANG="C", LC_ALL="C")
-        try:
-            os.execv(programa, [programa])
-        finally:
-            os._exit(127)
+    entorno = {k: v for k, v in os.environ.items() if k not in ("LANGUAGE", "LC_MESSAGES")}
+    entorno.update(LANG="C", LC_ALL="C")
+    maestro, esclavo = pty.openpty()
+    import termios
+    try:
+        # Sin eco desde el principio: lo escrito nunca vuelve en la salida.
+        modo = termios.tcgetattr(esclavo)
+        modo[3] &= ~termios.ECHO
+        termios.tcsetattr(esclavo, termios.TCSANOW, modo)
+    except (OSError, termios.error):
+        pass
+    try:
+        # La ventana tiene hilos (GTK): nada de fork con Python en el hijo.
+        # sh abre la terminal por su nombre en una sesión nueva, así queda
+        # como su terminal de control (passwd puede leer de /dev/tty).
+        p = subprocess.Popen(["/bin/sh", "-c", 'exec 0<>"$1" 1>&0 2>&0; exec "$2"', "sh",
+                              os.ttyname(esclavo), programa],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True, env=entorno)
+    except OSError as e:
+        os.close(maestro)
+        os.close(esclavo)
+        return 1, str(e)
     salida = b""
     pendiente = b""
     nuevas = 0
     fin = time.time() + tiempo
     try:
         while time.time() < fin:
-            r, _w, _x = select.select([fd], [], [], 0.5)
+            r, _w, _x = select.select([maestro], [], [], 0.5)
             if not r:
+                if p.poll() is not None:
+                    break
                 continue
             try:
-                datos = os.read(fd, 1024)
+                datos = os.read(maestro, 1024)
             except OSError:
                 break
             if not datos:
@@ -580,29 +651,29 @@ def cambiar_propia(actual, nueva, tiempo=30):
                 if nuevas > 2:
                     break
                 respuesta = nueva
-            os.write(fd, (respuesta + "\n").encode())
+            os.write(maestro, (respuesta + "\n").encode())
             pendiente = b""
     finally:
-        if nuevas > 2 or time.time() >= fin:
+        if p.poll() is None and (nuevas > 2 or time.time() >= fin):
+            p.kill()
+        try:
+            rc = p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            rc = p.wait()
+        for fd in (maestro, esclavo):
             try:
-                os.kill(pid, 9)
+                os.close(fd)
             except OSError:
                 pass
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-    try:
-        _p, estado = os.waitpid(pid, 0)
-        rc = os.waitstatus_to_exitcode(estado)
-    except (OSError, ChildProcessError):
-        rc = 1
-    if nuevas > 2:
-        rc = rc or 1
+    if rc < 0 or nuevas > 2:
+        rc = rc if rc > 0 else 1
     texto = salida.decode("utf-8", "replace")
-    # Lo que explica el problema (passwd no repite las contraseñas).
+    # Lo que explica el problema, sin las preguntas («New password:»; las
+    # contraseñas no se ven). «Bad password: too weak» sí queda.
     lineas = [x.strip() for x in texto.splitlines()
-              if x.strip() and "password:" not in x.lower() and not x.lower().startswith("changing")]
+              if x.strip() and not x.strip().lower().endswith("password:")
+              and not x.lower().startswith("changing")]
     return rc, "\n".join(lineas[-3:])
 
 
@@ -752,6 +823,23 @@ def ventana_principal():
             mostrar()
             return False
 
+        def icono_persona():
+            # Con respaldo: en temas mínimos (IceWM) puede faltar.
+            tema = Gtk.IconTheme.get_default()
+            img = Gtk.Image()
+            img.set_size_request(48, 48)
+            for n in ("avatar-default", "system-users", "preferences-system-users", "user-info"):
+                if not tema.has_icon(n):
+                    continue
+                try:
+                    pb = tema.load_icon(n, 48, Gtk.IconLookupFlags.FORCE_SIZE)
+                except GLib.Error:
+                    continue
+                if pb is not None:
+                    img.set_from_pixbuf(pb)
+                    break
+            return img
+
         def tipo_texto(c):
             return _("Administrador") if c["admin"] else _("Usuario estándar")
 
@@ -763,7 +851,7 @@ def ventana_principal():
             for c in todas:
                 marco = Gtk.Frame()
                 fila = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, margin=10)
-                icono = Gtk.Image.new_from_icon_name("avatar-default", Gtk.IconSize.DIALOG)
+                icono = icono_persona()
                 fila.pack_start(icono, False, False, 0)
                 t = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
                 n = Gtk.Label(xalign=0)
@@ -830,7 +918,23 @@ def ventana_principal():
 
         def cambiar_tipo(c):
             nuevo = "estandar" if c["admin"] else "admin"
-            en_raiz(["tipo", c["usuario"], nuevo], lambda _s: None)
+            if c["admin"]:
+                propia = c["usuario"] == yo()
+                d = Gtk.MessageDialog(
+                    transient_for=v, modal=True, message_type=Gtk.MessageType.QUESTION,
+                    buttons=Gtk.ButtonsType.NONE,
+                    text=(_("¿Quitarte la administración?") if propia
+                          else _("¿Quitarle la administración a %s?") % c["nombre"]))
+                d.format_secondary_text(_("Ya no podrá instalar programas ni cambiar el sistema."))
+                d.add_button(_("Cancelar"), Gtk.ResponseType.CANCEL)
+                d.add_button(_("Quitar administración"), Gtk.ResponseType.OK)
+                r = d.run()
+                d.destroy()
+                if r != Gtk.ResponseType.OK:
+                    return
+            en_raiz(["tipo", c["usuario"], nuevo],
+                    lambda _s: aviso(_("Listo. El cambio se nota la próxima vez que %s entre a su sesión.")
+                                     % c["nombre"]))
 
         def campo(rejilla, fila_n, texto, entrada):
             rejilla.attach(Gtk.Label(label=texto, xalign=0), 0, fila_n, 1, 1)
@@ -914,6 +1018,10 @@ def ventana_principal():
             root = Gtk.CheckButton(label=_("Usar también como contraseña de administración del sistema (root)"))
             if c["admin"]:
                 rejilla.attach(root, 1, fila_n + 3, 1, 1)
+            if propia:
+                # Con root la autoriza la contraseña de administrador
+                # (pkexec): la actual no hace falta.
+                root.connect("toggled", lambda b: actual.set_sensitive(not b.get_active()))
             caja.pack_start(rejilla, False, False, 0)
             if not propia:
                 caja.pack_start(etiqueta(_("Para cambiar la contraseña de otra persona se pide la de un "
@@ -925,7 +1033,7 @@ def ventana_principal():
             d.show_all()
             while d.run() == Gtk.ResponseType.OK:
                 problema = problema_clave(c1.get_text(), c2.get_text())
-                if propia and not actual.get_text() and not problema:
+                if propia and not root.get_active() and not actual.get_text() and not problema:
                     problema = _("Escribe tu contraseña actual.")
                 if problema:
                     error.set_text(problema)
@@ -964,6 +1072,11 @@ def ventana_principal():
             threading.Thread(target=trabajo, daemon=True).start()
 
         def dialogo_eliminar(c):
+            # La sesión se mira ahora, no cuando se armó la lista.
+            if con_sesion(c["uid"]):
+                aviso(_("Esa cuenta tiene una sesión abierta: ciérrala (o reinicia el equipo) y vuelve a probar."),
+                      Gtk.MessageType.WARNING)
+                return
             d, caja, error = dialogo_base(_("Eliminar la cuenta de %s") % c["nombre"])
             caja.pack_start(etiqueta(_("La cuenta «%s» deja de existir y ya no se puede entrar con ella.")
                                      % c["usuario"]), False, False, 0)
@@ -980,10 +1093,6 @@ def ventana_principal():
             modo = "borrar" if borrar.get_active() else "conservar"
             d.destroy()
             if r != Gtk.ResponseType.OK:
-                return
-            if c["sesion"]:
-                aviso(_("Esa cuenta tiene una sesión abierta: ciérrala (o reinicia el equipo) y vuelve a probar."),
-                      Gtk.MessageType.WARNING)
                 return
 
             def hecho(sal):
