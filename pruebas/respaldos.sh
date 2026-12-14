@@ -36,7 +36,12 @@ export LANG=C
 fallos=0
 n=0
 ok() { n=$((n + 1)); echo "ok   $n $1"; }
-mal() { n=$((n + 1)); fallos=$((fallos + 1)); echo "FALLO $n $1" >&2; }
+mal() {
+	n=$((n + 1)); fallos=$((fallos + 1)); echo "FALLO $n $1" >&2
+	# Para ver la causa en el registro de GitHub.
+	[ ! -f "$TMP/sal.txt" ] || sed 's/^/    sal: /' "$TMP/sal.txt" | tail -n 15 >&2
+	[ ! -f "$TMP/respaldos.log" ] || sed 's/^/    log: /' "$TMP/respaldos.log" | tail -n 8 >&2
+}
 es() { if eval "$2"; then ok "$1"; else mal "$1"; fi; }
 
 command -v rsync >/dev/null || { echo "Falta rsync para estas pruebas." >&2; exit 1; }
