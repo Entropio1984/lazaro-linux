@@ -2131,3 +2131,201 @@ msgstr "Another Lázaro program is installing: try again later."
 
 msgid "%s tardó demasiado y se detuvo."
 msgstr "%s took too long and was stopped."
+
+msgid "El nombre de usuario lleva solo minúsculas sin tildes, números, - o _, y empieza con una letra."
+msgstr "The user name has only lowercase letters without accents, numbers, - or _, and starts with a letter."
+
+msgid "Ya hay una cuenta o un grupo con ese nombre de usuario."
+msgstr "There is already an account or a group with that user name."
+
+msgid "Escribe el nombre de la persona."
+msgstr "Type the person's name."
+
+msgid "Escribe la contraseña."
+msgstr "Type the password."
+
+msgid "Las dos contraseñas no son iguales."
+msgstr "The two passwords are not the same."
+
+msgid "La contraseña no puede tener saltos de línea."
+msgstr "The password cannot have line breaks."
+
+msgid "poner la contraseña"
+msgstr "set the password"
+
+msgid "crear la cuenta"
+msgstr "create the account"
+
+msgid "cambiar el inicio automático"
+msgstr "change the automatic login"
+
+msgid "eliminar la cuenta"
+msgstr "delete the account"
+
+msgid "El nombre no puede llevar : ni , y tiene como mucho %d letras."
+msgstr "The name cannot have : or , and has at most %d letters."
+
+msgid "Nombre de usuario no válido."
+msgstr "Invalid user name."
+
+msgid "Esa cuenta no existe o es del sistema."
+msgstr "That account does not exist or belongs to the system."
+
+msgid "Falta la contraseña."
+msgstr "The password is missing."
+
+msgid "Solo la contraseña de un administrador puede ir también para root."
+msgstr "Only an administrator's password can also be used for root."
+
+msgid "No puedes eliminar tu propia cuenta."
+msgstr "You cannot delete your own account."
+
+msgid "Esa cuenta tiene una sesión abierta: ciérrala (o reinicia el equipo) y vuelve a probar."
+msgstr "That account has an open session: log it out (or restart the computer) and try again."
+
+msgid "Es el único administrador: el equipo no puede quedar sin ninguno."
+msgstr "It is the only administrator: the computer cannot be left without one."
+
+msgid "No se encontró el programa passwd."
+msgstr "The passwd program was not found."
+
+msgid "Crear cuenta"
+msgstr "Create account"
+
+msgid "hacerla administradora"
+msgstr "make it an administrator"
+
+msgid "quitarle la administración"
+msgstr "remove its administrator rights"
+
+msgid "Falta lazaro-autologin: actualiza el sistema y vuelve a probar."
+msgstr "lazaro-autologin is missing: update the system and try again."
+
+msgid "Cuentas de usuario"
+msgstr "User accounts"
+
+msgid "Las personas que usan este equipo, sus contraseñas y quién entra sola al encender."
+msgstr "The people who use this computer, their passwords and who logs in automatically at startup."
+
+msgid "Administrador"
+msgstr "Administrator"
+
+msgid "Usuario estándar"
+msgstr "Standard user"
+
+msgid "Nadie (pedir la contraseña)"
+msgstr "Nobody (ask for the password)"
+
+msgid "Repítela"
+msgstr "Repeat it"
+
+msgid "Nombre completo"
+msgstr "Full name"
+
+msgid "Nombre de usuario"
+msgstr "User name"
+
+msgid "Cambiando la contraseña…"
+msgstr "Changing the password…"
+
+msgid "Borrar también sus archivos"
+msgstr "Also delete their files"
+
+msgid "No se pudo %s."
+msgstr "Could not %s."
+
+msgid "Entrar sin contraseña al encender:"
+msgstr "Log in without a password at startup:"
+
+msgid "No se hizo el cambio: no se escribió la contraseña."
+msgstr "No change was made: the password was not typed."
+
+msgid "Eliminar"
+msgstr "Delete"
+
+msgid "Mostrar las contraseñas"
+msgstr "Show the passwords"
+
+msgid "Administrador (puede instalar programas y cambiar el sistema)"
+msgstr "Administrator (can install programs and change the system)"
+
+msgid "Cambiar la contraseña de %s"
+msgstr "Change the password of %s"
+
+msgid "Contraseña actual"
+msgstr "Current password"
+
+msgid "Usar también como contraseña de administración del sistema (root)"
+msgstr "Also use as the system administration password (root)"
+
+msgid "Escribe tu contraseña actual."
+msgstr "Type your current password."
+
+msgid "Se cambió la contraseña de %s."
+msgstr "The password of %s was changed."
+
+msgid "Eliminar la cuenta de %s"
+msgstr "Delete the account of %s"
+
+msgid "Guardar sus archivos en /home/archivos-de-%s (quedan para ti)"
+msgstr "Keep their files in /home/archivos-de-%s (they become yours)"
+
+msgid "Espera a que termine el cambio."
+msgstr "Wait until the change finishes."
+
+msgid "No se pudo hacer el cambio."
+msgstr "The change could not be made."
+
+msgid "tú"
+msgstr "you"
+
+msgid "entra sola al encender"
+msgstr "logs in automatically"
+
+msgid "Quitar administración"
+msgstr "Remove administrator"
+
+msgid "Hacer administrador"
+msgstr "Make administrator"
+
+msgid "No hay cuentas de personas en este equipo."
+msgstr "There are no personal accounts on this computer."
+
+msgid "Desde el próximo encendido se pedirá la contraseña."
+msgstr "From the next startup on, the password will be asked."
+
+msgid "Para cambiar la contraseña de otra persona se pide la de un administrador."
+msgstr "To change another person's password, an administrator's password is asked."
+
+msgid "No se cambió la contraseña. Revisa que la actual esté bien escrita."
+msgstr "The password was not changed. Check that the current one is typed correctly."
+
+msgid "La cuenta «%s» deja de existir y ya no se puede entrar con ella."
+msgstr "The account “%s” stops existing and can no longer be used to log in."
+
+msgid "Desde el próximo encendido, %s entra sin escribir la contraseña."
+msgstr "From the next startup on, %s logs in without typing the password."
+
+msgid "Se eliminó la cuenta de %s."
+msgstr "The account of %s was deleted."
+
+msgid "Se creó la cuenta de %s."
+msgstr "The account of %s was created."
+
+msgid "Sus archivos están en %s."
+msgstr "Their files are in %s."
+
+msgid "Ya puede entrar con el usuario «%s» y su contraseña."
+msgstr "They can now log in with the user “%s” and their password."
+
+msgid "Crea cuentas para otras personas, cambia contraseñas, decide quién es administrador y quién entra sin contraseña al encender."
+msgstr "Create accounts for other people, change passwords, decide who is an administrator and who logs in without a password at startup."
+
+msgid "La cuenta se eliminó, pero no se pudieron borrar todos sus archivos: quedan en %s."
+msgstr "The account was deleted, but not all of its files could be erased: they remain in %s."
+
+msgid "No se pudo hacerla administradora, así que no se creó la cuenta."
+msgstr "It could not be made an administrator, so the account was not created."
+
+msgid "La contraseña de %s sí cambió, pero la de root no."
+msgstr "The password of %s did change, but root's did not."

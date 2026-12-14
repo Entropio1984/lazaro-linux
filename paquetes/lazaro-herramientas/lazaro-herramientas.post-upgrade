@@ -21,6 +21,12 @@ done
 [ ! -e /etc/init.d/lazaro-repositorio ] || [ -e /etc/runlevels/default/lazaro-repositorio ] ||
 	ln -s /etc/init.d/lazaro-repositorio /etc/runlevels/default/lazaro-repositorio 2>/dev/null
 install -Dm644 "$S/lazaro.rsa.pub" /etc/apk/keys/lazaro.rsa.pub
+# Inicio automático: el programa y su servicio quedan disponibles para
+# "Cuentas de usuario", que lo enciende solo si se elige a alguien.
+if [ -f "$S/lazaro-autologin" ]; then
+	install -Dm755 "$S/lazaro-autologin" /usr/libexec/lazaro/lazaro-autologin
+	install -Dm755 "$S/lazaro-autologin.initd" /etc/init.d/lazaro-autologin
+fi
 [ -e /etc/lazaro/sin-escritorio ] ||
 	install -Dm644 "$S/lazaro-controladores-sesion.desktop" /etc/xdg/autostart/lazaro-controladores.desktop
 # La Bienvenida se abre al iniciar sesión hasta que la persona desmarca

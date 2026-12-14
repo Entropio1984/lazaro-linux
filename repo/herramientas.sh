@@ -49,7 +49,7 @@ L="$LAZARO_DIR/live"
 # tienen sueltos).
 for p in lazaro-diagnostico lazaro-controladores lazaro-afinador lazaro-kernel lazaro-repositorio \
 	lazaro-bienvenida lazaro-flatpak lazaro-nubes lazaro-actualizador lazaro-arreglos lazaro-actualizar-raiz \
-	lazaro-nvidia lazaro-espejo lazaro-impresoras lazaro-espacio; do
+	lazaro-nvidia lazaro-espejo lazaro-impresoras lazaro-espacio lazaro-usuarios; do
 	install -Dm755 "$L/usr/sbin/$p" "$A/usr/share/lazaro/programas/$p"
 done
 for f in lazaro-controladores.initd lazaro-afinador.initd lazaro-kernel.initd; do
@@ -58,6 +58,10 @@ done
 # SDDM lo corre al cerrar sesión (arreglo 016, 40-lazaro-consola.conf).
 install -Dm755 "$L/usr/share/lazaro/sddm-consola" "$A/usr/share/lazaro/sddm-consola"
 install -Dm644 "$L/usr/share/lazaro/firmware-paquetes.tsv" "$A/usr/share/lazaro/firmware-paquetes.tsv"
+# Inicio automático (Cuentas de usuario lo usa para elegir quién entra
+# sola): el post-install lo pone en /usr/libexec/lazaro, sin encenderlo.
+install -Dm755 "$L/usr/share/lazaro/lazaro-autologin" "$A/usr/share/lazaro/lazaro-autologin"
+install -Dm755 "$L/usr/share/lazaro/lazaro-autologin.initd" "$A/usr/share/lazaro/lazaro-autologin.initd"
 # NVIDIA: lo que lazaro-nvidia instala con --activar (servicios,
 # nvidia-raiz...). Con el paquete, los equipos que ya lo tienen activado
 # reciben las versiones nuevas (con un arreglo, si cambia algo instalado).
@@ -74,6 +78,7 @@ install -Dm644 "$L/usr/share/lazaro/lazaro-afinador.desktop" "$A/usr/share/appli
 install -Dm644 "$L/usr/share/lazaro/lazaro-espejo.desktop" "$A/usr/share/applications/lazaro-espejo.desktop"
 install -Dm644 "$L/usr/share/lazaro/lazaro-impresoras.desktop" "$A/usr/share/applications/lazaro-impresoras.desktop"
 install -Dm644 "$L/usr/share/lazaro/lazaro-espacio.desktop" "$A/usr/share/applications/lazaro-espacio.desktop"
+install -Dm644 "$L/usr/share/lazaro/lazaro-usuarios.desktop" "$A/usr/share/applications/lazaro-usuarios.desktop"
 # El aviso de disco lleno: el post-install lo pone en /etc/xdg/autostart.
 install -Dm644 "$L/usr/share/lazaro/lazaro-espacio-aviso.desktop" "$A/usr/share/lazaro/lazaro-espacio-aviso.desktop"
 install -Dm644 "$L/etc/xdg/autostart/lazaro-controladores.desktop" "$A/usr/share/lazaro/lazaro-controladores-sesion.desktop"
@@ -106,13 +111,16 @@ sed -i 's|^Exec=lazaro-impresoras|Exec=/usr/local/sbin/lazaro-impresoras|' \
 sed -i 's|^Exec=lazaro-espacio|Exec=/usr/local/sbin/lazaro-espacio|' \
 	"$A/usr/share/applications/lazaro-espacio.desktop" \
 	"$A/usr/share/lazaro/lazaro-espacio-aviso.desktop"
+sed -i 's|^Exec=lazaro-usuarios|Exec=/usr/local/sbin/lazaro-usuarios|' \
+	"$A/usr/share/applications/lazaro-usuarios.desktop"
 for f in "$A/usr/share/applications/lazaro-controladores.desktop" \
 	"$A/usr/share/lazaro/lazaro-controladores-sesion.desktop" \
 	"$A/usr/share/applications/lazaro-afinador.desktop" \
 	"$A/usr/share/applications/lazaro-espejo.desktop" \
 	"$A/usr/share/applications/lazaro-impresoras.desktop" \
 	"$A/usr/share/applications/lazaro-espacio.desktop" \
-	"$A/usr/share/lazaro/lazaro-espacio-aviso.desktop"; do
+	"$A/usr/share/lazaro/lazaro-espacio-aviso.desktop" \
+	"$A/usr/share/applications/lazaro-usuarios.desktop"; do
 	grep -q '^Exec=/usr/local/sbin/' "$f" || die "${f##*/} no quedó con la ruta completa"
 done
 for t in 64x64 256x256; do

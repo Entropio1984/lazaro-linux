@@ -1302,6 +1302,20 @@ paso_bienvenida() { # RAIZ
 				"$1/etc/xdg/autostart/lazaro-espacio.desktop"
 		fi
 	fi
+	# Cuentas de usuario (botón de la Bienvenida y menú). Para elegir
+	# después quién entra sola al encender necesita lazaro-autologin, que
+	# solo se instala si se marcó en Calamares: queda a mano en
+	# /usr/share/lazaro (sin encender el servicio).
+	if [ -x /usr/sbin/lazaro-usuarios ]; then
+		install -Dm755 /usr/sbin/lazaro-usuarios "$1/usr/local/sbin/lazaro-usuarios"
+		install -Dm755 "$DATOS/lazaro-autologin" "$1/usr/share/lazaro/lazaro-autologin"
+		install -Dm755 "$DATOS/lazaro-autologin.initd" "$1/usr/share/lazaro/lazaro-autologin.initd"
+		if [ -f "$DATOS/lazaro-usuarios.desktop" ]; then
+			install -Dm644 "$DATOS/lazaro-usuarios.desktop" "$1/usr/share/applications/lazaro-usuarios.desktop"
+			sed -i 's|^Exec=lazaro-usuarios|Exec=/usr/local/sbin/lazaro-usuarios|' \
+				"$1/usr/share/applications/lazaro-usuarios.desktop"
+		fi
+	fi
 	mkdir -p "$1/usr/share/lazaro"
 	rm -rf "$1/usr/share/lazaro/bienvenida"
 	cp -a "$DATOS/bienvenida" "$1/usr/share/lazaro/"

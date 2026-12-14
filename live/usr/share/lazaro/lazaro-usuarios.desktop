@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Cuentas de usuario
+Name[en]=User accounts
+Name[pt_BR]=Contas de usuário
+GenericName=Personas que usan el equipo
+GenericName[en]=People who use this computer
+GenericName[pt_BR]=Pessoas que usam o computador
+Comment=Crea cuentas, cambia contraseñas y elige quién entra sola al encender
+Comment[en]=Create accounts, change passwords and choose who logs in automatically
+Comment[pt_BR]=Crie contas, troque senhas e escolha quem entra sozinho ao ligar
+Exec=lazaro-usuarios
+Icon=system-users
+Terminal=false
+Categories=System;Settings;
+Keywords=usuario;cuenta;contraseña;administrador;inicio automático;user;account;password;
+Keywords[en]=user;account;password;administrator;autologin;
+Keywords[pt_BR]=usuário;conta;senha;administrador;login automático;
