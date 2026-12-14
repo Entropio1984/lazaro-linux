@@ -1326,6 +1326,17 @@ paso_bienvenida() { # RAIZ
 				"$1/usr/share/applications/lazaro-usb.desktop"
 		fi
 	fi
+	# Copias de seguridad (botón de la Bienvenida y menú): guardar y
+	# restaurar archivos en un disco externo, como la persona (rsync va en
+	# paquetes-base).
+	if [ -x /usr/sbin/lazaro-respaldos ]; then
+		install -Dm755 /usr/sbin/lazaro-respaldos "$1/usr/local/sbin/lazaro-respaldos"
+		if [ -f "$DATOS/lazaro-respaldos.desktop" ]; then
+			install -Dm644 "$DATOS/lazaro-respaldos.desktop" "$1/usr/share/applications/lazaro-respaldos.desktop"
+			sed -i 's|^Exec=lazaro-respaldos|Exec=/usr/local/sbin/lazaro-respaldos|' \
+				"$1/usr/share/applications/lazaro-respaldos.desktop"
+		fi
+	fi
 	mkdir -p "$1/usr/share/lazaro"
 	rm -rf "$1/usr/share/lazaro/bienvenida"
 	cp -a "$DATOS/bienvenida" "$1/usr/share/lazaro/"

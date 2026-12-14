@@ -2626,3 +2626,240 @@ msgstr "Espere terminar."
 
 msgid "FAT32 no sirve para discos de más de 2 TB: elige exFAT (Windows, Mac y Linux) o ext4 (solo Linux)."
 msgstr "FAT32 não serve para discos de mais de 2 TB: escolha exFAT (Windows, Mac e Linux) ou ext4 (só Linux)."
+
+msgid "El disco se llenó antes de terminar."
+msgstr "O disco encheu antes de terminar."
+
+msgid "Falta el programa rsync. Pulsa Actualizar sistema en la Bienvenida y vuelve a probar."
+msgstr "Falta o programa rsync. Clique em Atualizar sistema nas Boas-vindas e tente de novo."
+
+msgid "rsync terminó con el código %d."
+msgstr "O rsync terminou com o código %d."
+
+msgid "Ese disco no sirve para guardar copias: conéctalo de nuevo o elige otro."
+msgstr "Esse disco não serve para guardar cópias: conecte-o de novo ou escolha outro."
+
+msgid "Elige al menos una carpeta."
+msgstr "Escolha pelo menos uma pasta."
+
+msgid "Esa carpeta no es una copia de seguridad de Lázaro."
+msgstr "Essa pasta não é uma cópia de segurança do Lázaro."
+
+msgid "La copia está vacía."
+msgstr "A cópia está vazia."
+
+msgid "Restaurando… (queda %(queda)s)"
+msgstr "Restaurando… (falta %(queda)s)"
+
+msgid "Conecta un disco externo o memoria USB y pulsa Actualizar."
+msgstr "Conecte um disco externo ou pendrive e clique em Atualizar."
+
+msgid "Hacer copia"
+msgstr "Fazer cópia"
+
+msgid "Añadir otra carpeta…"
+msgstr "Adicionar outra pasta…"
+
+msgid "Guardar copia ahora"
+msgstr "Fazer cópia agora"
+
+msgid "Restaurar"
+msgstr "Restaurar"
+
+msgid "Elegir otra carpeta…"
+msgstr "Escolher outra pasta…"
+
+msgid "Este disco no tiene copias de seguridad de Lázaro."
+msgstr "Este disco não tem cópias de segurança do Lázaro."
+
+msgid "Conservar mis archivos actuales (recomendado): solo trae lo que falta"
+msgstr "Manter meus arquivos atuais (recomendado): só traz o que falta"
+
+msgid "Reemplazar mis archivos con los de la copia"
+msgstr "Substituir meus arquivos pelos da cópia"
+
+msgid "Restaurar archivos"
+msgstr "Restaurar arquivos"
+
+msgid "Otra ventana de Copias de seguridad está trabajando: espera a que termine."
+msgstr "Outra janela de Cópias de segurança está trabalhando: espere terminar."
+
+msgid "No se pudo escribir en el disco: ¿se desconectó?"
+msgstr "Não foi possível gravar no disco: ele foi desconectado?"
+
+msgid "Revisando qué falta copiar…"
+msgstr "Verificando o que falta copiar…"
+
+msgid "Copiando…"
+msgstr "Copiando…"
+
+msgid "Copiando… (queda %(queda)s)"
+msgstr "Copiando… (falta %(queda)s)"
+
+msgid "Se detuvo la copia."
+msgstr "A cópia foi interrompida."
+
+msgid "Terminando de escribir en el disco…"
+msgstr "Terminando de gravar no disco…"
+
+msgid "Modo desconocido: %s"
+msgstr "Modo desconhecido: %s"
+
+msgid "Restaurando…"
+msgstr "Restaurando…"
+
+msgid "Se detuvo la restauración."
+msgstr "A restauração foi interrompida."
+
+msgid "Copias de seguridad"
+msgstr "Cópias de segurança"
+
+msgid "Guarda tus documentos y fotos en un disco externo o memoria USB, y recupéralos cuando los necesites."
+msgstr "Guarde seus documentos e fotos em um disco externo ou pendrive, e recupere-os quando precisar."
+
+msgid "Última copia: %s, en %s."
+msgstr "Última cópia: %s, em %s."
+
+msgid "Añadir"
+msgstr "Adicionar"
+
+msgid "Solo se pueden guardar carpetas de tu carpeta personal: %s"
+msgstr "Só é possível guardar pastas da sua pasta pessoal: %s"
+
+msgid "No cabe: hay que copiar %s y en el disco quedan %s libres (faltan %s)."
+msgstr "Não cabe: é preciso copiar %s e o disco tem %s livres (faltam %s)."
+
+msgid "La copia no tiene: %s"
+msgstr "A cópia não tem: %s"
+
+msgid "Disco:"
+msgstr "Disco:"
+
+msgid "¿Qué quieres guardar?"
+msgstr "O que você quer guardar?"
+
+msgid "Copia:"
+msgstr "Cópia:"
+
+msgid "Hace más de un mes: vale la pena hacer otra."
+msgstr "Faz mais de um mês: vale a pena fazer outra."
+
+msgid "Añadir otra carpeta"
+msgstr "Adicionar outra pasta"
+
+msgid "Elige una carpeta dentro de tu carpeta personal."
+msgstr "Escolha uma pasta dentro da sua pasta pessoal."
+
+msgid "Así, al restaurar, cada archivo vuelve a su lugar."
+msgstr "Assim, ao restaurar, cada arquivo volta para o seu lugar."
+
+msgid "Elegir otra carpeta"
+msgstr "Escolher outra pasta"
+
+msgid "No cabe en FAT32 (4 GB o más): %s (%s)"
+msgstr "Não cabe em FAT32 (4 GB ou mais): %s (%s)"
+
+msgid "Nombre que este disco no acepta: %s"
+msgstr "Nome que este disco não aceita: %s"
+
+msgid "No se pudo crear la carpeta de la copia: %s"
+msgstr "Não foi possível criar a pasta da cópia: %s"
+
+msgid "calculando…"
+msgstr "calculando…"
+
+msgid "Elegido: %s. Libre en el disco: %s."
+msgstr "Selecionado: %s. Livre no disco: %s."
+
+msgid "Ya hay una copia tuya en este disco: solo se copiará lo nuevo o cambiado."
+msgstr "Já existe uma cópia sua neste disco: só será copiado o que é novo ou mudou."
+
+msgid "Este disco es FAT32: los archivos de 4 GB o más no se pueden guardar."
+msgstr "Este disco é FAT32: arquivos de 4 GB ou mais não podem ser guardados."
+
+msgid "%s — %s libres de %s (%s)"
+msgstr "%s — %s livres de %s (%s)"
+
+msgid "Copia de %s (%s) — %s"
+msgstr "Cópia de %s (%s) — %s"
+
+msgid "Elige la carpeta que empieza con Respaldo-Lazaro (adentro tiene el archivo %s)."
+msgstr "Escolha a pasta que começa com Respaldo-Lazaro (dentro dela está o arquivo %s)."
+
+msgid "…y %d más."
+msgstr "…e mais %d."
+
+msgid "No cabe en el disco."
+msgstr "Não cabe no disco."
+
+msgid "¿Reemplazar tus archivos con los de la copia?"
+msgstr "Substituir seus arquivos pelos da cópia?"
+
+msgid "Reemplazar"
+msgstr "Substituir"
+
+msgid "Listo. Tus archivos están de vuelta en tu carpeta personal."
+msgstr "Pronto. Seus arquivos estão de volta na sua pasta pessoal."
+
+msgid "No se copió: %s"
+msgstr "Não copiado: %s"
+
+msgid "No se restauró: %s"
+msgstr "Não restaurado: %s"
+
+msgid "Todavía no has hecho ninguna copia de seguridad."
+msgstr "Você ainda não fez nenhuma cópia de segurança."
+
+msgid "No cabe: elige menos carpetas o usa un disco más grande."
+msgstr "Não cabe: escolha menos pastas ou use um disco maior."
+
+msgid "Hay que copiar %s y quedan %s libres: faltan %s. Elige menos carpetas o usa un disco más grande."
+msgstr "É preciso copiar %s e há %s livres: faltam %s. Escolha menos pastas ou use um disco maior."
+
+msgid "Algunos archivos no se van a guardar."
+msgstr "Alguns arquivos não serão guardados."
+
+msgid "Guardar lo demás"
+msgstr "Guardar o resto"
+
+msgid "Listo. Ya puedes desconectar el disco con seguridad."
+msgstr "Pronto. Já pode desconectar o disco com segurança."
+
+msgid "Si cambiaste un archivo después de la copia, se perderán esos cambios: queda la versión de la copia (del %s). Los archivos que no están en la copia no se tocan."
+msgstr "Se você mudou um arquivo depois da cópia, essas mudanças serão perdidas: fica a versão da cópia (de %s). Os arquivos que não estão na cópia não são tocados."
+
+msgid "Se restauró casi todo, pero algunos archivos no."
+msgstr "Quase tudo foi restaurado, mas alguns arquivos não."
+
+msgid "Estos archivos tienen 4 GB o más y no caben en un disco FAT32 (puedes darle formato exFAT con Memorias USB):"
+msgstr "Estes arquivos têm 4 GB ou mais e não cabem em um disco FAT32 (você pode formatá-lo como exFAT com Pendrives USB):"
+
+msgid "Estos nombres tienen letras que este disco no acepta (como : ? * \" < > |) y no se guardarán; puedes cambiarles el nombre:"
+msgstr "Estes nomes têm caracteres que este disco não aceita (como : ? * \" < > |) e não serão guardados; você pode renomeá-los:"
+
+msgid "Tus archivos quedaron en la carpeta %s del disco."
+msgstr "Seus arquivos ficaram na pasta %s do disco."
+
+msgid "La copia terminó, pero algunos archivos no se guardaron."
+msgstr "A cópia terminou, mas alguns arquivos não foram guardados."
+
+msgid "Lo que alcanzó a traerse ya está en tu carpeta; puedes volver a restaurar para traer el resto."
+msgstr "O que já foi trazido está na sua pasta; você pode restaurar de novo para trazer o resto."
+
+msgid "No se pudo restaurar."
+msgstr "Não foi possível restaurar."
+
+msgid "Lo que alcanzó a copiarse quedó guardado: la próxima vez sigue desde ahí, sin empezar de cero."
+msgstr "O que já foi copiado ficou guardado: da próxima vez continua daí, sem começar do zero."
+
+msgid "No se pudo hacer la copia."
+msgstr "Não foi possível fazer a cópia."
+
+msgid "Guarda tus documentos y fotos en un disco externo o memoria USB, y recupéralos si el equipo se daña o borras algo sin querer. Sin internet y sin contraseña."
+msgstr "Guarde seus documentos e fotos em um disco externo ou pendrive, e recupere-os se o computador estragar ou você apagar algo sem querer. Sem internet e sem senha."
+
+msgid "El disco se desconectó: conéctalo de nuevo."
+msgstr "O disco foi desconectado: conecte-o de novo."
+
+msgid "El disco se desconectó antes de terminar: conéctalo y vuelve a hacer la copia."
+msgstr "O disco foi desconectado antes de terminar: conecte-o e faça a cópia de novo."

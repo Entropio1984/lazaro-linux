@@ -38,6 +38,7 @@ Programas & La tienda de aplicaciones, Aplicaciones de Flathub (activar
   (capítulos~\ref{cap:13-programas} y~\ref{cap:10-multimedia}). \\
 Tu equipo & Ver el hardware, Liberar espacio
   (sección~\ref{sec:espacio}), Memorias USB (sección~\ref{sec:usb}),
+  Copias de seguridad (sección~\ref{sec:respaldos}),
   Cuentas de usuario (sección~\ref{sec:usuarios}), el Afinador, el Kernel Lázaro y, con
   tarjetas NVIDIA antiguas, la resolución del modo seguro. \\
 Ayuda & El Diagnóstico, contar un problema y la página del proyecto
@@ -347,6 +348,60 @@ Cuando dice \emph{Listo}, ya puedes desconectar la memoria. Avisa si la
 imagen no cabe, si está comprimida (descomprímela antes) o si es de
 Windows: grabada así no arranca, para Windows hace falta otro programa
 (como Ventoy).
+
+\section{Copias de seguridad}\label{sec:respaldos}
+
+\menu{Copias de seguridad}, en la Bienvenida (\emph{Tu equipo}) y en el
+menú de aplicaciones, guarda tus documentos y fotos en un disco externo,
+memoria USB o tarjeta SD, y los trae de vuelta si el equipo se daña o
+borras algo sin querer. No hace falta internet ni contraseña.
+
+Arriba dice cuándo hiciste la última copia y en qué disco. Conecta el
+disco externo: aparece solo en la lista (o pulsa \menu{Actualizar}). El
+disco del equipo nunca aparece.
+
+\captura{respaldos}{Copias de seguridad: elegir qué guardar}
+
+Para hacer una copia:
+\begin{enumerate}
+  \item En \menu{Hacer copia}, marca las carpetas que quieres guardar.
+  \menu{Descargas} va sin marcar: casi todo lo de ahí se puede volver a
+  descargar. Con \menu{Añadir otra carpeta} agregas otra de tu carpeta
+  personal.
+  \item Pulsa \menu{Guardar copia ahora}. Si algo no se puede guardar en
+  ese disco (en FAT32, los archivos de 4\,GB o más; en los formatos de
+  Windows, los nombres con letras como \texttt{:} o \texttt{?}), te lo
+  dice antes y puedes guardar lo demás. Si no cabe, dice cuánto espacio
+  falta.
+  \item Espera a que diga \emph{Listo}: entonces ya puedes desconectar el
+  disco.
+\end{enumerate}
+
+La copia queda en la carpeta \texttt{Respaldo-Lazaro-} seguida del nombre
+del equipo y del tuyo. La próxima vez solo copia lo nuevo o lo que
+cambió, así que es mucho más rápida. Lo que borres en el equipo
+\textbf{no} se borra de la copia (por si fue sin querer). La papelera y
+los archivos temporales no se guardan.
+
+\menu{Cancelar} detiene la copia: lo que alcanzó a copiarse queda
+guardado y la próxima vez sigue desde ahí.
+
+\captura{respaldos-restaurar}{Restaurar tus archivos desde una copia}
+
+Para recuperar tus archivos:
+\begin{enumerate}
+  \item Conecta el disco y abre \menu{Restaurar}. Elige la copia (si la
+  moviste a otra carpeta, usa \menu{Elegir otra carpeta}).
+  \item Marca las carpetas que quieres traer.
+  \item Elige cómo:
+  \begin{itemize}
+    \item \menu{Conservar mis archivos actuales} (recomendado): solo
+    trae lo que falta; lo que cambiaste después de la copia no se toca.
+    \item \menu{Reemplazar mis archivos con los de la copia}: deja la
+    versión de la copia (pide confirmar).
+  \end{itemize}
+  \item Pulsa \menu{Restaurar archivos}.
+\end{enumerate}
 
 \section{Controladores: lo que le falta al hardware}\label{sec:controladores}
 

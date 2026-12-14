@@ -2626,3 +2626,240 @@ msgstr "Wait until it finishes."
 
 msgid "FAT32 no sirve para discos de más de 2 TB: elige exFAT (Windows, Mac y Linux) o ext4 (solo Linux)."
 msgstr "FAT32 doesn't work on disks larger than 2 TB: choose exFAT (Windows, Mac and Linux) or ext4 (Linux only)."
+
+msgid "El disco se llenó antes de terminar."
+msgstr "The drive filled up before finishing."
+
+msgid "Falta el programa rsync. Pulsa Actualizar sistema en la Bienvenida y vuelve a probar."
+msgstr "The rsync program is missing. Press Update system in Welcome and try again."
+
+msgid "rsync terminó con el código %d."
+msgstr "rsync ended with code %d."
+
+msgid "Ese disco no sirve para guardar copias: conéctalo de nuevo o elige otro."
+msgstr "That drive can't be used for backups: plug it in again or choose another one."
+
+msgid "Elige al menos una carpeta."
+msgstr "Choose at least one folder."
+
+msgid "Esa carpeta no es una copia de seguridad de Lázaro."
+msgstr "That folder is not a Lázaro backup."
+
+msgid "La copia está vacía."
+msgstr "The backup is empty."
+
+msgid "Restaurando… (queda %(queda)s)"
+msgstr "Restoring… (%(queda)s left)"
+
+msgid "Conecta un disco externo o memoria USB y pulsa Actualizar."
+msgstr "Plug in an external drive or USB stick and press Refresh."
+
+msgid "Hacer copia"
+msgstr "Back up"
+
+msgid "Añadir otra carpeta…"
+msgstr "Add another folder…"
+
+msgid "Guardar copia ahora"
+msgstr "Back up now"
+
+msgid "Restaurar"
+msgstr "Restore"
+
+msgid "Elegir otra carpeta…"
+msgstr "Choose another folder…"
+
+msgid "Este disco no tiene copias de seguridad de Lázaro."
+msgstr "This drive has no Lázaro backups."
+
+msgid "Conservar mis archivos actuales (recomendado): solo trae lo que falta"
+msgstr "Keep my current files (recommended): only bring back what's missing"
+
+msgid "Reemplazar mis archivos con los de la copia"
+msgstr "Replace my files with the ones in the backup"
+
+msgid "Restaurar archivos"
+msgstr "Restore files"
+
+msgid "Otra ventana de Copias de seguridad está trabajando: espera a que termine."
+msgstr "Another Backups window is working: wait until it finishes."
+
+msgid "No se pudo escribir en el disco: ¿se desconectó?"
+msgstr "Couldn't write to the drive: was it unplugged?"
+
+msgid "Revisando qué falta copiar…"
+msgstr "Checking what needs to be copied…"
+
+msgid "Copiando…"
+msgstr "Copying…"
+
+msgid "Copiando… (queda %(queda)s)"
+msgstr "Copying… (%(queda)s left)"
+
+msgid "Se detuvo la copia."
+msgstr "The backup was stopped."
+
+msgid "Terminando de escribir en el disco…"
+msgstr "Finishing writing to the drive…"
+
+msgid "Modo desconocido: %s"
+msgstr "Unknown mode: %s"
+
+msgid "Restaurando…"
+msgstr "Restoring…"
+
+msgid "Se detuvo la restauración."
+msgstr "The restore was stopped."
+
+msgid "Copias de seguridad"
+msgstr "Backups"
+
+msgid "Guarda tus documentos y fotos en un disco externo o memoria USB, y recupéralos cuando los necesites."
+msgstr "Save your documents and photos to an external drive or USB stick, and get them back when you need them."
+
+msgid "Última copia: %s, en %s."
+msgstr "Last backup: %s, on %s."
+
+msgid "Añadir"
+msgstr "Add"
+
+msgid "Solo se pueden guardar carpetas de tu carpeta personal: %s"
+msgstr "Only folders inside your home folder can be backed up: %s"
+
+msgid "No cabe: hay que copiar %s y en el disco quedan %s libres (faltan %s)."
+msgstr "It doesn't fit: %s must be copied and the drive has %s free (%s short)."
+
+msgid "La copia no tiene: %s"
+msgstr "The backup doesn't have: %s"
+
+msgid "Disco:"
+msgstr "Drive:"
+
+msgid "¿Qué quieres guardar?"
+msgstr "What do you want to save?"
+
+msgid "Copia:"
+msgstr "Backup:"
+
+msgid "Hace más de un mes: vale la pena hacer otra."
+msgstr "That was over a month ago: it's worth making another one."
+
+msgid "Añadir otra carpeta"
+msgstr "Add another folder"
+
+msgid "Elige una carpeta dentro de tu carpeta personal."
+msgstr "Choose a folder inside your home folder."
+
+msgid "Así, al restaurar, cada archivo vuelve a su lugar."
+msgstr "That way, when restoring, every file goes back to its place."
+
+msgid "Elegir otra carpeta"
+msgstr "Choose another folder"
+
+msgid "No cabe en FAT32 (4 GB o más): %s (%s)"
+msgstr "Doesn't fit on FAT32 (4 GB or more): %s (%s)"
+
+msgid "Nombre que este disco no acepta: %s"
+msgstr "Name this drive doesn't accept: %s"
+
+msgid "No se pudo crear la carpeta de la copia: %s"
+msgstr "Couldn't create the backup folder: %s"
+
+msgid "calculando…"
+msgstr "calculating…"
+
+msgid "Elegido: %s. Libre en el disco: %s."
+msgstr "Selected: %s. Free on the drive: %s."
+
+msgid "Ya hay una copia tuya en este disco: solo se copiará lo nuevo o cambiado."
+msgstr "There's already a backup of yours on this drive: only new or changed files will be copied."
+
+msgid "Este disco es FAT32: los archivos de 4 GB o más no se pueden guardar."
+msgstr "This drive is FAT32: files of 4 GB or more can't be saved."
+
+msgid "%s — %s libres de %s (%s)"
+msgstr "%s — %s free of %s (%s)"
+
+msgid "Copia de %s (%s) — %s"
+msgstr "Backup of %s (%s) — %s"
+
+msgid "Elige la carpeta que empieza con Respaldo-Lazaro (adentro tiene el archivo %s)."
+msgstr "Choose the folder whose name starts with Respaldo-Lazaro (it contains the file %s)."
+
+msgid "…y %d más."
+msgstr "…and %d more."
+
+msgid "No cabe en el disco."
+msgstr "It doesn't fit on the drive."
+
+msgid "¿Reemplazar tus archivos con los de la copia?"
+msgstr "Replace your files with the ones in the backup?"
+
+msgid "Reemplazar"
+msgstr "Replace"
+
+msgid "Listo. Tus archivos están de vuelta en tu carpeta personal."
+msgstr "Done. Your files are back in your home folder."
+
+msgid "No se copió: %s"
+msgstr "Not copied: %s"
+
+msgid "No se restauró: %s"
+msgstr "Not restored: %s"
+
+msgid "Todavía no has hecho ninguna copia de seguridad."
+msgstr "You haven't made any backup yet."
+
+msgid "No cabe: elige menos carpetas o usa un disco más grande."
+msgstr "It doesn't fit: choose fewer folders or use a bigger drive."
+
+msgid "Hay que copiar %s y quedan %s libres: faltan %s. Elige menos carpetas o usa un disco más grande."
+msgstr "%s must be copied and %s is free: %s short. Choose fewer folders or use a bigger drive."
+
+msgid "Algunos archivos no se van a guardar."
+msgstr "Some files won't be saved."
+
+msgid "Guardar lo demás"
+msgstr "Save the rest"
+
+msgid "Listo. Ya puedes desconectar el disco con seguridad."
+msgstr "Done. You can now safely unplug the drive."
+
+msgid "Si cambiaste un archivo después de la copia, se perderán esos cambios: queda la versión de la copia (del %s). Los archivos que no están en la copia no se tocan."
+msgstr "If you changed a file after the backup, those changes will be lost: the backup's version (from %s) stays. Files that aren't in the backup are not touched."
+
+msgid "Se restauró casi todo, pero algunos archivos no."
+msgstr "Almost everything was restored, but some files weren't."
+
+msgid "Estos archivos tienen 4 GB o más y no caben en un disco FAT32 (puedes darle formato exFAT con Memorias USB):"
+msgstr "These files are 4 GB or larger and don't fit on a FAT32 drive (you can format it as exFAT with USB drives):"
+
+msgid "Estos nombres tienen letras que este disco no acepta (como : ? * \" < > |) y no se guardarán; puedes cambiarles el nombre:"
+msgstr "These names have characters this drive doesn't accept (like : ? * \" < > |) and won't be saved; you can rename them:"
+
+msgid "Tus archivos quedaron en la carpeta %s del disco."
+msgstr "Your files are in the folder %s on the drive."
+
+msgid "La copia terminó, pero algunos archivos no se guardaron."
+msgstr "The backup finished, but some files weren't saved."
+
+msgid "Lo que alcanzó a traerse ya está en tu carpeta; puedes volver a restaurar para traer el resto."
+msgstr "What was already brought back is in your folder; you can restore again to bring the rest."
+
+msgid "No se pudo restaurar."
+msgstr "Couldn't restore."
+
+msgid "Lo que alcanzó a copiarse quedó guardado: la próxima vez sigue desde ahí, sin empezar de cero."
+msgstr "What was already copied is saved: next time it continues from there, without starting over."
+
+msgid "No se pudo hacer la copia."
+msgstr "Couldn't make the backup."
+
+msgid "Guarda tus documentos y fotos en un disco externo o memoria USB, y recupéralos si el equipo se daña o borras algo sin querer. Sin internet y sin contraseña."
+msgstr "Save your documents and photos to an external drive or USB stick, and get them back if the computer breaks or you delete something by mistake. No internet and no password needed."
+
+msgid "El disco se desconectó: conéctalo de nuevo."
+msgstr "The drive was unplugged: plug it in again."
+
+msgid "El disco se desconectó antes de terminar: conéctalo y vuelve a hacer la copia."
+msgstr "The drive was unplugged before finishing: plug it in and make the backup again."

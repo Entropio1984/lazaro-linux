@@ -49,7 +49,7 @@ L="$LAZARO_DIR/live"
 # tienen sueltos).
 for p in lazaro-diagnostico lazaro-controladores lazaro-afinador lazaro-kernel lazaro-repositorio \
 	lazaro-bienvenida lazaro-flatpak lazaro-nubes lazaro-actualizador lazaro-arreglos lazaro-actualizar-raiz \
-	lazaro-nvidia lazaro-espejo lazaro-impresoras lazaro-espacio lazaro-usuarios lazaro-usb; do
+	lazaro-nvidia lazaro-espejo lazaro-impresoras lazaro-espacio lazaro-usuarios lazaro-usb lazaro-respaldos; do
 	install -Dm755 "$L/usr/sbin/$p" "$A/usr/share/lazaro/programas/$p"
 done
 for f in lazaro-controladores.initd lazaro-afinador.initd lazaro-kernel.initd; do
@@ -80,6 +80,7 @@ install -Dm644 "$L/usr/share/lazaro/lazaro-impresoras.desktop" "$A/usr/share/app
 install -Dm644 "$L/usr/share/lazaro/lazaro-espacio.desktop" "$A/usr/share/applications/lazaro-espacio.desktop"
 install -Dm644 "$L/usr/share/lazaro/lazaro-usuarios.desktop" "$A/usr/share/applications/lazaro-usuarios.desktop"
 install -Dm644 "$L/usr/share/lazaro/lazaro-usb.desktop" "$A/usr/share/applications/lazaro-usb.desktop"
+install -Dm644 "$L/usr/share/lazaro/lazaro-respaldos.desktop" "$A/usr/share/applications/lazaro-respaldos.desktop"
 # El aviso de disco lleno: el post-install lo pone en /etc/xdg/autostart.
 install -Dm644 "$L/usr/share/lazaro/lazaro-espacio-aviso.desktop" "$A/usr/share/lazaro/lazaro-espacio-aviso.desktop"
 install -Dm644 "$L/etc/xdg/autostart/lazaro-controladores.desktop" "$A/usr/share/lazaro/lazaro-controladores-sesion.desktop"
@@ -116,6 +117,8 @@ sed -i 's|^Exec=lazaro-usuarios|Exec=/usr/local/sbin/lazaro-usuarios|' \
 	"$A/usr/share/applications/lazaro-usuarios.desktop"
 sed -i 's|^Exec=lazaro-usb|Exec=/usr/local/sbin/lazaro-usb|' \
 	"$A/usr/share/applications/lazaro-usb.desktop"
+sed -i 's|^Exec=lazaro-respaldos|Exec=/usr/local/sbin/lazaro-respaldos|' \
+	"$A/usr/share/applications/lazaro-respaldos.desktop"
 for f in "$A/usr/share/applications/lazaro-controladores.desktop" \
 	"$A/usr/share/lazaro/lazaro-controladores-sesion.desktop" \
 	"$A/usr/share/applications/lazaro-afinador.desktop" \
@@ -124,7 +127,8 @@ for f in "$A/usr/share/applications/lazaro-controladores.desktop" \
 	"$A/usr/share/applications/lazaro-espacio.desktop" \
 	"$A/usr/share/lazaro/lazaro-espacio-aviso.desktop" \
 	"$A/usr/share/applications/lazaro-usuarios.desktop" \
-	"$A/usr/share/applications/lazaro-usb.desktop"; do
+	"$A/usr/share/applications/lazaro-usb.desktop" \
+	"$A/usr/share/applications/lazaro-respaldos.desktop"; do
 	grep -q '^Exec=/usr/local/sbin/' "$f" || die "${f##*/} no quedó con la ruta completa"
 done
 for t in 64x64 256x256; do
