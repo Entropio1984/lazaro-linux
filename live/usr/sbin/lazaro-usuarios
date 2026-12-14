@@ -925,7 +925,8 @@ def ventana_principal():
                     buttons=Gtk.ButtonsType.NONE,
                     text=(_("¿Quitarte la administración?") if propia
                           else _("¿Quitarle la administración a %s?") % c["nombre"]))
-                d.format_secondary_text(_("Ya no podrá instalar programas ni cambiar el sistema."))
+                d.format_secondary_text(_("Ya no podrás instalar programas ni cambiar el sistema.") if propia
+                                        else _("Ya no podrá instalar programas ni cambiar el sistema."))
                 d.add_button(_("Cancelar"), Gtk.ResponseType.CANCEL)
                 d.add_button(_("Quitar administración"), Gtk.ResponseType.OK)
                 r = d.run()
@@ -1066,8 +1067,10 @@ def ventana_principal():
                 if rc == 0:
                     aviso(listo)
                 else:
-                    aviso(_("No se cambió la contraseña. Revisa que la actual esté bien escrita."),
-                          Gtk.MessageType.ERROR, sal)
+                    # El motivo lo da passwd (la actual mal escrita o la
+                    # nueva rechazada); sin motivo, lo más probable.
+                    aviso(_("No se cambió la contraseña."), Gtk.MessageType.ERROR,
+                          sal or _("Revisa que la actual esté bien escrita."))
                 return False
             threading.Thread(target=trabajo, daemon=True).start()
 
