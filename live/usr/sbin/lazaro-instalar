@@ -1316,6 +1316,16 @@ paso_bienvenida() { # RAIZ
 				"$1/usr/share/applications/lazaro-usuarios.desktop"
 		fi
 	fi
+	# Memorias USB (botón de la Bienvenida y menú): formatear y grabar
+	# imágenes sin riesgo de tocar el disco del equipo.
+	if [ -x /usr/sbin/lazaro-usb ]; then
+		install -Dm755 /usr/sbin/lazaro-usb "$1/usr/local/sbin/lazaro-usb"
+		if [ -f "$DATOS/lazaro-usb.desktop" ]; then
+			install -Dm644 "$DATOS/lazaro-usb.desktop" "$1/usr/share/applications/lazaro-usb.desktop"
+			sed -i 's|^Exec=lazaro-usb|Exec=/usr/local/sbin/lazaro-usb|' \
+				"$1/usr/share/applications/lazaro-usb.desktop"
+		fi
+	fi
 	mkdir -p "$1/usr/share/lazaro"
 	rm -rf "$1/usr/share/lazaro/bienvenida"
 	cp -a "$DATOS/bienvenida" "$1/usr/share/lazaro/"

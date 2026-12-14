@@ -2353,3 +2353,264 @@ msgstr "The password was not changed."
 
 msgid "Revisa que la actual esté bien escrita."
 msgstr "Check that the current one is typed correctly."
+
+msgid "Memoria USB"
+msgstr "USB drive"
+
+msgid "Cerrando la memoria…"
+msgstr "Closing the drive…"
+
+msgid "La memoria no mostró la partición nueva. Desconéctala, vuelve a conectarla y prueba otra vez."
+msgstr "The drive did not show the new partition. Unplug it, plug it back in and try again."
+
+msgid "Terminando de guardar en la memoria…"
+msgstr "Finishing saving to the drive…"
+
+msgid "Borrando lo que había…"
+msgstr "Erasing what was there…"
+
+msgid "Creando la partición…"
+msgstr "Creating the partition…"
+
+msgid "Grabando…"
+msgstr "Writing…"
+
+msgid "Comprobando la memoria…"
+msgstr "Checking the drive…"
+
+msgid "Eso no es un archivo de imagen."
+msgstr "That is not an image file."
+
+msgid "La imagen está vacía."
+msgstr "The image is empty."
+
+msgid "La imagen está comprimida: descomprímela primero (clic derecho → Extraer)."
+msgstr "The image is compressed: extract it first (right click → Extract)."
+
+msgid "Parece una imagen de Windows: grabada así no arranca. Para Windows hace falta otro programa (por ejemplo, Ventoy)."
+msgstr "This looks like a Windows image: written this way it will not boot. Windows needs another program (for example, Ventoy)."
+
+msgid "Esta imagen no parece hecha para arrancar desde una memoria USB (solo desde un DVD). Puede que no arranque."
+msgstr "This image does not seem made to boot from a USB drive (only from a DVD). It may not boot."
+
+msgid "La memoria %s ya no está conectada o la está usando el sistema."
+msgstr "The drive %s is no longer connected or the system is using it."
+
+msgid "Instalando %s…"
+msgstr "Installing %s…"
+
+msgid "Dando formato (%s)…"
+msgstr "Formatting (%s)…"
+
+msgid "Conecta una memoria USB y pulsa Actualizar."
+msgstr "Plug in a USB drive and press Refresh."
+
+msgid "Formatear"
+msgstr "Format"
+
+msgid "Formatear memoria"
+msgstr "Format drive"
+
+msgid "Grabar imagen"
+msgstr "Write image"
+
+msgid "Imágenes de disco (.iso, .img)"
+msgstr "Disk images (.iso, .img)"
+
+msgid "Todos los archivos"
+msgstr "All files"
+
+msgid "Otra ventana de Memorias USB está trabajando: espera a que termine."
+msgstr "Another USB drives window is working: wait for it to finish."
+
+msgid "%s no es una memoria USB."
+msgstr "%s is not a USB drive."
+
+msgid "Formato desconocido: %s"
+msgstr "Unknown format: %s"
+
+msgid "No se sabe quién pidió grabar la imagen."
+msgstr "It is not known who asked to write the image."
+
+msgid "La imagen se acortó mientras se grababa."
+msgstr "The image got shorter while it was being written."
+
+msgid "La imagen está guardada en esa misma memoria: cópiala antes a tu carpeta personal."
+msgstr "The image is stored on that same drive: copy it to your home folder first."
+
+msgid "Se detuvo antes de terminar."
+msgstr "It stopped before finishing."
+
+msgid "Memorias USB"
+msgstr "USB drives"
+
+msgid "Formatea una memoria USB o graba una imagen ISO sin riesgo de tocar tu disco."
+msgstr "Format a USB drive or write an ISO image without risking your disk."
+
+msgid "Por ejemplo: FOTOS"
+msgstr "For example: PHOTOS"
+
+msgid "Compatible con todo (Windows, TV, carros y Linux) — FAT32"
+msgstr "Works everywhere (Windows, TV, cars and Linux) — FAT32"
+
+msgid "Archivos de hasta 4 GB cada uno."
+msgstr "Files up to 4 GB each."
+
+msgid "Archivos grandes (Windows, Mac y Linux) — exFAT"
+msgstr "Large files (Windows, Mac and Linux) — exFAT"
+
+msgid "Solo para Linux — ext4"
+msgstr "Linux only — ext4"
+
+msgid "Windows y los televisores no la leen."
+msgstr "Windows and TVs cannot read it."
+
+msgid "Para instalar un sistema (por ejemplo, Lázaro) desde la memoria. Se borra todo lo que tenga."
+msgstr "To install a system (for example, Lázaro) from the drive. Everything on it is erased."
+
+msgid "Elige la imagen"
+msgstr "Choose the image"
+
+msgid "Comprobar la descarga antes de grabar"
+msgstr "Check the download before writing"
+
+msgid "Comprobar la memoria al terminar (tarda un poco más, pero descubre memorias dañadas)"
+msgstr "Check the drive when finished (takes a bit longer, but catches damaged drives)"
+
+msgid "Deteniendo…"
+msgstr "Stopping…"
+
+msgid "Quedará vacía, con formato %s."
+msgstr "It will be left empty, formatted as %s."
+
+msgid "Comprobando la descarga…"
+msgstr "Checking the download…"
+
+msgid "No se puede leer la imagen: %s"
+msgstr "The image cannot be read: %s"
+
+msgid "No se pudo preparar el trabajo: %s"
+msgstr "The work could not be prepared: %s"
+
+msgid "No se pudo borrar lo que había en la memoria."
+msgstr "What was on the drive could not be erased."
+
+msgid "No se pudo crear la partición."
+msgstr "The partition could not be created."
+
+msgid "No se pudo dar formato a la memoria."
+msgstr "The drive could not be formatted."
+
+msgid "Grabando… %s de %s · %s"
+msgstr "Writing… %s of %s · %s"
+
+msgid "La memoria no guardó bien la imagen (falla cerca de %s). Puede estar dañada o ser falsa: prueba con otra."
+msgstr "The drive did not store the image correctly (fails near %s). It may be damaged or fake: try another one."
+
+msgid "Comprobando… %s de %s · %s"
+msgstr "Checking… %s of %s · %s"
+
+msgid "La imagen (%s) no cabe en la memoria (%s)."
+msgstr "The image (%s) does not fit on the drive (%s)."
+
+msgid "Falló la escritura en la memoria: %s"
+msgstr "Writing to the drive failed: %s"
+
+msgid "Memoria:"
+msgstr "Drive:"
+
+msgid "Nombre de la memoria:"
+msgstr "Drive name:"
+
+msgid "¿Dónde la vas a usar?"
+msgstr "Where will you use it?"
+
+msgid "La primera vez se instala lo necesario: hace falta internet."
+msgstr "The first time, what is needed gets installed: internet is required."
+
+msgid "Imagen:"
+msgstr "Image:"
+
+msgid "Imagen de %s."
+msgstr "Image of %s."
+
+msgid "Es muy grande para ser una memoria: revisa que no sea un disco externo con tus archivos."
+msgstr "It is very large for a USB stick: make sure it is not an external disk with your files."
+
+msgid "Borrar y formatear"
+msgstr "Erase and format"
+
+msgid "Borrar y grabar"
+msgstr "Erase and write"
+
+msgid "Espera a que termine (o pulsa Cancelar)."
+msgstr "Wait for it to finish (or press Cancel)."
+
+msgid "Tarjeta SD"
+msgstr "SD card"
+
+msgid "La memoria de %s cambió desde que la elegiste (¿la cambiaste por otra?). Vuelve a elegirla."
+msgstr "The drive at %s changed since you chose it (did you swap it for another?). Choose it again."
+
+msgid "La memoria está en uso: cierra los archivos y carpetas abiertos de ella y vuelve a probar."
+msgstr "The drive is in use: close its open files and folders and try again."
+
+msgid "Falta %s y no se pudo instalar: conéctate a internet y vuelve a probar."
+msgstr "%s is missing and could not be installed: connect to the internet and try again."
+
+msgid "No se pudo abrir la memoria: %s"
+msgstr "The drive could not be opened: %s"
+
+msgid "No cabe en esta memoria: hace falta una de %s o más."
+msgstr "It does not fit on this drive: you need one of %s or more."
+
+msgid "Está guardada en esa misma memoria: cópiala antes a tu carpeta personal."
+msgstr "It is stored on that same drive: copy it to your home folder first."
+
+msgid "Comprobar la descarga antes de grabar (con %s)"
+msgstr "Check the download before writing (with %s)"
+
+msgid "Se borrará todo lo que hay en %s (%s). Esta acción no se puede deshacer."
+msgstr "Everything on %s (%s) will be erased. This cannot be undone."
+
+msgid "Ahora se llama: %s."
+msgstr "It is now called: %s."
+
+msgid "Está abierta en %s: se cerrará antes."
+msgstr "It is open at %s: it will be closed first."
+
+msgid "No se hizo nada: no se escribió la contraseña."
+msgstr "Nothing was done: the password was not entered."
+
+msgid "Se llamará %s."
+msgstr "It will be called %s."
+
+msgid "Listo. Ya puedes desconectar la memoria con seguridad."
+msgstr "Done. You can now safely unplug the drive."
+
+msgid "Se grabará %s."
+msgstr "%s will be written."
+
+msgid "La descarga está dañada: no se grabó nada."
+msgstr "The download is damaged: nothing was written."
+
+msgid "La imagen no coincide con su suma de comprobación. Vuelve a descargarla."
+msgstr "The image does not match its checksum. Download it again."
+
+msgid "Cabe en esta memoria."
+msgstr "It fits on this drive."
+
+msgid "Se detuvo la grabación."
+msgstr "Writing was stopped."
+
+msgid "La memoria quedó a medias: vuelve a grabarla o dale formato antes de usarla."
+msgstr "The drive was left half written: write it again or format it before using it."
+
+msgid "No se pudo terminar."
+msgstr "It could not be finished."
+
+msgid "Listo. La memoria quedó bien grabada (se comprobó). Ya puedes desconectarla con seguridad."
+msgstr "Done. The drive was written correctly (it was checked). You can now safely unplug it."
+
+msgid "Formatea una memoria USB o tarjeta SD, o graba una imagen ISO para instalar un sistema. Solo muestra memorias: tu disco no corre riesgo."
+msgstr "Format a USB drive or SD card, or write an ISO image to install a system. It only shows removable drives: your disk is not at risk."

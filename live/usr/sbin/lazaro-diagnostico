@@ -269,6 +269,7 @@ _ 'Reuniendo información... (suele tardar menos de un minuto)'; echo
 	corre df -h
 	archivo /var/log/lazaro-espacio.log 20
 	archivo /var/log/lazaro-usuarios.log 20
+	archivo /var/log/lazaro-usb.log 20
 	corre lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL
 	dmesg | grep -iE "not properly unmounted|I/O error|exfat|fat-fs" | tail -n 20
 	archivo /etc/fstab

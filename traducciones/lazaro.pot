@@ -35,11 +35,11 @@ msgstr ""
 msgid "Solo actualizar"
 msgstr ""
 
-#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-espejo live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes live/usr/sbin/lazaro-usuarios
+#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-espejo live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
 msgid "Cerrar"
 msgstr ""
 
-#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-usuarios
+#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
 msgid "Escribe tu contraseña en la ventana que aparece…"
 msgstr ""
 
@@ -333,7 +333,7 @@ msgstr ""
 msgid "No se pudo abrir: %s"
 msgstr ""
 
-#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto live/usr/sbin/lazaro-usuarios
+#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
 msgid "Cancelar"
 msgstr ""
 
@@ -678,7 +678,7 @@ msgstr ""
 msgid "%s: %d cosas no se pudieron borrar."
 msgstr ""
 
-#: live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-usuarios
+#: live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
 msgid "%s tardó demasiado y se detuvo."
 msgstr ""
 
@@ -754,7 +754,7 @@ msgstr ""
 msgid "No hay nada que limpiar: todo está en orden."
 msgstr ""
 
-#: live/usr/sbin/lazaro-espacio
+#: live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-usb
 msgid "Otro programa de Lázaro está instalando: prueba más tarde."
 msgstr ""
 
@@ -2049,6 +2049,354 @@ msgstr ""
 msgid "No se pudo instalar la aplicación."
 msgstr ""
 
+#: live/usr/sbin/lazaro-usb
+msgid "Memoria USB"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Cerrando la memoria…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La memoria no mostró la partición nueva. Desconéctala, vuelve a conectarla y prueba otra vez."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Terminando de guardar en la memoria…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Borrando lo que había…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Creando la partición…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Grabando…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Comprobando la memoria…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Eso no es un archivo de imagen."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La imagen está vacía."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La imagen está comprimida: descomprímela primero (clic derecho → Extraer)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Parece una imagen de Windows: grabada así no arranca. Para Windows hace falta otro programa (por ejemplo, Ventoy)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Esta imagen no parece hecha para arrancar desde una memoria USB (solo desde un DVD). Puede que no arranque."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La memoria %s ya no está conectada o la está usando el sistema."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Instalando %s…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Dando formato (%s)…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb live/usr/share/lazaro/bienvenida/funciones/12-actualizar.conf
+msgid "Actualizar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Conecta una memoria USB y pulsa Actualizar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Formatear"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Formatear memoria"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Grabar imagen"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Imágenes de disco (.iso, .img)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Todos los archivos"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Otra ventana de Memorias USB está trabajando: espera a que termine."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "%s no es una memoria USB."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Formato desconocido: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "No se sabe quién pidió grabar la imagen."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La imagen se acortó mientras se grababa."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La imagen está guardada en esa misma memoria: cópiala antes a tu carpeta personal."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Se detuvo antes de terminar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb live/usr/share/lazaro/bienvenida/funciones/32-usb.conf
+msgid "Memorias USB"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Formatea una memoria USB o graba una imagen ISO sin riesgo de tocar tu disco."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Por ejemplo: FOTOS"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Compatible con todo (Windows, TV, carros y Linux) — FAT32"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Archivos de hasta 4 GB cada uno."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Archivos grandes (Windows, Mac y Linux) — exFAT"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Solo para Linux — ext4"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Windows y los televisores no la leen."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Para instalar un sistema (por ejemplo, Lázaro) desde la memoria. Se borra todo lo que tenga."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Elige la imagen"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Comprobar la descarga antes de grabar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Comprobar la memoria al terminar (tarda un poco más, pero descubre memorias dañadas)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Deteniendo…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Quedará vacía, con formato %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Comprobando la descarga…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "No se puede leer la imagen: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "No se pudo preparar el trabajo: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "No se pudo borrar lo que había en la memoria."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "No se pudo crear la partición."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "No se pudo dar formato a la memoria."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Grabando… %s de %s · %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La memoria no guardó bien la imagen (falla cerca de %s). Puede estar dañada o ser falsa: prueba con otra."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Comprobando… %s de %s · %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La imagen (%s) no cabe en la memoria (%s)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Falló la escritura en la memoria: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Memoria:"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Nombre de la memoria:"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "¿Dónde la vas a usar?"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La primera vez se instala lo necesario: hace falta internet."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Imagen:"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Imagen de %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Es muy grande para ser una memoria: revisa que no sea un disco externo con tus archivos."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Borrar y formatear"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Borrar y grabar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Espera a que termine (o pulsa Cancelar)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Tarjeta SD"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La memoria de %s cambió desde que la elegiste (¿la cambiaste por otra?). Vuelve a elegirla."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La memoria está en uso: cierra los archivos y carpetas abiertos de ella y vuelve a probar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Falta %s y no se pudo instalar: conéctate a internet y vuelve a probar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "No se pudo abrir la memoria: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "No cabe en esta memoria: hace falta una de %s o más."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Está guardada en esa misma memoria: cópiala antes a tu carpeta personal."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Comprobar la descarga antes de grabar (con %s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Se borrará todo lo que hay en %s (%s). Esta acción no se puede deshacer."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Ahora se llama: %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Está abierta en %s: se cerrará antes."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "No se hizo nada: no se escribió la contraseña."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Se llamará %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Listo. Ya puedes desconectar la memoria con seguridad."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Se grabará %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La descarga está dañada: no se grabó nada."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La imagen no coincide con su suma de comprobación. Vuelve a descargarla."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Cabe en esta memoria."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Se detuvo la grabación."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "La memoria quedó a medias: vuelve a grabarla o dale formato antes de usarla."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "No se pudo terminar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Listo. La memoria quedó bien grabada (se comprobó). Ya puedes desconectarla con seguridad."
+msgstr ""
+
 #: live/usr/sbin/lazaro-usuarios
 msgid "El nombre de usuario lleva solo minúsculas sin tildes, números, - o _, y empieza con una letra."
 msgstr ""
@@ -2382,10 +2730,6 @@ msgid "La guía para usar el sistema, explicada desde cero y sin palabras técni
 msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/12-actualizar.conf
-msgid "Actualizar"
-msgstr ""
-
-#: live/usr/share/lazaro/bienvenida/funciones/12-actualizar.conf
 msgid "Busca e instala las mejoras y los arreglos de seguridad. Conviene hacerlo cada semana."
 msgstr ""
 
@@ -2437,7 +2781,7 @@ msgstr ""
 msgid "Ver el hardware"
 msgstr ""
 
-#: live/usr/share/lazaro/bienvenida/funciones/30-hardware.conf live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf live/usr/share/lazaro/bienvenida/funciones/33-usuarios.conf live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf
+#: live/usr/share/lazaro/bienvenida/funciones/30-hardware.conf live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf live/usr/share/lazaro/bienvenida/funciones/32-usb.conf live/usr/share/lazaro/bienvenida/funciones/33-usuarios.conf live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf
 msgid "Tu equipo"
 msgstr ""
 
@@ -2455,6 +2799,10 @@ msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf
 msgid "Ajusta el sistema para que el equipo responda mejor. Todo lo que hace se puede quitar."
+msgstr ""
+
+#: live/usr/share/lazaro/bienvenida/funciones/32-usb.conf
+msgid "Formatea una memoria USB o tarjeta SD, o graba una imagen ISO para instalar un sistema. Solo muestra memorias: tu disco no corre riesgo."
 msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/33-usuarios.conf

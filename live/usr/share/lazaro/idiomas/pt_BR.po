@@ -2353,3 +2353,264 @@ msgstr "A senha não foi alterada."
 
 msgid "Revisa que la actual esté bien escrita."
 msgstr "Verifique se a atual está escrita corretamente."
+
+msgid "Memoria USB"
+msgstr "Pendrive USB"
+
+msgid "Cerrando la memoria…"
+msgstr "Fechando o pendrive…"
+
+msgid "La memoria no mostró la partición nueva. Desconéctala, vuelve a conectarla y prueba otra vez."
+msgstr "O pendrive não mostrou a nova partição. Desconecte-o, conecte-o de novo e tente outra vez."
+
+msgid "Terminando de guardar en la memoria…"
+msgstr "Terminando de salvar no pendrive…"
+
+msgid "Borrando lo que había…"
+msgstr "Apagando o que havia…"
+
+msgid "Creando la partición…"
+msgstr "Criando a partição…"
+
+msgid "Grabando…"
+msgstr "Gravando…"
+
+msgid "Comprobando la memoria…"
+msgstr "Verificando o pendrive…"
+
+msgid "Eso no es un archivo de imagen."
+msgstr "Isso não é um arquivo de imagem."
+
+msgid "La imagen está vacía."
+msgstr "A imagem está vazia."
+
+msgid "La imagen está comprimida: descomprímela primero (clic derecho → Extraer)."
+msgstr "A imagem está compactada: descompacte-a primeiro (clique direito → Extrair)."
+
+msgid "Parece una imagen de Windows: grabada así no arranca. Para Windows hace falta otro programa (por ejemplo, Ventoy)."
+msgstr "Parece uma imagem do Windows: gravada assim não inicia. Para o Windows é preciso outro programa (por exemplo, Ventoy)."
+
+msgid "Esta imagen no parece hecha para arrancar desde una memoria USB (solo desde un DVD). Puede que no arranque."
+msgstr "Esta imagem não parece feita para iniciar de um pendrive (só de um DVD). Pode ser que não inicie."
+
+msgid "La memoria %s ya no está conectada o la está usando el sistema."
+msgstr "O pendrive %s não está mais conectado ou o sistema está usando-o."
+
+msgid "Instalando %s…"
+msgstr "Instalando %s…"
+
+msgid "Dando formato (%s)…"
+msgstr "Formatando (%s)…"
+
+msgid "Conecta una memoria USB y pulsa Actualizar."
+msgstr "Conecte um pendrive e clique em Atualizar."
+
+msgid "Formatear"
+msgstr "Formatar"
+
+msgid "Formatear memoria"
+msgstr "Formatar pendrive"
+
+msgid "Grabar imagen"
+msgstr "Gravar imagem"
+
+msgid "Imágenes de disco (.iso, .img)"
+msgstr "Imagens de disco (.iso, .img)"
+
+msgid "Todos los archivos"
+msgstr "Todos os arquivos"
+
+msgid "Otra ventana de Memorias USB está trabajando: espera a que termine."
+msgstr "Outra janela de Pendrives USB está trabalhando: espere terminar."
+
+msgid "%s no es una memoria USB."
+msgstr "%s não é um pendrive."
+
+msgid "Formato desconocido: %s"
+msgstr "Formato desconhecido: %s"
+
+msgid "No se sabe quién pidió grabar la imagen."
+msgstr "Não se sabe quem pediu para gravar a imagem."
+
+msgid "La imagen se acortó mientras se grababa."
+msgstr "A imagem ficou menor enquanto era gravada."
+
+msgid "La imagen está guardada en esa misma memoria: cópiala antes a tu carpeta personal."
+msgstr "A imagem está salva nesse mesmo pendrive: copie-a antes para a sua pasta pessoal."
+
+msgid "Se detuvo antes de terminar."
+msgstr "Parou antes de terminar."
+
+msgid "Memorias USB"
+msgstr "Pendrives USB"
+
+msgid "Formatea una memoria USB o graba una imagen ISO sin riesgo de tocar tu disco."
+msgstr "Formate um pendrive ou grave uma imagem ISO sem risco de mexer no seu disco."
+
+msgid "Por ejemplo: FOTOS"
+msgstr "Por exemplo: FOTOS"
+
+msgid "Compatible con todo (Windows, TV, carros y Linux) — FAT32"
+msgstr "Compatível com tudo (Windows, TV, carros e Linux) — FAT32"
+
+msgid "Archivos de hasta 4 GB cada uno."
+msgstr "Arquivos de até 4 GB cada um."
+
+msgid "Archivos grandes (Windows, Mac y Linux) — exFAT"
+msgstr "Arquivos grandes (Windows, Mac e Linux) — exFAT"
+
+msgid "Solo para Linux — ext4"
+msgstr "Só para Linux — ext4"
+
+msgid "Windows y los televisores no la leen."
+msgstr "Windows e televisores não a leem."
+
+msgid "Para instalar un sistema (por ejemplo, Lázaro) desde la memoria. Se borra todo lo que tenga."
+msgstr "Para instalar um sistema (por exemplo, Lázaro) a partir do pendrive. Tudo o que ele tiver será apagado."
+
+msgid "Elige la imagen"
+msgstr "Escolha a imagem"
+
+msgid "Comprobar la descarga antes de grabar"
+msgstr "Verificar o download antes de gravar"
+
+msgid "Comprobar la memoria al terminar (tarda un poco más, pero descubre memorias dañadas)"
+msgstr "Verificar o pendrive ao terminar (demora um pouco mais, mas descobre pendrives danificados)"
+
+msgid "Deteniendo…"
+msgstr "Parando…"
+
+msgid "Quedará vacía, con formato %s."
+msgstr "Ficará vazio, com formato %s."
+
+msgid "Comprobando la descarga…"
+msgstr "Verificando o download…"
+
+msgid "No se puede leer la imagen: %s"
+msgstr "Não é possível ler a imagem: %s"
+
+msgid "No se pudo preparar el trabajo: %s"
+msgstr "Não foi possível preparar o trabalho: %s"
+
+msgid "No se pudo borrar lo que había en la memoria."
+msgstr "Não foi possível apagar o que havia no pendrive."
+
+msgid "No se pudo crear la partición."
+msgstr "Não foi possível criar a partição."
+
+msgid "No se pudo dar formato a la memoria."
+msgstr "Não foi possível formatar o pendrive."
+
+msgid "Grabando… %s de %s · %s"
+msgstr "Gravando… %s de %s · %s"
+
+msgid "La memoria no guardó bien la imagen (falla cerca de %s). Puede estar dañada o ser falsa: prueba con otra."
+msgstr "O pendrive não guardou bem a imagem (falha perto de %s). Pode estar danificado ou ser falso: tente outro."
+
+msgid "Comprobando… %s de %s · %s"
+msgstr "Verificando… %s de %s · %s"
+
+msgid "La imagen (%s) no cabe en la memoria (%s)."
+msgstr "A imagem (%s) não cabe no pendrive (%s)."
+
+msgid "Falló la escritura en la memoria: %s"
+msgstr "A gravação no pendrive falhou: %s"
+
+msgid "Memoria:"
+msgstr "Pendrive:"
+
+msgid "Nombre de la memoria:"
+msgstr "Nome do pendrive:"
+
+msgid "¿Dónde la vas a usar?"
+msgstr "Onde você vai usá-lo?"
+
+msgid "La primera vez se instala lo necesario: hace falta internet."
+msgstr "Na primeira vez é instalado o necessário: precisa de internet."
+
+msgid "Imagen:"
+msgstr "Imagem:"
+
+msgid "Imagen de %s."
+msgstr "Imagem de %s."
+
+msgid "Es muy grande para ser una memoria: revisa que no sea un disco externo con tus archivos."
+msgstr "É muito grande para ser um pendrive: confira que não seja um disco externo com seus arquivos."
+
+msgid "Borrar y formatear"
+msgstr "Apagar e formatar"
+
+msgid "Borrar y grabar"
+msgstr "Apagar e gravar"
+
+msgid "Espera a que termine (o pulsa Cancelar)."
+msgstr "Espere terminar (ou clique em Cancelar)."
+
+msgid "Tarjeta SD"
+msgstr "Cartão SD"
+
+msgid "La memoria de %s cambió desde que la elegiste (¿la cambiaste por otra?). Vuelve a elegirla."
+msgstr "O pendrive em %s mudou desde que você o escolheu (trocou por outro?). Escolha-o de novo."
+
+msgid "La memoria está en uso: cierra los archivos y carpetas abiertos de ella y vuelve a probar."
+msgstr "O pendrive está em uso: feche os arquivos e pastas abertos dele e tente de novo."
+
+msgid "Falta %s y no se pudo instalar: conéctate a internet y vuelve a probar."
+msgstr "Falta %s e não foi possível instalar: conecte-se à internet e tente de novo."
+
+msgid "No se pudo abrir la memoria: %s"
+msgstr "Não foi possível abrir o pendrive: %s"
+
+msgid "No cabe en esta memoria: hace falta una de %s o más."
+msgstr "Não cabe neste pendrive: é preciso um de %s ou mais."
+
+msgid "Está guardada en esa misma memoria: cópiala antes a tu carpeta personal."
+msgstr "Está salva nesse mesmo pendrive: copie-a antes para a sua pasta pessoal."
+
+msgid "Comprobar la descarga antes de grabar (con %s)"
+msgstr "Verificar o download antes de gravar (com %s)"
+
+msgid "Se borrará todo lo que hay en %s (%s). Esta acción no se puede deshacer."
+msgstr "Tudo o que há em %s (%s) será apagado. Isso não pode ser desfeito."
+
+msgid "Ahora se llama: %s."
+msgstr "Agora se chama: %s."
+
+msgid "Está abierta en %s: se cerrará antes."
+msgstr "Está aberto em %s: será fechado antes."
+
+msgid "No se hizo nada: no se escribió la contraseña."
+msgstr "Nada foi feito: a senha não foi digitada."
+
+msgid "Se llamará %s."
+msgstr "Vai se chamar %s."
+
+msgid "Listo. Ya puedes desconectar la memoria con seguridad."
+msgstr "Pronto. Já pode desconectar o pendrive com segurança."
+
+msgid "Se grabará %s."
+msgstr "Será gravado %s."
+
+msgid "La descarga está dañada: no se grabó nada."
+msgstr "O download está danificado: nada foi gravado."
+
+msgid "La imagen no coincide con su suma de comprobación. Vuelve a descargarla."
+msgstr "A imagem não confere com a sua soma de verificação. Baixe-a de novo."
+
+msgid "Cabe en esta memoria."
+msgstr "Cabe neste pendrive."
+
+msgid "Se detuvo la grabación."
+msgstr "A gravação foi interrompida."
+
+msgid "La memoria quedó a medias: vuelve a grabarla o dale formato antes de usarla."
+msgstr "O pendrive ficou pela metade: grave-o de novo ou formate-o antes de usar."
+
+msgid "No se pudo terminar."
+msgstr "Não foi possível terminar."
+
+msgid "Listo. La memoria quedó bien grabada (se comprobó). Ya puedes desconectarla con seguridad."
+msgstr "Pronto. O pendrive ficou bem gravado (foi verificado). Já pode desconectá-lo com segurança."
+
+msgid "Formatea una memoria USB o tarjeta SD, o graba una imagen ISO para instalar un sistema. Solo muestra memorias: tu disco no corre riesgo."
+msgstr "Formate um pendrive ou cartão SD, ou grave uma imagem ISO para instalar um sistema. Só mostra pendrives: seu disco não corre risco."
