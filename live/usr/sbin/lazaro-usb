@@ -24,7 +24,7 @@
 #   lazaro-usb --raiz [--idioma L] ORDEN...   la parte de administrador;
 #                             la llama la ventana con pkexec. Órdenes:
 #       formatear DISCO HUELLA fat32|exfat|ext4 ETIQUETA
-#       grabar DISCO HUELLA IMAGEN [comprobar]
+#       grabar DISCO HUELLA IMAGEN [comprobar] [sha256=SUMA]
 #     Avance por la salida: "# texto" y "#% porcentaje texto". Escribir
 #     "cancelar" en la entrada detiene la grabación (la ventana no puede
 #     mandarle señales a un programa de administrador).
@@ -205,6 +205,12 @@ def ocupado_por_otro(nombre):
     return False
 
 
+def es_critico(punto):
+    """Una carpeta del sistema o algo montado dentro de ella (/home/ana,
+    /var/log...)."""
+    return punto in CRITICOS or any(punto.startswith(c + "/") for c in CRITICOS if c != "/")
+
+
 def es_live():
     if os.environ.get("LAZARO_USB_LIVE") in ("si", "no"):
         return os.environ["LAZARO_USB_LIVE"] == "si"
@@ -300,7 +306,7 @@ def discos():
             continue
         partes = set(particiones(nombre)) | {nombre}
         puntos = [p for d, p in monta if d in partes]
-        if any(p in CRITICOS for p in puntos) or partes & en_swap:
+        if any(es_critico(p) for p in puntos) or partes & en_swap:
             continue
         if live and any(es_medio_de_arranque(p) for p in puntos):
             continue
@@ -314,7 +320,10 @@ def discos():
             "ruta": "/dev/" + nombre,
             "modelo": modelo,
             "tamano": tam,
-            "huella": "%s|%d|%s" % (modelo, tam, serie(ruta_sys)),
+            # El número de serie no basta (hay memorias sin él o todas
+            # con el mismo): diskseq cambia cada vez que se conecta un
+            # disco; sin él, la ruta en /sys (el número de "host" también).
+            "huella": "%s|%d|%s|%s" % (modelo, tam, serie(ruta_sys), leer(os.path.join(ruta_sys, "diskseq")) or real),
             "montado": puntos,
             "etiquetas": etiquetas(nombre),
             "tipo": tipo,
@@ -559,6 +568,27 @@ def elegir_disco(disco, huella):
                    CAMBIO)
 
 
+def revisar(d):
+    """Justo antes de cada paso que borra: que no se haya cancelado y que
+    en ese nombre siga la misma memoria."""
+    if CANCELAR.is_set():
+        raise Cancelado()
+    elegir_disco(d["nombre"], d["huella"])
+
+
+def probar_libre(d):
+    """Que nadie tenga la memoria abierta en exclusiva (un montaje, otro
+    programa que la está escribiendo): O_EXCL falla si es así. wipefs,
+    sfdisk y mkfs la abren igual, así que no se retiene (sfdisk pone su
+    propio candado sobre el disco)."""
+    try:
+        prueba = os.open(en_dev(d["nombre"]), os.O_RDONLY | os.O_EXCL | os.O_CLOEXEC)
+    except OSError as e:
+        raise Problema(_("La memoria está en uso: cierra los archivos y carpetas abiertos de ella y vuelve "
+                         "a probar.") + "\n" + (e.strerror or ""))
+    os.close(prueba)
+
+
 def desmontar(d):
     """Cierra las particiones abiertas de la memoria. Si alguna está en
     uso, no sigue: nunca se escribe sobre algo abierto."""
@@ -663,9 +693,13 @@ def raiz_formatear(disco, huella, sistema, etiqueta):
     registrar("formatear %s (%s, %s) como %s, etiqueta %r" % (d["ruta"], d["modelo"], tamano(d["tamano"]),
                                                                sistema, etiqueta))
     tener_programas(["wipefs", "sfdisk", MKFS[sistema]])
+    revisar(d)
     desmontar(d)
+    probar_libre(d)
+    revisar(d)
     paso(_("Borrando lo que había…"))
     borrar_firmas(d)
+    revisar(d)
     paso(_("Creando la partición…"))
     rc, sal = correr(["sfdisk", "--wipe", "always", "--wipe-partitions", "always", en_dev(d["nombre"])],
                      entrada="label: dos\n,,%s\n" % TIPO_PARTICION[sistema])
@@ -673,6 +707,7 @@ def raiz_formatear(disco, huella, sistema, etiqueta):
         raise Problema(_("No se pudo crear la partición.") + "\n" + sal.strip()[-200:])
     nodo = nombre_particion(d["nombre"])
     esperar_particion(d["nombre"], nodo)
+    revisar(d)
     paso(_("Dando formato (%s)…") % {"fat32": "FAT32", "exfat": "exFAT", "ext4": "ext4"}[sistema])
     if sistema == "fat32":
         orden = ["mkfs.vfat", "-F", "32"] + (["-n", etiqueta] if etiqueta else []) + [en_dev(nodo)]
@@ -736,7 +771,20 @@ def velocidad(hecho, inicio):
     return texto if idioma().startswith("en") else texto.replace(".", ",")
 
 
-def copiar(fd_img, fd_dev, total):
+def borrar_extremos(fd_dev, tamano_disco):
+    """Lo que wipefs borraría: tablas de particiones y firmas del principio
+    y del final (la copia de GPT está en los últimos sectores). Por el
+    mismo descriptor, sin soltar el disco."""
+    mib = 1024 * 1024
+    ceros = bytes(mib)
+    os.pwrite(fd_dev, ceros, 0)
+    if tamano_disco > 2 * mib:
+        os.pwrite(fd_dev, ceros, tamano_disco - mib)
+    os.fdatasync(fd_dev)
+
+
+def copiar(fd_img, fd_dev, total, suma=""):
+    h = hashlib.sha256() if suma else None
     hecho = 0
     desde_sync = 0
     inicio = time.time()
@@ -748,6 +796,8 @@ def copiar(fd_img, fd_dev, total):
         datos = leer_todo(fd_img, min(BLOQUE, total - hecho), hecho)
         if not datos:
             raise Problema(_("La imagen se acortó mientras se grababa."))
+        if h is not None:
+            h.update(datos)
         vista = memoryview(datos)
         escrito = 0
         while escrito < len(vista):
@@ -764,6 +814,10 @@ def copiar(fd_img, fd_dev, total):
             ultimo = ahora
             avance(hecho * 100 // total, _("Grabando… %s de %s · %s") % (tamano(hecho), tamano(total),
                                                                        velocidad(hecho, inicio)))
+    # La ventana comprobó la descarga antes: lo grabado tiene que ser eso
+    # mismo (por si la imagen cambió entre tanto).
+    if h is not None and h.hexdigest() != suma:
+        raise Problema(_("La imagen cambió después de comprobarla: vuelve a grabarla."))
 
 
 def verificar(fd_img, fd_dev, total):
@@ -795,7 +849,7 @@ def verificar(fd_img, fd_dev, total):
                                                                            velocidad(hecho, inicio)))
 
 
-def raiz_grabar(disco, huella, imagen, comprobar_al_final):
+def raiz_grabar(disco, huella, imagen, comprobar_al_final, suma=""):
     d = elegir_disco(disco, huella)
     try:
         fd_img = abrir_como_persona(imagen)
@@ -813,25 +867,37 @@ def raiz_grabar(disco, huella, imagen, comprobar_al_final):
         if "%d:%d" % (os.major(st.st_dev), os.minor(st.st_dev)) in numeros_de(d["nombre"]):
             raise Problema(_("La imagen está guardada en esa misma memoria: cópiala antes a tu carpeta personal."))
         registrar("grabar %s en %s (%s, %s)" % (imagen, d["ruta"], d["modelo"], tamano(d["tamano"])))
-        tener_programas(["wipefs"])
+        revisar(d)
         desmontar(d)
-        paso(_("Borrando lo que había…"))
-        borrar_firmas(d)
-        # O_EXCL: el núcleo no deja abrir así un disco que algo está usando.
+        # O_EXCL: el núcleo no deja abrir así un disco que algo está usando,
+        # y mientras esté abierto nadie más puede montarlo. Todo lo que
+        # sigue usa este mismo descriptor, no el nombre de /dev.
         try:
             fd_dev = os.open(en_dev(d["nombre"]), os.O_RDWR | os.O_EXCL | os.O_CLOEXEC)
         except OSError as e:
-            raise Problema(_("No se pudo abrir la memoria: %s") % e.strerror)
+            raise Problema(_("La memoria está en uso: cierra los archivos y carpetas abiertos de ella y vuelve "
+                             "a probar.") + "\n" + (e.strerror or ""))
         try:
+            import fcntl
+            fcntl.flock(fd_dev, fcntl.LOCK_EX)
             if not DE_PRUEBA and not stat.S_ISBLK(os.fstat(fd_dev).st_mode):
                 raise Problema(_("%s no es una memoria USB.") % d["ruta"], 2)
-            copiar(fd_img, fd_dev, total)
+            revisar(d)
+            paso(_("Borrando lo que había…"))
+            borrar_extremos(fd_dev, d["tamano"])
+            copiar(fd_img, fd_dev, total, suma)
             paso(_("Terminando de guardar en la memoria…"))
             os.fsync(fd_dev)
             correr(["blockdev", "--flushbufs", en_dev(d["nombre"])], tiempo=600)
             if comprobar_al_final:
                 verificar(fd_img, fd_dev, total)
         finally:
+            # También al cancelar: lo escrito llega a la memoria antes de
+            # avisar y de soltar el candado.
+            try:
+                os.fsync(fd_dev)
+            except OSError:
+                pass
             os.close(fd_dev)
     finally:
         os.close(fd_img)
@@ -856,6 +922,16 @@ def escuchar_cancelar():
         signal.signal(s, lambda *_a: CANCELAR.set())
 
 
+def opciones_validas(opciones):
+    vistas = set()
+    for o in opciones:
+        clave = o.split("=")[0]
+        if clave in vistas or not (o == "comprobar" or re.fullmatch(r"sha256=[0-9a-f]{64}", o)):
+            return False
+        vistas.add(clave)
+    return True
+
+
 def raiz(argv):
     if os.geteuid() != 0 and os.environ.get("LAZARO_USB_PATH") is None:
         print("Hace falta ser administrador", file=sys.stderr)
@@ -870,11 +946,13 @@ def raiz(argv):
     os.environ["PATH"] = os.environ.get("LAZARO_USB_PATH") or RUTA_SISTEMA
     if len(argv) == 5 and argv[0] == "formatear":
         trabajo = lambda: raiz_formatear(argv[1], argv[2], argv[3], argv[4])  # noqa: E731
-    elif len(argv) in (4, 5) and argv[0] == "grabar" and (len(argv) == 4 or argv[4] == "comprobar"):
-        trabajo = lambda: raiz_grabar(argv[1], argv[2], argv[3], len(argv) == 5)  # noqa: E731
+    elif len(argv) >= 4 and argv[0] == "grabar" and opciones_validas(argv[4:]):
+        extra = argv[4:]
+        suma = next((o[len("sha256="):] for o in extra if o.startswith("sha256=")), "")
+        trabajo = lambda: raiz_grabar(argv[1], argv[2], argv[3], "comprobar" in extra, suma)  # noqa: E731
     else:
         print("Uso: lazaro-usb --raiz [--idioma L] formatear DISCO HUELLA fat32|exfat|ext4 ETIQUETA\n"
-              "     lazaro-usb --raiz [--idioma L] grabar DISCO HUELLA IMAGEN [comprobar]", file=sys.stderr)
+              "     lazaro-usb --raiz [--idioma L] grabar DISCO HUELLA IMAGEN [comprobar] [sha256=SUMA]", file=sys.stderr)
         return 2
     escuchar_cancelar()
     try:
@@ -1336,8 +1414,9 @@ def ventana_principal():
                 return
             comprobar_al_final = c_verificar.get_active()
 
-            def a_grabar():
-                argumentos = ["grabar", d["nombre"], d["huella"], ruta] + (["comprobar"] if comprobar_al_final else [])
+            def a_grabar(suma=""):
+                argumentos = ["grabar", d["nombre"], d["huella"], ruta] + (["comprobar"] if comprobar_al_final else []) \
+                    + (["sha256=" + suma] if suma else [])
                 en_raiz(argumentos, lambda: aviso(
                     _("Listo. La memoria quedó bien grabada (se comprobó). Ya puedes desconectarla con seguridad.")
                     if comprobar_al_final else _("Listo. Ya puedes desconectar la memoria con seguridad.")),
@@ -1368,7 +1447,7 @@ def ventana_principal():
                     aviso(_("La descarga está dañada: no se grabó nada."), Gtk.MessageType.ERROR,
                           _("La imagen no coincide con su suma de comprobación. Vuelve a descargarla."))
                     return False
-                a_grabar()
+                a_grabar(suma)
                 return False
             threading.Thread(target=calcular, daemon=True).start()
 

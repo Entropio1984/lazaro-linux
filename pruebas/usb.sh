@@ -83,6 +83,10 @@ disco sdg $USB/1-6/1-6:1.0/host11/target11:0:0/11:0:0:0 SanDisk "Cruzer" 1563340
 disco sdh $USB/1-7/1-7:1.0/host12/target12:0:0/12:0:0:0 Toshiba "Canvio" 976773168 0 LVM1 sdh1
 disco sdi $USB/1-8/1-8:1.0/host13/target13:0:0/13:0:0:0 SanDisk "Ultra" 30031872 0 LIVE1 sdi1
 disco sdj $USB/1-9/1-9:1.0/host14/target14:0:0/14:0:0:0 Verbatim "Store n Go" 4096 0 CHICA1
+disco sdk $USB/1-11/1-11:1.0/host15/target15:0:0/15:0:0:0 Patriot "Supersonic" 131072 0 GRAB1 sdk1
+disco sdl $USB/1-12/1-12:1.0/host16/target16:0:0/16:0:0:0 Lexar "JumpDrive" 15633408 0 BAJOHOME sdl1
+disco sdm $USB/1-13/1-13:1.0/host17/target17:0:0/17:0:0:0 Generic "Flash Disk" 15633408 0 ""
+disco sdn $USB/1-14/1-14:1.0/host18/target18:0:0/18:0:0:0 Generic "Flash Disk" 15633408 0 ""
 disco nvme0n1 $USB/1-10/1-10:1.0/nvme0 Samsung "980" 976773168 0 NVME1
 disco loop0 virtual/loop0 x x 100000 0 ""
 disco zram0 virtual/zram0 x x 100000 0 ""
@@ -113,6 +117,8 @@ cat > "$TMP/mounts" <<EOF
 /dev/sda1 /boot ext4 rw 0 0
 /dev/sdb1 /media/ana/KINGSTON\\040USB vfat rw 0 0
 /dev/sde1 /home ext4 rw 0 0
+/dev/sdk1 /media/ana/GRABAR vfat rw 0 0
+/dev/sdl1 /home/ana/fotos vfat rw 0 0
 /dev/sdg1 /media/usb vfat rw 0 0
 /dev/sdi1 $TMP/medio iso9660 ro 0 0
 tmpfs /tmp tmpfs rw 0 0
@@ -152,9 +158,14 @@ lista > "$TMP/discos.txt"
 es "--discos funciona" 'test -s "$TMP/discos.txt"'
 es "muestra la memoria USB con su modelo y tamaño" \
 	'grep -q "^/dev/sdb	Kingston DataTraveler 3.0	30943995904	" "$TMP/discos.txt"'
-es "la huella lleva modelo, tamaño y número de serie" '[ "$(huella sdb)" = "Kingston DataTraveler 3.0|30943995904|KING123" ]'
+es "la huella lleva modelo, tamaño, número de serie y dónde está conectada" \
+	'case "$(huella sdb)" in "Kingston DataTraveler 3.0|30943995904|KING123|$SYS/devices/$USB/1-1/"*/block/sdb) true ;; *) false ;; esac'
+echo 42 > "$SYS/block/sdk/diskseq"
+es "con diskseq (cambia en cada conexión), la usa" '[ "$(huella sdk)" = "Patriot Supersonic|67108864|GRAB1|42" ]'
+es "dos memorias iguales sin número de serie: huellas distintas" \
+	'[ -n "$(huella sdm)" ] && [ "$(huella sdm)" != "$(huella sdn)" ]'
 es "dice dónde está abierta (con espacios)" 'grep "^/dev/sdb	" "$TMP/discos.txt" | grep -q "	/media/ana/KINGSTON USB$"'
-es "muestra la tarjeta SD" 'grep -q "^/dev/mmcblk1	Tarjeta SD SD32G	31914983424	Tarjeta SD SD32G|31914983424|0x1234abcd	-$" "$TMP/discos.txt"'
+es "muestra la tarjeta SD" 'grep -q "^/dev/mmcblk1	Tarjeta SD SD32G	31914983424	Tarjeta SD SD32G|31914983424|0x1234abcd|.*/mmcblk1	-$" "$TMP/discos.txt"'
 es "nunca el disco interno SATA" '! grep -q "^/dev/sda" "$TMP/discos.txt"'
 es "nunca un disco NVMe, loop o zram (aunque esté en USB)" '! grep -q "nvme\|loop\|zram" "$TMP/discos.txt"'
 es "nunca la eMMC interna" '! grep -q "mmcblk0" "$TMP/discos.txt"'
@@ -162,6 +173,7 @@ es "no la de solo lectura" '! grep -q "^/dev/sdc" "$TMP/discos.txt"'
 es "no el lector sin tarjeta (tamaño 0)" '! grep -q "^/dev/sdd" "$TMP/discos.txt"'
 es "no la montada en /home" '! grep -q "^/dev/sde" "$TMP/discos.txt"'
 es "no la que tiene swap" '! grep -q "^/dev/sdf" "$TMP/discos.txt"'
+es "no la montada dentro de una carpeta del sistema (/home/ana/fotos)" '! grep -q "^/dev/sdl" "$TMP/discos.txt"'
 es "no la montada en /media/usb" '! grep -q "^/dev/sdg" "$TMP/discos.txt"'
 es "no la que usa LVM o un cifrado" '! grep -q "^/dev/sdh" "$TMP/discos.txt"'
 es "fuera de la live, la memoria con Lázaro sí aparece" 'grep -q "^/dev/sdi	" "$TMP/discos.txt"'
@@ -222,39 +234,72 @@ rc=0
 FALLA="mkfs.vfat" raiz formatear sdb "$H" fat32 X > "$TMP/sal.txt" 2>&1 || rc=$?
 es "si mkfs falla, lo dice con el motivo" '[ "$rc" = 1 ] && grep -q "falla de prueba" "$TMP/sal.txt"'
 
-# 4. Grabar imágenes.
+# Cambian la memoria por otra en medio (después de borrar): no sigue.
+cp "$B/wipefs" "$TMP/wipefs.guardado"
+printf 'echo OTRA > "%s"\n' "$SYS/devices/$USB/1-1/serial" >> "$B/wipefs"
+rc=0
+raiz formatear sdb "$H" fat32 X > "$TMP/sal.txt" 2>&1 || rc=$?
+es "si cambian la memoria en medio, no sigue con la otra" '[ "$rc" = 3 ] && grep -q "^wipefs" "$TMP/ordenes" && ! grep -q "sfdisk\|mkfs" "$TMP/ordenes"'
+cp "$TMP/wipefs.guardado" "$B/wipefs"
+echo KING123 > "$SYS/devices/$USB/1-1/serial"
+
+# 4. Grabar imágenes (en sdk, de 64 MB, llena de basura al empezar).
+basura() { head -c 67108864 /dev/zero | tr '\0' '\377' > "$D/sdk"; }
+basura
+Hk=$(huella sdk)
 head -c 3145728 /dev/urandom > "$TMP/imagen.iso"
-raiz grabar sdb "$H" "$TMP/imagen.iso" comprobar > "$TMP/sal.txt" 2>&1
-es "graba la imagen exacta" 'cmp -s "$TMP/imagen.iso" "$D/sdb"'
-es "antes cierra y borra lo que había" 'grep -q "umount /media/ana/KINGSTON USB" "$TMP/ordenes" && grep -qx "wipefs -a $D/sdb" "$TMP/ordenes"'
+raiz grabar sdk "$Hk" "$TMP/imagen.iso" comprobar > "$TMP/sal.txt" 2>&1
+es "graba la imagen exacta" 'cmp -s -n 3145728 "$TMP/imagen.iso" "$D/sdk"'
+es "antes la cierra" 'grep -qx "umount /media/ana/GRABAR" "$TMP/ordenes"'
+es "borra el final (la copia de GPT) por el mismo descriptor, sin wipefs" \
+	'[ "$(tail -c 1048576 "$D/sdk" | tr -d "\0" | wc -c)" = 0 ] && [ "$(wc -c < "$D/sdk")" = 67108864 ] && ! grep -q wipefs "$TMP/ordenes"'
 es "avance con \"#% \" hasta 100" 'grep -q "^#% [0-9]* " "$TMP/sal.txt" && grep -q "^#% 100 " "$TMP/sal.txt"'
 es "comprueba la memoria al final" 'grep -q "^#% 100 Comprobando" "$TMP/sal.txt"'
-es "guarda todo y relee las particiones" 'grep -qx "blockdev --flushbufs $D/sdb" "$TMP/ordenes" && grep -qx "blockdev --rereadpt $D/sdb" "$TMP/ordenes"'
-es "queda en el registro" 'grep -q "grabada /dev/sdb y comprobada" "$TMP/usb.log"'
+es "guarda todo y relee las particiones" 'grep -qx "blockdev --flushbufs $D/sdk" "$TMP/ordenes" && grep -qx "blockdev --rereadpt $D/sdk" "$TMP/ordenes"'
+es "queda en el registro" 'grep -q "grabada /dev/sdk y comprobada" "$TMP/usb.log"'
+suma=$(sha256sum "$TMP/imagen.iso" | cut -c1-64)
+basura
+raiz grabar sdk "$Hk" "$TMP/imagen.iso" "sha256=$suma" > /dev/null 2>&1
+es "con la suma de la ventana: graba si la imagen es la misma" 'cmp -s -n 3145728 "$TMP/imagen.iso" "$D/sdk"'
+rc=0
+raiz grabar sdk "$Hk" "$TMP/imagen.iso" "sha256=$(printf x | sha256sum | cut -c1-64)" > "$TMP/sal.txt" 2>&1 || rc=$?
+es "si la imagen cambió después de comprobarla, lo dice" '[ "$rc" = 1 ] && grep -q "cambió después" "$TMP/sal.txt"'
+rc=0
+raiz grabar sdk "$Hk" "$TMP/imagen.iso" sha256=xyz > /dev/null 2>&1 || rc=$?
+es "rechaza opciones desconocidas" '[ "$rc" = 2 ] && [ ! -s "$TMP/ordenes" ]'
 : > "$TMP/vacia.iso"
 rc=0
-raiz grabar sdb "$H" "$TMP/vacia.iso" > "$TMP/sal.txt" 2>&1 || rc=$?
-es "rechaza una imagen vacía" '[ "$rc" = 1 ] && grep -q "vacía" "$TMP/sal.txt" && ! grep -q wipefs "$TMP/ordenes"'
+basura
+raiz grabar sdk "$Hk" "$TMP/vacia.iso" > "$TMP/sal.txt" 2>&1 || rc=$?
+es "rechaza una imagen vacía" '[ "$rc" = 1 ] && grep -q "vacía" "$TMP/sal.txt" && ! grep -q umount "$TMP/ordenes"'
 Hj=$(huella sdj)
 rc=0
 raiz grabar sdj "$Hj" "$TMP/imagen.iso" > "$TMP/sal.txt" 2>&1 || rc=$?
 es "rechaza una imagen que no cabe" '[ "$rc" = 1 ] && grep -q "no cabe" "$TMP/sal.txt" && [ ! -s "$D/sdj" ]'
 rc=0
-raiz grabar sdb "$H" "$D" > "$TMP/sal.txt" 2>&1 || rc=$?
-es "rechaza algo que no es un archivo" '[ "$rc" = 1 ] && ! grep -q wipefs "$TMP/ordenes"'
+raiz grabar sdk "$Hk" "$D" > "$TMP/sal.txt" 2>&1 || rc=$?
+es "rechaza algo que no es un archivo" '[ "$rc" = 1 ] && ! grep -q umount "$TMP/ordenes"'
 mkfifo "$TMP/tubo.iso"
 rc=0
-raiz grabar sdb "$H" "$TMP/tubo.iso" > "$TMP/sal.txt" 2>&1 || rc=$?
+raiz grabar sdk "$Hk" "$TMP/tubo.iso" > "$TMP/sal.txt" 2>&1 || rc=$?
 es "no se queda esperando en una tubería" '[ "$rc" = 1 ]'
 # La imagen guardada en la misma memoria: su número de disco es el de
-# una partición de sdb.
+# una partición de sdk.
 st=$(python3 -c 'import os,sys; s=os.stat(sys.argv[1]); print("%d:%d" % (os.major(s.st_dev), os.minor(s.st_dev)))' "$TMP/imagen.iso")
-cp "$SYS/block/sdb/sdb1/dev" "$TMP/dev.guardado"
-echo "$st" > "$SYS/block/sdb/sdb1/dev"
+cp "$SYS/block/sdk/sdk1/dev" "$TMP/dev.guardado"
+echo "$st" > "$SYS/block/sdk/sdk1/dev"
 rc=0
-raiz grabar sdb "$H" "$TMP/imagen.iso" > "$TMP/sal.txt" 2>&1 || rc=$?
-es "rechaza grabar una imagen guardada en la misma memoria" '[ "$rc" = 1 ] && grep -q "misma memoria" "$TMP/sal.txt" && ! grep -q wipefs "$TMP/ordenes"'
-cp "$TMP/dev.guardado" "$SYS/block/sdb/sdb1/dev"
+raiz grabar sdk "$Hk" "$TMP/imagen.iso" > "$TMP/sal.txt" 2>&1 || rc=$?
+es "rechaza grabar una imagen guardada en la misma memoria" '[ "$rc" = 1 ] && grep -q "misma memoria" "$TMP/sal.txt" && ! grep -q umount "$TMP/ordenes"'
+cp "$TMP/dev.guardado" "$SYS/block/sdk/sdk1/dev"
+# Cancelar mientras se cierra la memoria: no se borra nada.
+cp "$B/umount" "$TMP/umount.guardado"
+printf '/bin/sleep 1\n' >> "$B/umount"
+basura
+rc=0
+{ echo cancelar; sleep 3; } | python3 "$PROG" --raiz grabar sdk "$Hk" "$TMP/imagen.iso" > "$TMP/sal.txt" 2>&1 || rc=$?
+es "cancelar antes de empezar: la memoria queda intacta" '[ "$rc" = 4 ] && [ "$(head -c 1048576 "$D/sdk" | tr -d "\377" | wc -c)" = 0 ] && [ "$(tail -c 1048576 "$D/sdk" | tr -d "\377" | wc -c)" = 0 ]'
+cp "$TMP/umount.guardado" "$B/umount"
 # Cancelar: la ventana escribe "cancelar" en la entrada.
 # Una memoria lenta (0,3 s por bloque), para alcanzar a cancelar.
 cat > "$TMP/lenta.py" <<'EOF'
@@ -267,11 +312,11 @@ os.pwrite = pwrite
 sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")
 EOF
-head -c 41943040 /dev/zero > "$TMP/grande.iso"
-: > "$D/sdb"
+head -c 41943040 /dev/urandom > "$TMP/grande.iso"
+basura
 rc=0
-{ sleep 0.5; echo cancelar; sleep 3; } | python3 "$TMP/lenta.py" "$PROG" --raiz grabar sdb "$H" "$TMP/grande.iso" > "$TMP/sal.txt" 2>&1 || rc=$?
-es "\"cancelar\" detiene la grabación (código 4)" '[ "$rc" = 4 ] && grep -q "cancelado" "$TMP/usb.log" && [ "$(wc -c < "$D/sdb")" -lt 41943040 ]'
+{ sleep 0.8; echo cancelar; sleep 3; } | python3 "$TMP/lenta.py" "$PROG" --raiz grabar sdk "$Hk" "$TMP/grande.iso" > "$TMP/sal.txt" 2>&1 || rc=$?
+es "\"cancelar\" detiene la grabación (código 4)" '[ "$rc" = 4 ] && grep -q "cancelado" "$TMP/usb.log" && ! cmp -s -n 41943040 "$TMP/grande.iso" "$D/sdk"'
 # La comprobación descubre una memoria que no guarda bien (falsa).
 cat > "$TMP/falsa.py" <<'EOF'
 import os, runpy, sys
@@ -285,9 +330,9 @@ os.pwrite = pwrite
 sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")
 EOF
-: > "$D/sdb"
+basura
 rc=0
-python3 "$TMP/falsa.py" "$PROG" --raiz grabar sdb "$H" "$TMP/imagen.iso" comprobar > "$TMP/sal.txt" 2>&1 || rc=$?
+python3 "$TMP/falsa.py" "$PROG" --raiz grabar sdk "$Hk" "$TMP/imagen.iso" comprobar > "$TMP/sal.txt" 2>&1 || rc=$?
 es "la comprobación descubre una memoria falsa o dañada" '[ "$rc" = 1 ] && grep -q "no guardó bien" "$TMP/sal.txt"'
 
 # 5. Una operación a la vez.
@@ -301,7 +346,9 @@ chmod 755 "$B/wipefs"
 : > "$TMP/ordenes"
 python3 "$PROG" --raiz formatear sdb "$H" fat32 A > /dev/null 2>&1 &
 primero=$!
-sleep 0.8
+# Hasta que el primero tenga el candado y esté borrando.
+i=0
+while ! grep -q wipefs "$TMP/ordenes" && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
 rc=0
 python3 "$PROG" --raiz formatear sdb "$H" fat32 B > "$TMP/sal.txt" 2>&1 || rc=$?
 wait "$primero" || true

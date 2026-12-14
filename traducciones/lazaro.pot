@@ -2113,6 +2113,10 @@ msgstr ""
 msgid "Dando formato (%s)…"
 msgstr ""
 
+#: live/usr/sbin/lazaro-usb
+msgid "La imagen cambió después de comprobarla: vuelve a grabarla."
+msgstr ""
+
 #: live/usr/sbin/lazaro-usb live/usr/share/lazaro/bienvenida/funciones/12-actualizar.conf
 msgid "Actualizar"
 msgstr ""
@@ -2323,10 +2327,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-usb
 msgid "Falta %s y no se pudo instalar: conéctate a internet y vuelve a probar."
-msgstr ""
-
-#: live/usr/sbin/lazaro-usb
-msgid "No se pudo abrir la memoria: %s"
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb

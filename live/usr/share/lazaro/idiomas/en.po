@@ -2558,9 +2558,6 @@ msgstr "The drive is in use: close its open files and folders and try again."
 msgid "Falta %s y no se pudo instalar: conéctate a internet y vuelve a probar."
 msgstr "%s is missing and could not be installed: connect to the internet and try again."
 
-msgid "No se pudo abrir la memoria: %s"
-msgstr "The drive could not be opened: %s"
-
 msgid "No cabe en esta memoria: hace falta una de %s o más."
 msgstr "It does not fit on this drive: you need one of %s or more."
 
@@ -2614,3 +2611,6 @@ msgstr "Done. The drive was written correctly (it was checked). You can now safe
 
 msgid "Formatea una memoria USB o tarjeta SD, o graba una imagen ISO para instalar un sistema. Solo muestra memorias: tu disco no corre riesgo."
 msgstr "Format a USB drive or SD card, or write an ISO image to install a system. It only shows removable drives: your disk is not at risk."
+
+msgid "La imagen cambió después de comprobarla: vuelve a grabarla."
+msgstr "The image changed after it was checked: write it again."

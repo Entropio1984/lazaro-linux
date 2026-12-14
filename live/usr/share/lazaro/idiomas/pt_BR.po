@@ -2558,9 +2558,6 @@ msgstr "O pendrive está em uso: feche os arquivos e pastas abertos dele e tente
 msgid "Falta %s y no se pudo instalar: conéctate a internet y vuelve a probar."
 msgstr "Falta %s e não foi possível instalar: conecte-se à internet e tente de novo."
 
-msgid "No se pudo abrir la memoria: %s"
-msgstr "Não foi possível abrir o pendrive: %s"
-
 msgid "No cabe en esta memoria: hace falta una de %s o más."
 msgstr "Não cabe neste pendrive: é preciso um de %s ou mais."
 
@@ -2614,3 +2611,6 @@ msgstr "Pronto. O pendrive ficou bem gravado (foi verificado). Já pode desconec
 
 msgid "Formatea una memoria USB o tarjeta SD, o graba una imagen ISO para instalar un sistema. Solo muestra memorias: tu disco no corre riesgo."
 msgstr "Formate um pendrive ou cartão SD, ou grave uma imagem ISO para instalar um sistema. Só mostra pendrives: seu disco não corre risco."
+
+msgid "La imagen cambió después de comprobarla: vuelve a grabarla."
+msgstr "A imagem mudou depois de verificada: grave-a de novo."
