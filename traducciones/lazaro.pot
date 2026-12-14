@@ -2294,6 +2294,10 @@ msgid "Imagen:"
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb
+msgid "No se puede leer la imagen: elígela de nuevo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
 msgid "Imagen de %s."
 msgstr ""
 
@@ -2307,10 +2311,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-usb
 msgid "Borrar y grabar"
-msgstr ""
-
-#: live/usr/sbin/lazaro-usb
-msgid "Espera a que termine (o pulsa Cancelar)."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb
@@ -2370,11 +2370,23 @@ msgid "Se grabará %s."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb
+msgid "No se pudo leer la imagen: no se grabó nada."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
 msgid "La descarga está dañada: no se grabó nada."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb
 msgid "La imagen no coincide con su suma de comprobación. Vuelve a descargarla."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Espera a que termine (o pulsa Cancelar)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
+msgid "Espera a que termine."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb

@@ -165,7 +165,7 @@ es "con diskseq (cambia en cada conexión), la usa" '[ "$(huella sdk)" = "Patrio
 es "dos memorias iguales sin número de serie: huellas distintas" \
 	'[ -n "$(huella sdm)" ] && [ "$(huella sdm)" != "$(huella sdn)" ]'
 es "dice dónde está abierta (con espacios)" 'grep "^/dev/sdb	" "$TMP/discos.txt" | grep -q "	/media/ana/KINGSTON USB$"'
-es "muestra la tarjeta SD" 'grep -q "^/dev/mmcblk1	Tarjeta SD SD32G	31914983424	Tarjeta SD SD32G|31914983424|0x1234abcd|.*/mmcblk1	-$" "$TMP/discos.txt"'
+es "muestra la tarjeta SD" 'grep -q "^/dev/mmcblk1	Tarjeta SD SD32G	31914983424	SD SD32G|31914983424|0x1234abcd|.*/mmcblk1	-$" "$TMP/discos.txt"'
 es "nunca el disco interno SATA" '! grep -q "^/dev/sda" "$TMP/discos.txt"'
 es "nunca un disco NVMe, loop o zram (aunque esté en USB)" '! grep -q "nvme\|loop\|zram" "$TMP/discos.txt"'
 es "nunca la eMMC interna" '! grep -q "mmcblk0" "$TMP/discos.txt"'
@@ -352,9 +352,23 @@ while ! grep -q wipefs "$TMP/ordenes" && [ $i -lt 100 ]; do sleep 0.1; i=$((i + 
 rc=0
 python3 "$PROG" --raiz formatear sdb "$H" fat32 B > "$TMP/sal.txt" 2>&1 || rc=$?
 wait "$primero" || true
-es "dos operaciones no se pisan (la segunda espera su turno)" '[ "$rc" = 75 ] && grep -q "Otra ventana" "$TMP/sal.txt" && ! grep -q -- "-n B " "$TMP/ordenes"'
+es "dos operaciones no se pisan (la segunda se niega y avisa)" '[ "$rc" = 75 ] && grep -q "Otra ventana" "$TMP/sal.txt" && ! grep -q -- "-n B " "$TMP/ordenes"'
 
 # 6. Lo que la ventana usa sin ser administrador.
+for x in sdb sdm mmcblk1; do
+	es "la huella de $x no depende del idioma" \
+		'[ "$(LC_ALL= LC_MESSAGES= LANG=en_US.UTF-8 huella $x)" = "$(LC_ALL= LC_MESSAGES= LANG=es_CO.UTF-8 huella $x)" ]'
+done
+ln -s ../sdm1 "$D/disk/by-label/FOTOS\\x20MAM\\xc3\\x81"
+mkdir -p "$SYS/block/sdm/sdm1"
+echo 1 > "$SYS/block/sdm/sdm1/partition"
+: > "$D/sdm1"
+es "nombre de la memoria con espacios y acentos (by-label los escribe en \\x..)" \
+	'[ "$(python3 -c "import runpy,sys; m=runpy.run_path(sys.argv[1]); print(\"|\".join(m[\"etiquetas\"](\"sdm\")))" "$PROG")" = "FOTOS MAMÁ" ]'
+tabla() { python3 -c "import runpy,sys; m=runpy.run_path(sys.argv[1]); print(m['tabla_particiones'](int(sys.argv[2]), sys.argv[3]))" "$PROG" "$@"; }
+es "memoria normal: tabla MBR (la leen todos los aparatos)" 'tabla 31914983424 fat32 | grep -qx "label: dos"'
+es "disco de más de 2 TB: tabla GPT (MBR no llega)" \
+	'tabla 3000592982016 exfat | grep -qx "label: gpt" && tabla 3000592982016 exfat | grep -q "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7" && tabla 3000592982016 ext4 | grep -qx ",,L"'
 es "etiqueta FAT32: mayúsculas, sin acentos, 11 letras" \
 	'[ "$(python3 -c "import runpy,sys; m=runpy.run_path(sys.argv[1]); print(m[\"limpiar_etiqueta\"](\"Fotos de mamá: 2024\", \"fat32\"))" "$PROG")" = "FOTOS DE MA" ]'
 es "etiqueta ext4: 16 bytes aunque tenga acentos" \
@@ -362,6 +376,22 @@ es "etiqueta ext4: 16 bytes aunque tenga acentos" \
 printf '%s  imagen.iso\n' "$(sha256sum "$TMP/imagen.iso" | cut -c1-64)" > "$TMP/imagen.iso.sha256"
 es "encuentra la suma publicada (.sha256, como Lázaro)" \
 	'python3 -c "import runpy,sys; m=runpy.run_path(sys.argv[1]); s,_=m[\"suma_esperada\"](sys.argv[2]); sys.exit(s != m[\"sha256\"](sys.argv[2]))" "$PROG" "$TMP/imagen.iso"'
+mkdir "$TMP/sola"
+cp "$TMP/imagen.iso" "$TMP/sola/imagen.iso"
+sha256sum "$TMP/sola/imagen.iso" | cut -c1-64 > "$TMP/sola/imagen.iso.sha256"
+es "también un .sha256 con la suma sola (sin nombre de archivo)" \
+	'python3 -c "import runpy,sys; m=runpy.run_path(sys.argv[1]); s,_=m[\"suma_esperada\"](sys.argv[2]); sys.exit(not s or s != m[\"sha256\"](sys.argv[2]))" "$PROG" "$TMP/sola/imagen.iso"'
+cp "$TMP/imagen.iso" "$TMP/sola/lazaro (1).iso"
+printf '%s  lazaro.iso\n' "$(sha256sum "$TMP/imagen.iso" | cut -c1-64)" > "$TMP/sola/lazaro (1).iso.sha256"
+es "imagen bajada con otro nombre: usa la suma de su .sha256" \
+	'python3 -c "import runpy,sys; m=runpy.run_path(sys.argv[1]); s,_=m[\"suma_esperada\"](sys.argv[2]); sys.exit(not s)" "$PROG" "$TMP/sola/lazaro (1).iso"'
+printf '%s  imagen.iso\n' "$(printf x | sha256sum | cut -c1-64)" > "$TMP/sola/copia.iso.sha256"
+cp "$TMP/imagen.iso" "$TMP/sola/copia.iso"
+es "pero no la de otro archivo que está ahí mismo" \
+	'python3 -c "import runpy,sys; m=runpy.run_path(sys.argv[1]); s,_=m[\"suma_esperada\"](sys.argv[2]); sys.exit(bool(s))" "$PROG" "$TMP/sola/copia.iso"'
+mkfifo "$TMP/sola/tubo.iso.sha256" 2>/dev/null && : > "$TMP/sola/tubo.iso" &&
+	es "un .sha256 que no es archivo normal no la cuelga" \
+		'timeout 10 python3 -c "import runpy,sys; m=runpy.run_path(sys.argv[1]); s,_=m[\"suma_esperada\"](sys.argv[2]); sys.exit(bool(s))" "$PROG" "$TMP/sola/tubo.iso"'
 mkdir "$TMP/ubuntu"
 head -c 1000 /dev/urandom > "$TMP/ubuntu/ubuntu.iso"
 printf '%s *ubuntu.iso\n%s *otra.iso\n' "$(sha256sum "$TMP/ubuntu/ubuntu.iso" | cut -c1-64)" "$(printf x | sha256sum | cut -c1-64)" > "$TMP/ubuntu/SHA256SUMS"

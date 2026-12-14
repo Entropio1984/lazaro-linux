@@ -80,8 +80,8 @@ LOGOS = [
 # (loop, zram, sr, dm, md, nvme, vd, hd...) nunca.
 DISCO_VALIDO = re.compile(r"sd[a-z]{1,2}|mmcblk[0-9]+")
 # Montajes del sistema: si una partición está ahí, ese disco no se ofrece.
-CRITICOS = ("/", "/boot", "/boot/efi", "/home", "/var", "/usr", "/media/usb", "/lib/modules",
-            "/.modloop", "/media/cdrom")
+CRITICOS = ("/", "/boot", "/boot/efi", "/efi", "/home", "/var", "/usr", "/opt", "/srv", "/etc", "/root",
+            "/media/usb", "/lib/modules", "/.modloop", "/media/cdrom")
 SISTEMAS = ("fat32", "exfat", "ext4")
 # Tipo de partición (MBR) y largo máximo de la etiqueta de cada formato.
 TIPO_PARTICION = {"fat32": "c", "exfat": "7", "ext4": "83"}
@@ -243,17 +243,37 @@ def serie(ruta_sys):
 GENERICOS = {"", "generic", "usb", "mass", "mass storage", "general", "usb disk", "usb2.0", "usb 2.0", "usb3.0"}
 
 
-def modelo_de(nombre, tipo):
+def limpio(texto):
+    """Sin tabuladores ni saltos de línea (la lista es TSV)."""
+    return " ".join(texto.split())
+
+
+def datos_crudos(nombre, tipo):
+    """Fabricante y modelo tal como los da /sys, sin traducir: con esto se
+    arma la huella, que tiene que salir igual en la ventana y en la parte
+    de administrador aunque tengan idiomas distintos."""
     base = os.path.join(SYS, nombre, "device")
     if tipo == "sd":
-        n = leer(os.path.join(base, "name"))
-        return (_("Tarjeta SD") + " " + n).strip()
-    fabricante = " ".join(leer(os.path.join(base, "vendor")).split())
-    modelo = " ".join(leer(os.path.join(base, "model")).split())
+        return "SD", limpio(leer(os.path.join(base, "name")))
+    return limpio(leer(os.path.join(base, "vendor"))), limpio(leer(os.path.join(base, "model")))
+
+
+def modelo_de(nombre, tipo):
+    fabricante, modelo = datos_crudos(nombre, tipo)
+    if tipo == "sd":
+        return (_("Tarjeta SD") + " " + modelo).strip()
     if fabricante.lower() in GENERICOS or modelo.lower().startswith(fabricante.lower()):
         fabricante = ""
     texto = (fabricante + " " + modelo).strip()
     return texto or _("Memoria USB")
+
+
+def sin_hex(nombre):
+    """udev escribe en /dev/disk/by-label los espacios, las tildes y los
+    signos como \\xHH (bytes de UTF-8): FOTOS\\x20MAM\\xc3\\x81."""
+    crudo = re.sub(rb"\\x([0-9a-fA-F]{2})", lambda m: bytes([int(m.group(1), 16)]),
+                   os.fsencode(nombre))
+    return limpio(crudo.decode("utf-8", "replace"))
 
 
 def etiquetas(nombre):
@@ -265,7 +285,7 @@ def etiquetas(nombre):
     try:
         for e in sorted(os.listdir(carpeta)):
             if os.path.basename(os.path.realpath(os.path.join(carpeta, e))) in partes:
-                r.append(sin_escapes(e.replace("\\x20", " ")))
+                r.append(sin_hex(e))
     except OSError:
         pass
     return r
@@ -323,7 +343,9 @@ def discos():
             # El número de serie no basta (hay memorias sin él o todas
             # con el mismo): diskseq cambia cada vez que se conecta un
             # disco; sin él, la ruta en /sys (el número de "host" también).
-            "huella": "%s|%d|%s|%s" % (modelo, tam, serie(ruta_sys), leer(os.path.join(ruta_sys, "diskseq")) or real),
+            "huella": "%s|%d|%s|%s" % (" ".join(datos_crudos(nombre, tipo)).strip(), tam,
+                                        limpio(serie(ruta_sys)),
+                                        limpio(leer(os.path.join(ruta_sys, "diskseq"))) or real),
             "montado": puntos,
             "etiquetas": etiquetas(nombre),
             "tipo": tipo,
@@ -360,6 +382,18 @@ def disco_de_archivo(ruta, disco):
     except OSError:
         return False
     return "%d:%d" % (os.major(st.st_dev), os.minor(st.st_dev)) in numeros_de(disco)
+
+
+# MBR no llega más allá de 2 TiB: los discos externos grandes van con GPT.
+LIMITE_MBR = 2 * 1024 ** 4
+TIPO_GPT = {"fat32": "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7", "exfat": "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7",
+            "ext4": "L"}
+
+
+def tabla_particiones(tamano_disco, sistema):
+    if tamano_disco > LIMITE_MBR:
+        return "label: gpt\n,,%s\n" % TIPO_GPT[sistema]
+    return "label: dos\n,,%s\n" % TIPO_PARTICION[sistema]
 
 
 def nombre_particion(disco):
@@ -429,25 +463,37 @@ def suma_esperada(ruta):
         [os.path.join(carpeta, n) for n in ("SHA256SUMS", "sha256sum.txt", "SHA256SUMS.txt")]
     for c in candidatos:
         try:
-            if os.path.getsize(c) > 1024 * 1024:
+            # Solo archivos comunes: una tubería con ese nombre dejaría la
+            # ventana esperando. Se abre sin bloquear y se revisa lo abierto
+            # (no el nombre), por si lo cambian entre medio.
+            fd = os.open(c, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+        except OSError:
+            continue
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or st.st_size > 1024 * 1024:
+                os.close(fd)
                 continue
-            with open(c, encoding="utf-8", errors="replace") as f:
-                lineas = f.read().splitlines()
+            with os.fdopen(fd, encoding="utf-8", errors="replace") as f:
+                lineas = f.read(1024 * 1024 + 1).splitlines()
         except OSError:
             continue
         solo = c.startswith(ruta + ".")
         for linea in lineas:
-            m = re.match(r"\s*([0-9a-fA-F]{64})\s+\*?(.*?)\s*$", linea) or \
+            m = re.match(r"\s*([0-9a-fA-F]{64})(?:\s+\*?(.*?))?\s*$", linea) or \
                 re.match(r"\s*SHA256 \((.*)\) = ([0-9a-fA-F]{64})\s*$", linea)
             if not m:
                 continue
             if linea.lstrip().startswith("SHA256 ("):
                 suma, archivo = m.group(2), m.group(1)
             else:
-                suma, archivo = m.group(1), m.group(2)
+                suma, archivo = m.group(1), m.group(2) or ""
             if os.path.basename(archivo) == nombre or (solo and archivo in ("", "-")):
                 return suma.lower(), c
-            if solo and len(lineas) == 1:
+            # Una sola suma a nombre de otro archivo: vale si la imagen se
+            # bajó con otro nombre ("lazaro (1).iso"), pero no si ese otro
+            # archivo está ahí mismo (entonces la suma es de él).
+            if solo and len(lineas) == 1 and not os.path.exists(os.path.join(carpeta, os.path.basename(archivo))):
                 return suma.lower(), c
     return "", ""
 
@@ -573,7 +619,7 @@ def revisar(d):
     en ese nombre siga la misma memoria."""
     if CANCELAR.is_set():
         raise Cancelado()
-    elegir_disco(d["nombre"], d["huella"])
+    return elegir_disco(d["nombre"], d["huella"])
 
 
 def probar_libre(d):
@@ -623,6 +669,7 @@ def tener_programas(programas):
                 break
             except BlockingIOError:
                 if time.time() >= fin:
+                    candado.close()
                     raise Problema(_("Otro programa de Lázaro está instalando: prueba más tarde."))
                 time.sleep(2)
     except OSError:
@@ -650,7 +697,11 @@ def borrar_firmas(d):
 
 
 def esperar_particion(disco, nodo):
-    """La partición nueva aparece en /dev al rato (udev o mdev)."""
+    """La partición nueva aparece en /dev al rato (udev o mdev). Aunque ya
+    estuviera (la de antes), primero se espera a que udev termine de
+    revisar la tabla nueva: si no, mkfs compite con él."""
+    if shutil.which("udevadm"):
+        correr(["udevadm", "settle", "--timeout=10"])
     for i in range(30):
         if os.path.exists(en_dev(nodo)):
             return
@@ -693,7 +744,9 @@ def raiz_formatear(disco, huella, sistema, etiqueta):
     registrar("formatear %s (%s, %s) como %s, etiqueta %r" % (d["ruta"], d["modelo"], tamano(d["tamano"]),
                                                                sistema, etiqueta))
     tener_programas(["wipefs", "sfdisk", MKFS[sistema]])
-    revisar(d)
+    # Instalar puede tardar: lo de ahora (por ejemplo, si el escritorio
+    # la volvió a abrir), no lo de antes.
+    d = revisar(d)
     desmontar(d)
     probar_libre(d)
     revisar(d)
@@ -702,7 +755,7 @@ def raiz_formatear(disco, huella, sistema, etiqueta):
     revisar(d)
     paso(_("Creando la partición…"))
     rc, sal = correr(["sfdisk", "--wipe", "always", "--wipe-partitions", "always", en_dev(d["nombre"])],
-                     entrada="label: dos\n,,%s\n" % TIPO_PARTICION[sistema])
+                     entrada=tabla_particiones(d["tamano"], sistema))
     if rc != 0:
         raise Problema(_("No se pudo crear la partición.") + "\n" + sal.strip()[-200:])
     nodo = nombre_particion(d["nombre"])
@@ -743,10 +796,10 @@ def abrir_como_persona(ruta):
         raise Problema(_("No se sabe quién pidió grabar la imagen."))
     grupos = os.getgrouplist(pw.pw_name, pw.pw_gid)
     antes = os.getgroups()
-    os.setgroups(grupos)
-    os.setegid(pw.pw_gid)
-    os.seteuid(pw.pw_uid)
     try:
+        os.setgroups(grupos)
+        os.setegid(pw.pw_gid)
+        os.seteuid(pw.pw_uid)
         return os.open(ruta, banderas)
     finally:
         os.seteuid(0)
@@ -776,11 +829,20 @@ def borrar_extremos(fd_dev, tamano_disco):
     y del final (la copia de GPT está en los últimos sectores). Por el
     mismo descriptor, sin soltar el disco."""
     mib = 1024 * 1024
-    ceros = bytes(mib)
-    os.pwrite(fd_dev, ceros, 0)
+    escribir_todo(fd_dev, bytes(min(mib, tamano_disco)), 0)
     if tamano_disco > 2 * mib:
-        os.pwrite(fd_dev, ceros, tamano_disco - mib)
+        escribir_todo(fd_dev, bytes(mib), tamano_disco - mib)
     os.fdatasync(fd_dev)
+
+
+def escribir_todo(fd, datos, desde):
+    vista = memoryview(datos)
+    escrito = 0
+    while escrito < len(vista):
+        n = os.pwrite(fd, vista[escrito:], desde + escrito)
+        if n <= 0:
+            raise OSError(28, "no se pudo escribir")
+        escrito += n
 
 
 def copiar(fd_img, fd_dev, total, suma=""):
@@ -798,10 +860,7 @@ def copiar(fd_img, fd_dev, total, suma=""):
             raise Problema(_("La imagen se acortó mientras se grababa."))
         if h is not None:
             h.update(datos)
-        vista = memoryview(datos)
-        escrito = 0
-        while escrito < len(vista):
-            escrito += os.pwrite(fd_dev, vista[escrito:], hecho + escrito)
+        escribir_todo(fd_dev, datos, hecho)
         hecho += len(datos)
         desde_sync += len(datos)
         # Cada tanto hasta la memoria de verdad: si no, el avance mide la
@@ -1122,6 +1181,7 @@ def ventana_principal():
              _("Windows y los televisores no la leen.")),
         ]
         radios = {}
+        notas = {}
         grupo = None
         for clave, texto, nota in formatos:
             r = Gtk.RadioButton.new_with_label_from_widget(grupo, texto)
@@ -1132,6 +1192,7 @@ def ventana_principal():
             if nota:
                 n = etiqueta(nota, ("dim-label",), margin_start=26)
                 caja_r.pack_start(n, False, False, 0)
+                notas[clave] = n
             p_form.pack_start(caja_r, False, False, 0)
 
         def sistema_elegido():
@@ -1223,11 +1284,16 @@ def ventana_principal():
             b_actualizar.set_sensitive(libre)
             p_form.set_sensitive(libre)
             p_grab.set_sensitive(libre)
+            selector.set_sensitive(libre)
             b_formatear.set_sensitive(libre and d is not None)
-            cabe = d is not None and estado["imagen"] and not estado["problema"] and \
-                os.path.getsize(estado["imagen"]) <= d["tamano"]
+            peso = tamano_imagen()
+            cabe = d is not None and peso is not None and peso <= d["tamano"] and \
+                not disco_de_archivo(estado["imagen"], d["nombre"])
             b_grabar.set_sensitive(bool(libre and cabe))
             sin_memoria.set_visible(not estado["discos"])
+            if "exfat" in notas and not estado["trabajando"] and notas["exfat"].get_visible() and \
+                    shutil.which("mkfs.exfat", path=RUTA_SISTEMA):
+                notas["exfat"].hide()  # ya se instaló: no hace falta internet
             mostrar_imagen()
 
         def llenar(forzar=False):
@@ -1254,6 +1320,19 @@ def ventana_principal():
         GLib.timeout_add_seconds(2, revisar_cada_tanto)
         combo.connect("changed", botones)
 
+        def tamano_imagen():
+            # None si no hay imagen usable; la imagen pudo desaparecer
+            # (memoria quitada, archivo borrado) después de elegirla.
+            ruta = estado["imagen"]
+            if not ruta or estado["problema"]:
+                return None
+            try:
+                return os.path.getsize(ruta)
+            except OSError:
+                estado["problema"] = _("No se puede leer la imagen: elígela de nuevo.")
+                c_suma.hide()
+                return None
+
         def mostrar_imagen():
             ruta = estado["imagen"]
             if not ruta:
@@ -1263,11 +1342,15 @@ def ventana_principal():
             if estado["problema"]:
                 info_img.set_markup("<b>%s</b>" % GLib.markup_escape_text(estado["problema"]))
                 return
-            partes = [_("Imagen de %s.") % tamano(os.path.getsize(ruta))]
+            peso = tamano_imagen()
+            if peso is None:
+                info_img.set_markup("<b>%s</b>" % GLib.markup_escape_text(estado["problema"]))
+                return
+            partes = [_("Imagen de %s.") % tamano(peso)]
             d = elegido()
-            if d and os.path.getsize(ruta) > d["tamano"]:
+            if d and peso > d["tamano"]:
                 partes.append(_("No cabe en esta memoria: hace falta una de %s o más.")
-                              % tamano(os.path.getsize(ruta)))
+                              % tamano(peso))
             elif d and disco_de_archivo(ruta, d["nombre"]):
                 partes.append(_("Está guardada en esa misma memoria: cópiala antes a tu carpeta personal."))
             elif d:
@@ -1334,6 +1417,7 @@ def ventana_principal():
             def trabajo():
                 sal = ""
                 rc = 1
+                p = None
                 try:
                     p = subprocess.Popen(orden_raiz(argumentos), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                          stdin=subprocess.PIPE, text=True, bufsize=1)
@@ -1355,6 +1439,11 @@ def ventana_principal():
                 except (OSError, subprocess.SubprocessError) as e:
                     rc, sal = 1, str(e)
                 finally:
+                    for tubo in (p.stdin, p.stdout) if p else ():
+                        try:
+                            tubo.close()
+                        except OSError:
+                            pass
                     GLib.idle_add(terminado, rc, sal, al_terminar)
             threading.Thread(target=trabajo, daemon=True).start()
 
@@ -1443,6 +1532,9 @@ def ventana_principal():
                 resumen.set_text("")
                 if parar.is_set():
                     return False
+                if suma.startswith("error:"):
+                    aviso(_("No se pudo leer la imagen: no se grabó nada."), Gtk.MessageType.ERROR, suma[6:])
+                    return False
                 if suma != estado["suma"]:
                     aviso(_("La descarga está dañada: no se grabó nada."), Gtk.MessageType.ERROR,
                           _("La imagen no coincide con su suma de comprobación. Vuelve a descargarla."))
@@ -1453,7 +1545,8 @@ def ventana_principal():
 
         def al_cerrar(*_a):
             if estado["trabajando"]:
-                resumen.set_text(_("Espera a que termine (o pulsa Cancelar)."))
+                resumen.set_text(_("Espera a que termine (o pulsa Cancelar).") if b_cancelar.get_visible()
+                                 else _("Espera a que termine."))
                 return True
             return False
         v.connect("delete-event", al_cerrar)
