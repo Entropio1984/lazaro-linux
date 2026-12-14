@@ -2863,3 +2863,21 @@ msgstr "The drive was unplugged: plug it in again."
 
 msgid "El disco se desconectó antes de terminar: conéctalo y vuelve a hacer la copia."
 msgstr "The drive was unplugged before finishing: plug it in and make the backup again."
+
+msgid "Este disco no acepta el nombre de ninguna de las carpetas elegidas (tienen letras como : ? * \" < > |). Cámbiales el nombre o usa un disco con formato ext4."
+msgstr "This drive does not accept the name of any of the chosen folders (they have characters like : ? * \" < > |). Rename them or use a drive formatted as ext4."
+
+msgid "Revisando cuánto espacio hace falta…"
+msgstr "Checking how much space is needed…"
+
+msgid "No hay espacio en tu carpeta personal: hay que traer %s y quedan %s libres. Libera espacio (por ejemplo con Liberar espacio) o restaura menos carpetas."
+msgstr "There is not enough space in your home folder: %s must be brought back and %s is free. Free up space (for example with Free up space) or restore fewer folders."
+
+msgid "No se pudo terminar: %s"
+msgstr "Could not finish: %s"
+
+msgid "Esa carpeta no se guarda en las copias."
+msgstr "That folder is not saved in backups."
+
+msgid "Es la papelera o archivos temporales (caché, miniaturas) que los programas vuelven a crear solos."
+msgstr "It's the trash or temporary files (cache, thumbnails) that programs create again on their own."

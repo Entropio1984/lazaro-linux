@@ -166,11 +166,20 @@ es "conservar: no pisa lo que cambiaste" '[ "$(cat "$C/Documentos/viejo/nota.txt
 rm "$C/Imágenes/foto.jpg"
 restaurar "$K" conservar Documentos > /dev/null 2>&1 || true
 es "solo las carpetas elegidas" '[ ! -e "$C/Imágenes/foto.jpg" ]'
+echo "solo aquí" > "$C/Documentos/solo-local.txt"
 rc=0
 restaurar "$K" reemplazar > /dev/null 2>&1 || rc=$?
 es "reemplazar: deja la versión de la copia" '[ "$rc" = 0 ] && [ "$(cat "$C/Documentos/viejo/nota.txt")" = vieja ]'
 es "sin carpetas, restaura todas" '[ -f "$C/Imágenes/foto.jpg" ]'
-es "reemplazar no borra lo que no está en la copia" '[ -f "$C/Documentos/hora 10:30.txt" ]'
+es "reemplazar no borra lo que no está en la copia" '[ "$(cat "$C/Documentos/solo-local.txt")" = "solo aquí" ]'
+rc=0
+python3 - "$PROG" "$K" > "$TMP/sal.txt" 2>&1 <<'EOF' || rc=$?
+import runpy, sys
+g = runpy.run_path(sys.argv[1])["orden_cli"].__globals__
+g["RESERVA_CASA"] = 10 ** 18
+sys.exit(g["orden_cli"](["--restaurar", sys.argv[2], "conservar"]))
+EOF
+es "no restaura si no cabe en la carpeta personal" '[ "$rc" = 1 ] && grep -q "No hay espacio en tu carpeta personal" "$TMP/sal.txt"'
 mkdir -p "$TMP/falsa/Documentos"
 rc=0
 restaurar "$TMP/falsa" conservar > "$TMP/sal.txt" 2>&1 || rc=$?
@@ -184,6 +193,13 @@ es "una copia no puede escribir fuera de la carpeta personal (../)" '[ "$rc" = 1
 rc=0
 restaurar "$TMP/mala" conservar > /dev/null 2>&1 || rc=$?
 es "de esa copia solo vale lo seguro" '[ "$rc" = 0 ] && [ -f "$C/Documentos/x.txt" ]'
+mkdir -p "$TMP/enlace/Documentos" "$TMP/fuera/Secreto"
+echo afuera > "$TMP/fuera/Secreto/s.txt"
+ln -s "$TMP/fuera/Secreto" "$TMP/enlace/Secreto"
+printf '{"carpetas": ["Secreto", "Documentos"]}' > "$TMP/enlace/.lazaro-respaldo.json"
+rc=0
+restaurar "$TMP/enlace" conservar Secreto > /dev/null 2>&1 || rc=$?
+es "una carpeta de la copia que es un enlace no se restaura" '[ "$rc" = 1 ] && [ ! -e "$C/Secreto" ]'
 
 # 5. FAT32 y exFAT.
 rc=0
@@ -198,9 +214,28 @@ es "FAT32: salta los nombres reservados de Windows (CON.txt)" 'grep -q "^! .*CON
 es "no guarda las cachés que están dentro de otras carpetas" '[ ! -e "$F/Documentos/proyecto/.cache" ]'
 es "FAT32: fechas con 2 segundos de margen, sin permisos ni enlaces" \
 	'grep "DISCO/" "$TMP/respaldos.log" | grep "orden:" | grep -q "rsync -rt --modify-window=2 "'
+# exFAT con un rsync que solo anota qué le pidieron (no escribe 5 GB).
+mkdir -p "$TMP/anota"
+cat > "$TMP/anota/rsync" <<EOF
+#!/bin/sh
+printf '%s\n' "\$@" > "$TMP/anota.txt"
+for a; do case "\$a" in --exclude-from=*) tr '\\0' '\\n' < "\${a#--exclude-from=}" >> "$TMP/anota.txt" ;; esac; done
+exit 0
+EOF
+chmod 755 "$TMP/anota/rsync"
 rc=0
-respaldar "$M/ana/MI DISCO" Videos > "$TMP/sal.txt" 2>&1 || rc=$?
-es "exFAT: el archivo grande sí se guarda" '[ "$rc" = 0 ] && [ "$(stat -c %s "$M/ana/MI DISCO/$R/Videos/pelicula.mkv")" = 5368709120 ]'
+LAZARO_RESPALDOS_PATH="$TMP/anota" respaldar "$M/ana/MI DISCO" Videos > "$TMP/sal.txt" 2>&1 || rc=$?
+es "exFAT: el archivo grande sí se guarda" '[ "$rc" = 0 ] && grep -q "/Videos$" "$TMP/anota.txt" && ! grep -q pelicula "$TMP/anota.txt" && ! grep -q "^! " "$TMP/sal.txt"'
+mkdir -p "$C/Notas: 2026"
+echo nota > "$C/Notas: 2026/n.txt"
+rc=0
+respaldar "$M/ana/DISCO" "Notas: 2026" Videos > "$TMP/sal.txt" 2>&1 || rc=$?
+es "FAT32: una carpeta elegida con nombre que no acepta se salta y avisa" \
+	'[ "$rc" = 0 ] && grep -q "^! .*Notas: 2026" "$TMP/sal.txt" && [ ! -e "$F/Notas: 2026" ] && ! grep -q "Notas" "$F/.lazaro-respaldo.json"'
+rc=0
+respaldar "$M/ana/DISCO" "Notas: 2026" > "$TMP/sal.txt" 2>&1 || rc=$?
+es "si no queda ninguna, lo explica (sin llamar a rsync)" '[ "$rc" = 1 ] && grep -q "ninguna de las carpetas" "$TMP/sal.txt"'
+rm -rf "$C/Notas: 2026"
 
 # 6. Lo que no se deja hacer.
 rc=0
@@ -240,6 +275,28 @@ rc=0
 wait "$pid" || rc=$?
 es "cancelar detiene la copia (código 4)" '[ "$rc" = 4 ]'
 es "una copia cancelada no deja .lazaro-respaldo.json" '[ ! -e "$M/ana/EXT4b/$R/.lazaro-respaldo.json" ]'
+rc=0
+python3 - "$PROG" "$M/ana/EXT4b" > "$TMP/sal.txt" 2>&1 <<'EOF' || rc=$?
+import os, runpy, signal, sys, time
+g = runpy.run_path(sys.argv[1])["orden_cli"].__globals__
+def analizar_lento(*a):
+    os.kill(os.getpid(), signal.SIGTERM)
+    time.sleep(1)
+    raise SystemExit("no se detuvo")
+g["analizar"] = analizar_lento
+sys.exit(g["orden_cli"](["--respaldar", sys.argv[2], "Documentos"]))
+EOF
+es "cancelar mientras revisa también da «Se detuvo» (código 4)" '[ "$rc" = 4 ] && grep -q "Se detuvo la copia" "$TMP/sal.txt"'
+rc=0
+python3 - "$PROG" "$M/ana/EXT4b" > "$TMP/sal.txt" 2>&1 <<'EOF' || rc=$?
+import errno, runpy, sys
+g = runpy.run_path(sys.argv[1])["orden_cli"].__globals__
+def falla(*a):
+    raise OSError(errno.ENOSPC, "No space left on device")
+g["analizar"] = falla
+sys.exit(g["orden_cli"](["--respaldar", sys.argv[2], "Documentos"]))
+EOF
+es "un error del sistema se explica sin mostrar el error de Python" '[ "$rc" = 1 ] && grep -q "No se pudo terminar" "$TMP/sal.txt" && ! grep -q Traceback "$TMP/sal.txt"'
 
 # 8. Llega a la ISO, al instalador y a los equipos instalados.
 es "va en lazaro-herramientas" 'grep -qw "lazaro-respaldos" "$DIR/repo/herramientas.sh"'
@@ -251,6 +308,7 @@ es "el instalador lo copia" 'grep -q "install -Dm755 /usr/sbin/lazaro-respaldos"
 es "menú: Copias de seguridad" 'grep -qx "Name=Copias de seguridad" "$DIR/live/usr/share/lazaro/lazaro-respaldos.desktop" && grep -qx "Exec=lazaro-respaldos" "$DIR/live/usr/share/lazaro/lazaro-respaldos.desktop"'
 es "botón de la Bienvenida, solo en el sistema instalado" 'grep -qx "Ejecutar=lazaro-respaldos" "$DIR/live/usr/share/lazaro/bienvenida/funciones/35-respaldos.conf" && grep -qx "Donde=instalado" "$DIR/live/usr/share/lazaro/bienvenida/funciones/35-respaldos.conf"'
 es "el diagnóstico junta su registro" 'grep -q "respaldos.log" "$DIR/live/usr/sbin/lazaro-diagnostico"'
+es "la ventana corre el programa de verdad (también llamado por nombre)" 'grep -q "os.path.realpath(__file__)" "$PROG"'
 es "capturas para el manual" 'grep -q "foto respaldos " "$DIR/live/usr/share/lazaro/pruebas/zz-lazaro-capturas.start"'
 
 echo

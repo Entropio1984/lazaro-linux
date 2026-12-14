@@ -1090,7 +1090,8 @@ equipo*) y en el menú de aplicaciones:
 - **Restaurar:** encuentra las copias del disco (o elige la carpeta a
   mano), deja elegir qué carpetas traer y cómo: **Conservar mis archivos
   actuales** (recomendado: solo trae lo que falta) o **Reemplazar** con
-  los de la copia (pide confirmar).
+  los de la copia (pide confirmar). Si en la carpeta personal no hay
+  espacio para lo que se trae, lo dice antes de empezar.
 - Barra de avance con el tiempo que falta y **Cancelar**: lo que alcanzó a
   copiarse queda, y la próxima vez sigue desde ahí. Al terminar escribe
   todo en el disco antes de decir que se puede desconectar.
