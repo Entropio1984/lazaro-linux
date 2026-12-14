@@ -242,6 +242,14 @@ raiz formatear sdb "$H" fat32 X > "$TMP/sal.txt" 2>&1 || rc=$?
 es "si cambian la memoria en medio, no sigue con la otra" '[ "$rc" = 3 ] && grep -q "^wipefs" "$TMP/ordenes" && ! grep -q "sfdisk\|mkfs" "$TMP/ordenes"'
 cp "$TMP/wipefs.guardado" "$B/wipefs"
 echo KING123 > "$SYS/devices/$USB/1-1/serial"
+# Disco externo de 3 TB: FAT32 no llega; exFAT con tabla GPT.
+disco sdo $USB/1-15/1-15:1.0/host19/target19:0:0/19:0:0:0 WD "My Book" 5860533168 0 GRANDE1
+Ho=$(huella sdo)
+rc=0
+raiz formatear sdo "$Ho" fat32 X > "$TMP/sal.txt" 2>&1 || rc=$?
+es "disco de 3 TB: FAT32 se niega antes de borrar nada" '[ "$rc" != 0 ] && grep -q "exFAT" "$TMP/sal.txt" && ! grep -q "wipefs\|sfdisk\|mkfs" "$TMP/ordenes"'
+raiz formatear sdo "$Ho" exfat X > /dev/null 2>&1
+es "disco de 3 TB: exFAT con tabla GPT" 'grep -qx "label: gpt" "$TMP/sfdisk.entrada" && grep -q "^mkfs.exfat" "$TMP/ordenes"'
 
 # 4. Grabar imágenes (en sdk, de 64 MB, llena de basura al empezar).
 basura() { head -c 67108864 /dev/zero | tr '\0' '\377' > "$D/sdk"; }
