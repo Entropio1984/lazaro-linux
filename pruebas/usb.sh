@@ -381,6 +381,14 @@ cp "$TMP/imagen.iso" "$TMP/sola/imagen.iso"
 sha256sum "$TMP/sola/imagen.iso" | cut -c1-64 > "$TMP/sola/imagen.iso.sha256"
 es "también un .sha256 con la suma sola (sin nombre de archivo)" \
 	'python3 -c "import runpy,sys; m=runpy.run_path(sys.argv[1]); s,_=m[\"suma_esperada\"](sys.argv[2]); sys.exit(not s or s != m[\"sha256\"](sys.argv[2]))" "$PROG" "$TMP/sola/imagen.iso"'
+cp "$TMP/imagen.iso" "$TMP/sola/lazaro (1).iso"
+printf '%s  lazaro.iso\n' "$(sha256sum "$TMP/imagen.iso" | cut -c1-64)" > "$TMP/sola/lazaro (1).iso.sha256"
+es "imagen bajada con otro nombre: usa la suma de su .sha256" \
+	'python3 -c "import runpy,sys; m=runpy.run_path(sys.argv[1]); s,_=m[\"suma_esperada\"](sys.argv[2]); sys.exit(not s)" "$PROG" "$TMP/sola/lazaro (1).iso"'
+printf '%s  imagen.iso\n' "$(printf x | sha256sum | cut -c1-64)" > "$TMP/sola/copia.iso.sha256"
+cp "$TMP/imagen.iso" "$TMP/sola/copia.iso"
+es "pero no la de otro archivo que está ahí mismo" \
+	'python3 -c "import runpy,sys; m=runpy.run_path(sys.argv[1]); s,_=m[\"suma_esperada\"](sys.argv[2]); sys.exit(bool(s))" "$PROG" "$TMP/sola/copia.iso"'
 mkfifo "$TMP/sola/tubo.iso.sha256" 2>/dev/null && : > "$TMP/sola/tubo.iso" &&
 	es "un .sha256 que no es archivo normal no la cuelga" \
 		'timeout 10 python3 -c "import runpy,sys; m=runpy.run_path(sys.argv[1]); s,_=m[\"suma_esperada\"](sys.argv[2]); sys.exit(bool(s))" "$PROG" "$TMP/sola/tubo.iso"'
