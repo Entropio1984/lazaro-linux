@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Copias de seguridad
+Name[en]=Backups
+Name[pt_BR]=Cópias de segurança
+GenericName=Copias de seguridad en un disco externo
+GenericName[en]=Backups to an external drive
+GenericName[pt_BR]=Cópias de segurança em um disco externo
+Comment=Guarda tus documentos y fotos en un disco externo o memoria USB, y recupéralos cuando los necesites
+Comment[en]=Save your documents and photos to an external drive or USB stick, and get them back when you need them
+Comment[pt_BR]=Guarde seus documentos e fotos em um disco externo ou pendrive, e recupere-os quando precisar
+Exec=lazaro-respaldos
+Icon=drive-harddisk-usb
+Terminal=false
+Categories=System;Utility;
+Keywords=respaldo;copia;seguridad;backup;restaurar;disco;externo;usb;
+Keywords[en]=backup;restore;copy;external;drive;usb;
+Keywords[pt_BR]=backup;cópia;segurança;restaurar;disco;externo;usb;

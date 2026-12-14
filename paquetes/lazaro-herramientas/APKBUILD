@@ -12,7 +12,8 @@ arch="noarch"
 license="custom"
 # La Bienvenida y el Actualizador son programas de Python con GTK 3 (GTK
 # ya viene con el escritorio y con Firefox; se nombra igual por si acaso).
-depends="python3 py3-gobject3 gtk+3.0"
+# rsync: Copias de seguridad (lazaro-respaldos).
+depends="python3 py3-gobject3 gtk+3.0 rsync"
 install="$pkgname.post-install $pkgname.post-upgrade"
 options="!check"
 source=""

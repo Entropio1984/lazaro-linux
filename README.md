@@ -667,7 +667,7 @@ Al iniciar sesión (también en la sesión de prueba) se abre la **Bienvenida**,
 todo lo que trae Lázaro: instalar (en la sesión de prueba), actualizar,
 controladores, tienda de aplicaciones, aplicaciones de Flathub, nubes
 (Google Drive, OneDrive y Dropbox), revisión del hardware, Liberar
-espacio, Cuentas de usuario, Memorias USB, Afinador, Kernel Lázaro, Diagnóstico y cómo pedir ayuda. Toma los colores,
+espacio, Cuentas de usuario, Memorias USB, Copias de seguridad, Afinador, Kernel Lázaro, Diagnóstico y cómo pedir ayuda. Toma los colores,
 letras e iconos del escritorio que hayas elegido. Si no quieres verla en
 cada inicio, desmarca la casilla "Mostrar esta ventana al iniciar sesión";
 siempre queda en el menú como **Bienvenida**. La página de **Inicio** deja a mano
@@ -1059,6 +1059,49 @@ Diagnóstico).
 
 Con la terminal: `lazaro-usb --discos` muestra las memorias que se pueden
 usar.
+
+### Copias de seguridad
+
+Para guardar tus documentos y fotos en un disco externo, memoria USB o
+tarjeta SD, y recuperarlos si el equipo se daña o borras algo sin querer.
+Sin internet, sin cuentas en la nube y sin contraseña: trabaja con tus
+propios permisos. **Copias de seguridad** está en la Bienvenida (*Tu
+equipo*) y en el menú de aplicaciones:
+
+<img src="docs/imagenes/respaldos.png" alt="Ventana Copias de seguridad: la última copia, el disco DISCO elegido, las pestañas Hacer copia y Restaurar, y las carpetas Documentos, Imágenes y Música marcadas" width="480">
+
+- **El disco:** muestra los discos externos conectados donde puedes
+  escribir, con su espacio libre. Nunca el disco del equipo ni uno de solo
+  lectura. Arriba dice cuándo fue la última copia (y avisa si pasó más de
+  un mes).
+- **Hacer copia:** marca las carpetas (Escritorio, Documentos, Imágenes,
+  Música, Vídeos; Descargas va sin marcar porque casi todo se puede volver
+  a bajar) o agrega otra de tu carpeta personal. Se guardan en la carpeta
+  `Respaldo-Lazaro-<equipo>-<usuario>` del disco, así varios equipos o
+  personas pueden usar el mismo disco. La segunda vez solo copia lo nuevo
+  o cambiado, y **nunca borra del disco** lo que borraste en el equipo
+  (por si fue sin querer). No guarda la papelera, la caché ni archivos
+  temporales.
+- **Formatos de disco:** en FAT32, exFAT y NTFS se copia sin permisos ni
+  enlaces (esos formatos no los tienen). Antes de empezar avisa qué no se
+  va a poder guardar: en FAT32 los archivos de 4 GB o más, y en los
+  formatos de Windows los nombres con letras como `:` o `?`. Si no cabe,
+  dice cuánto espacio falta antes de copiar nada.
+- **Restaurar:** encuentra las copias del disco (o elige la carpeta a
+  mano), deja elegir qué carpetas traer y cómo: **Conservar mis archivos
+  actuales** (recomendado: solo trae lo que falta) o **Reemplazar** con
+  los de la copia (pide confirmar).
+- Barra de avance con el tiempo que falta y **Cancelar**: lo que alcanzó a
+  copiarse queda, y la próxima vez sigue desde ahí. Al terminar escribe
+  todo en el disco antes de decir que se puede desconectar.
+
+<img src="docs/imagenes/respaldos-restaurar.png" alt="Pestaña Restaurar: la copia elegida, las carpetas Documentos e Imágenes y las opciones Conservar mis archivos actuales o Reemplazar" width="480">
+
+Usa `rsync` (va en la ISO y en el paquete de las herramientas). Lo que
+hace queda en `~/.cache/lazaro/respaldos.log` (lo junta el Diagnóstico).
+Con la terminal: `lazaro-respaldos --destinos` muestra los discos,
+`lazaro-respaldos --respaldar DISCO Documentos Imágenes` hace la copia y
+`lazaro-respaldos --restaurar COPIA conservar` la trae de vuelta.
 
 ### Actualizaciones de las herramientas
 

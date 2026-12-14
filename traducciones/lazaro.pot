@@ -35,7 +35,7 @@ msgstr ""
 msgid "Solo actualizar"
 msgstr ""
 
-#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-espejo live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
+#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-espejo live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
 msgid "Cerrar"
 msgstr ""
 
@@ -333,7 +333,7 @@ msgstr ""
 msgid "No se pudo abrir: %s"
 msgstr ""
 
-#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
+#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
 msgid "Cancelar"
 msgstr ""
 
@@ -1515,7 +1515,7 @@ msgstr ""
 msgid "Configurar esta impresora"
 msgstr ""
 
-#: live/usr/sbin/lazaro-impresoras live/usr/share/lazaro/bienvenida/funciones/22-flatpak.conf
+#: live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-respaldos live/usr/share/lazaro/bienvenida/funciones/22-flatpak.conf
 msgid "Elegir"
 msgstr ""
 
@@ -2049,6 +2049,326 @@ msgstr ""
 msgid "No se pudo instalar la aplicación."
 msgstr ""
 
+#: live/usr/sbin/lazaro-respaldos
+msgid "El disco se llenó antes de terminar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Falta el programa rsync. Pulsa Actualizar sistema en la Bienvenida y vuelve a probar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "rsync terminó con el código %d."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Ese disco no sirve para guardar copias: conéctalo de nuevo o elige otro."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Elige al menos una carpeta."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Esa carpeta no es una copia de seguridad de Lázaro."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "La copia está vacía."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Restaurando… (queda %(queda)s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/share/lazaro/bienvenida/funciones/12-actualizar.conf
+msgid "Actualizar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Conecta un disco externo o memoria USB y pulsa Actualizar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Hacer copia"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Añadir otra carpeta…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Guardar copia ahora"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Restaurar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Elegir otra carpeta…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Este disco no tiene copias de seguridad de Lázaro."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Conservar mis archivos actuales (recomendado): solo trae lo que falta"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Reemplazar mis archivos con los de la copia"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Restaurar archivos"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Otra ventana de Copias de seguridad está trabajando: espera a que termine."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "No se pudo escribir en el disco: ¿se desconectó?"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Revisando qué falta copiar…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Copiando…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Copiando… (queda %(queda)s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Se detuvo la copia."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Terminando de escribir en el disco…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Modo desconocido: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Restaurando…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Se detuvo la restauración."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos live/usr/share/lazaro/bienvenida/funciones/35-respaldos.conf
+msgid "Copias de seguridad"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Guarda tus documentos y fotos en un disco externo o memoria USB, y recupéralos cuando los necesites."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Última copia: %s, en %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Añadir"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb
+msgid "Deteniendo…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Solo se pueden guardar carpetas de tu carpeta personal: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "No cabe: hay que copiar %s y en el disco quedan %s libres (faltan %s)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "La copia no tiene: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Disco:"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "¿Qué quieres guardar?"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Copia:"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Hace más de un mes: vale la pena hacer otra."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Añadir otra carpeta"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Elige una carpeta dentro de tu carpeta personal."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Así, al restaurar, cada archivo vuelve a su lugar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Elegir otra carpeta"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "No cabe en FAT32 (4 GB o más): %s (%s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Nombre que este disco no acepta: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "No se pudo crear la carpeta de la copia: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "calculando…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Elegido: %s. Libre en el disco: %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Ya hay una copia tuya en este disco: solo se copiará lo nuevo o cambiado."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Este disco es FAT32: los archivos de 4 GB o más no se pueden guardar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "%s — %s libres de %s (%s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Copia de %s (%s) — %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Elige la carpeta que empieza con Respaldo-Lazaro (adentro tiene el archivo %s)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "…y %d más."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "No cabe en el disco."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "¿Reemplazar tus archivos con los de la copia?"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Reemplazar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Listo. Tus archivos están de vuelta en tu carpeta personal."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb
+msgid "Espera a que termine (o pulsa Cancelar)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb
+msgid "Espera a que termine."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "No se copió: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "No se restauró: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Todavía no has hecho ninguna copia de seguridad."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "No cabe: elige menos carpetas o usa un disco más grande."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Hay que copiar %s y quedan %s libres: faltan %s. Elige menos carpetas o usa un disco más grande."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Algunos archivos no se van a guardar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Guardar lo demás"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Listo. Ya puedes desconectar el disco con seguridad."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Si cambiaste un archivo después de la copia, se perderán esos cambios: queda la versión de la copia (del %s). Los archivos que no están en la copia no se tocan."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Se restauró casi todo, pero algunos archivos no."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Estos archivos tienen 4 GB o más y no caben en un disco FAT32 (puedes darle formato exFAT con Memorias USB):"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Estos nombres tienen letras que este disco no acepta (como : ? * \" < > |) y no se guardarán; puedes cambiarles el nombre:"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Tus archivos quedaron en la carpeta %s del disco."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "La copia terminó, pero algunos archivos no se guardaron."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Lo que alcanzó a traerse ya está en tu carpeta; puedes volver a restaurar para traer el resto."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "No se pudo restaurar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Lo que alcanzó a copiarse quedó guardado: la próxima vez sigue desde ahí, sin empezar de cero."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "No se pudo hacer la copia."
+msgstr ""
+
 #: live/usr/sbin/lazaro-usb
 msgid "FAT32 no sirve para discos de más de 2 TB: elige exFAT (Windows, Mac y Linux) o ext4 (solo Linux)."
 msgstr ""
@@ -2119,10 +2439,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-usb
 msgid "La imagen cambió después de comprobarla: vuelve a grabarla."
-msgstr ""
-
-#: live/usr/sbin/lazaro-usb live/usr/share/lazaro/bienvenida/funciones/12-actualizar.conf
-msgid "Actualizar"
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb
@@ -2223,10 +2539,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-usb
 msgid "Comprobar la memoria al terminar (tarda un poco más, pero descubre memorias dañadas)"
-msgstr ""
-
-#: live/usr/sbin/lazaro-usb
-msgid "Deteniendo…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb
@@ -2383,14 +2695,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-usb
 msgid "La imagen no coincide con su suma de comprobación. Vuelve a descargarla."
-msgstr ""
-
-#: live/usr/sbin/lazaro-usb
-msgid "Espera a que termine (o pulsa Cancelar)."
-msgstr ""
-
-#: live/usr/sbin/lazaro-usb
-msgid "Espera a que termine."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb
@@ -2797,7 +3101,7 @@ msgstr ""
 msgid "Ver el hardware"
 msgstr ""
 
-#: live/usr/share/lazaro/bienvenida/funciones/30-hardware.conf live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf live/usr/share/lazaro/bienvenida/funciones/32-usb.conf live/usr/share/lazaro/bienvenida/funciones/33-usuarios.conf live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf
+#: live/usr/share/lazaro/bienvenida/funciones/30-hardware.conf live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf live/usr/share/lazaro/bienvenida/funciones/32-usb.conf live/usr/share/lazaro/bienvenida/funciones/33-usuarios.conf live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf live/usr/share/lazaro/bienvenida/funciones/35-respaldos.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf
 msgid "Tu equipo"
 msgstr ""
 
@@ -2827,6 +3131,10 @@ msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf
 msgid "Experimental: una versión más liviana de la parte central del sistema. Si algo falla, el equipo vuelve solo al de Alpine."
+msgstr ""
+
+#: live/usr/share/lazaro/bienvenida/funciones/35-respaldos.conf
+msgid "Guarda tus documentos y fotos en un disco externo o memoria USB, y recupéralos si el equipo se daña o borras algo sin querer. Sin internet y sin contraseña."
 msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf

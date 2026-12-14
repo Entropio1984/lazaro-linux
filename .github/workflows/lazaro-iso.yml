@@ -668,6 +668,12 @@ jobs:
       - run: sh pruebas/usb.sh
       - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/usb.sh'
       - run: docker run --rm --platform linux/386 -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/usb.sh'
+      # Copias de seguridad: qué discos ofrece, copiar y restaurar con el
+      # rsync de verdad, FAT32, cancelar y candado.
+      - run: command -v rsync || (sudo apt-get update -q && sudo apt-get install -y -q rsync)
+      - run: sh pruebas/respaldos.sh
+      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 rsync && sh pruebas/respaldos.sh'
+      - run: docker run --rm --platform linux/386 -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 rsync && sh pruebas/respaldos.sh'
       # Lázaro Impresoras: buscador de modelos, detección, controladores y
       # la parte de administrador con programas de mentira. Dentro de
       # Alpine además arma el catálogo con los controladores de verdad

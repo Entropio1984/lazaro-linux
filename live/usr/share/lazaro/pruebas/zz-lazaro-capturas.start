@@ -158,6 +158,32 @@ capturas() {
 	chmod 755 /tmp/lazaro-usb-grabar
 	foto usb-grabar 15 /tmp/lazaro-usb-grabar
 	pkill -u prueba -f /usr/local/sbin/lazaro-usb 2>/dev/null || true
+	# Copias de seguridad: un "disco externo" de mentira (una carpeta en
+	# /dev/shm que la ventana ve como FAT32) con una copia anterior, para
+	# mostrar también la pestaña Restaurar. La crea la persona de prueba.
+	cat > /tmp/lazaro-respaldos-captura <<-'RESP'
+		#!/bin/sh
+		# En /dev/shm: otro disco que la carpeta personal (si no, no se ofrece).
+		r=/dev/shm/lazaro-respaldos-ejemplo
+		mkdir -p "$r/media/DISCO" "$HOME/Documentos" "$HOME/Imágenes" "$HOME/Música"
+		echo "Lista de compras" > "$HOME/Documentos/compras.txt"
+		c="$r/media/DISCO/$(python3 -c 'import runpy; print(runpy.run_path("/usr/local/sbin/lazaro-respaldos")["nombre_respaldo"]())')"
+		mkdir -p "$c/Documentos" "$c/Imágenes"
+		printf '{"version": 1, "fecha": "2026-12-01T18:30:00", "usuario": "%s", "equipo": "%s", "carpetas": ["Documentos", "Imágenes"]}\n' \
+			"$(id -un)" "$(hostname)" > "$c/.lazaro-respaldo.json"
+		printf '{"fecha": "2026-12-01T18:30:00", "disco": "DISCO"}\n' > "$r/estado.json"
+		printf '/dev/sdb1 %s vfat rw 0 0\n' "$r/media/DISCO" > "$r/mounts"
+		export LAZARO_RESPALDOS_MOUNTS="$r/mounts" LAZARO_RESPALDOS_MEDIOS="$r/media" LAZARO_RESPALDOS_ESTADO="$r/estado.json"
+		exec /usr/local/sbin/lazaro-respaldos
+	RESP
+	chmod 755 /tmp/lazaro-respaldos-captura
+	foto respaldos 15 /tmp/lazaro-respaldos-captura
+	pkill -u prueba -f /usr/local/sbin/lazaro-respaldos 2>/dev/null || true
+	sleep 2
+	sed 's|^\(\s*\)exec|\1LAZARO_RESPALDOS_PAGINA=restaurar exec|' /tmp/lazaro-respaldos-captura > /tmp/lazaro-respaldos-restaurar
+	chmod 755 /tmp/lazaro-respaldos-restaurar
+	foto respaldos-restaurar 15 /tmp/lazaro-respaldos-restaurar
+	pkill -u prueba -f /usr/local/sbin/lazaro-respaldos 2>/dev/null || true
 	sleep 2
 	foto gestor-configuracion 10 xfce4-settings-manager
 	foto youtube-ligero 20 gtk-pipe-viewer

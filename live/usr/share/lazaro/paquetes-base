@@ -36,6 +36,8 @@ acpid
 util-linux
 e2fsprogs
 dosfstools
+# Copias de seguridad (lazaro-respaldos).
+rsync
 # Pantalla de arranque y apagado con el pulso (tema en
 # /usr/share/plymouth/themes/lazaro).
 plymouth
