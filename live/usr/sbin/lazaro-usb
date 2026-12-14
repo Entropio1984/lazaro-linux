@@ -390,6 +390,16 @@ TIPO_GPT = {"fat32": "EBD0A0A2-B9E5-4433-87C0-68B6B72699C7", "exfat": "EBD0A0A2-
             "ext4": "L"}
 
 
+def fat32_no_cabe(tamano_disco, sistema):
+    # FAT32 guarda el total de sectores en 32 bits: con sectores de 512
+    # bytes no pasa de 2 TiB, y mkfs.vfat fallaría con el disco ya borrado.
+    return sistema == "fat32" and tamano_disco > LIMITE_MBR
+
+
+def aviso_fat32_grande():
+    return _("FAT32 no sirve para discos de más de 2 TB: elige exFAT (Windows, Mac y Linux) o ext4 (solo Linux).")
+
+
 def tabla_particiones(tamano_disco, sistema):
     if tamano_disco > LIMITE_MBR:
         return "label: gpt\n,,%s\n" % TIPO_GPT[sistema]
@@ -740,6 +750,8 @@ def raiz_formatear(disco, huella, sistema, etiqueta):
     if sistema not in SISTEMAS:
         raise Problema(_("Formato desconocido: %s") % sistema, 2)
     d = elegir_disco(disco, huella)
+    if fat32_no_cabe(d["tamano"], sistema):
+        raise Problema(aviso_fat32_grande())
     etiqueta = limpiar_etiqueta(etiqueta, sistema)
     registrar("formatear %s (%s, %s) como %s, etiqueta %r" % (d["ruta"], d["modelo"], tamano(d["tamano"]),
                                                                sistema, etiqueta))
@@ -926,7 +938,7 @@ def raiz_grabar(disco, huella, imagen, comprobar_al_final, suma=""):
         if "%d:%d" % (os.major(st.st_dev), os.minor(st.st_dev)) in numeros_de(d["nombre"]):
             raise Problema(_("La imagen está guardada en esa misma memoria: cópiala antes a tu carpeta personal."))
         registrar("grabar %s en %s (%s, %s)" % (imagen, d["ruta"], d["modelo"], tamano(d["tamano"])))
-        revisar(d)
+        d = revisar(d)
         desmontar(d)
         # O_EXCL: el núcleo no deja abrir así un disco que algo está usando,
         # y mientras esté abierto nadie más puede montarlo. Todo lo que
@@ -1480,6 +1492,9 @@ def ventana_principal():
             if not d:
                 return
             sistema = sistema_elegido()
+            if fat32_no_cabe(d["tamano"], sistema):
+                aviso(aviso_fat32_grande(), Gtk.MessageType.WARNING)
+                return
             nombre_m = limpiar_etiqueta(nombre.get_text(), sistema)
             accion = _("Quedará vacía, con formato %s.") % {"fat32": "FAT32", "exfat": "exFAT", "ext4": "ext4"}[sistema]
             if nombre_m:

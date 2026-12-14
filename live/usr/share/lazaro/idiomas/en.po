@@ -2623,3 +2623,6 @@ msgstr "Couldn't read the image: nothing was written."
 
 msgid "Espera a que termine."
 msgstr "Wait until it finishes."
+
+msgid "FAT32 no sirve para discos de más de 2 TB: elige exFAT (Windows, Mac y Linux) o ext4 (solo Linux)."
+msgstr "FAT32 doesn't work on disks larger than 2 TB: choose exFAT (Windows, Mac and Linux) or ext4 (Linux only)."

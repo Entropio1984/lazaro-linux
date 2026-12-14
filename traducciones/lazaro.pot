@@ -2050,6 +2050,10 @@ msgid "No se pudo instalar la aplicación."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb
+msgid "FAT32 no sirve para discos de más de 2 TB: elige exFAT (Windows, Mac y Linux) o ext4 (solo Linux)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usb
 msgid "Memoria USB"
 msgstr ""
 
