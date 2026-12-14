@@ -125,6 +125,40 @@ capturas() {
 	printf '#!/bin/sh\nLAZARO_USUARIOS_PAGINA=crear exec /usr/local/sbin/lazaro-usuarios\n' > /tmp/lazaro-usuarios-crear
 	chmod 755 /tmp/lazaro-usuarios-crear
 	foto usuarios-crear 15 /tmp/lazaro-usuarios-crear
+	# Memorias USB: en la máquina virtual no hay memorias, así que se
+	# muestra una de mentira (un /sys de ejemplo); no se toca nada.
+	u=/tmp/lazaro-usb-ejemplo
+	a="$u/devices/pci0000:00/0000:00:14.0/usb1/1-1/1-1:1.0/host6/target6:0:0/6:0:0:0"
+	mkdir -p "$u/block" "$a/block/sdb/sdb1" "$u/dev"
+	echo Kingston > "$a/vendor"
+	echo "DataTraveler 3.0" > "$a/model"
+	echo 60437492 > "$a/block/sdb/size"
+	echo 0 > "$a/block/sdb/ro"
+	echo 1 > "$a/block/sdb/sdb1/partition"
+	ln -sf ../.. "$a/block/sdb/device"
+	ln -sf "$a/block/sdb" "$u/block/sdb"
+	: > "$u/mounts"
+	: > "$u/swaps"
+	# Una imagen de ejemplo de 2 GB (no ocupa lugar), que arranca desde USB.
+	truncate -s 1987654321 "$u/lazaro-0.3-ligera.iso"
+	printf '\125\252' | dd of="$u/lazaro-0.3-ligera.iso" bs=1 seek=510 conv=notrunc 2>/dev/null
+	chmod -R a+rX "$u"
+	cat > /tmp/lazaro-usb-captura <<-USB
+		#!/bin/sh
+		export LAZARO_USB_SYS=$u/block LAZARO_USB_MOUNTS=$u/mounts LAZARO_USB_SWAPS=$u/swaps LAZARO_USB_DEV=$u/dev
+		exec /usr/local/sbin/lazaro-usb
+	USB
+	chmod 755 /tmp/lazaro-usb-captura
+	foto usb 15 /tmp/lazaro-usb-captura
+	# El envoltorio hace exec: pkill no lo encuentra por su nombre, y una
+	# segunda ventana solo traería al frente la primera.
+	pkill -u prueba -f /usr/local/sbin/lazaro-usb 2>/dev/null || true
+	sleep 2
+	sed 's|^exec|LAZARO_USB_PAGINA=grabar LAZARO_USB_IMAGEN='"$u"'/lazaro-0.3-ligera.iso exec|' /tmp/lazaro-usb-captura > /tmp/lazaro-usb-grabar
+	chmod 755 /tmp/lazaro-usb-grabar
+	foto usb-grabar 15 /tmp/lazaro-usb-grabar
+	pkill -u prueba -f /usr/local/sbin/lazaro-usb 2>/dev/null || true
+	sleep 2
 	foto gestor-configuracion 10 xfce4-settings-manager
 	foto youtube-ligero 20 gtk-pipe-viewer
 	f_esc=si foto vlc 15 vlc

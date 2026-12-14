@@ -667,7 +667,7 @@ Al iniciar sesión (también en la sesión de prueba) se abre la **Bienvenida**,
 todo lo que trae Lázaro: instalar (en la sesión de prueba), actualizar,
 controladores, tienda de aplicaciones, aplicaciones de Flathub, nubes
 (Google Drive, OneDrive y Dropbox), revisión del hardware, Liberar
-espacio, Cuentas de usuario, Afinador, Kernel Lázaro, Diagnóstico y cómo pedir ayuda. Toma los colores,
+espacio, Cuentas de usuario, Memorias USB, Afinador, Kernel Lázaro, Diagnóstico y cómo pedir ayuda. Toma los colores,
 letras e iconos del escritorio que hayas elegido. Si no quieres verla en
 cada inicio, desmarca la casilla "Mostrar esta ventana al iniciar sesión";
 siempre queda en el menú como **Bienvenida**. La página de **Inicio** deja a mano
@@ -1020,6 +1020,45 @@ Si el único administrador olvidó su contraseña, esta herramienta no
 puede ayudar (pide esa contraseña).
 
 Con la terminal: `lazaro-usuarios --lista` muestra las cuentas.
+
+### Memorias USB
+
+Para dar formato a una memoria USB o tarjeta SD, o grabar una imagen ISO
+(por ejemplo, la de Lázaro para instalarlo en otro equipo), sin terminal y
+sin el riesgo de elegir por error el disco del equipo, como puede pasar en
+GParted. **Memorias USB** está en la Bienvenida (*Tu equipo*) y en el menú
+de aplicaciones:
+
+<img src="docs/imagenes/usb.png" alt="Ventana Memorias USB: una memoria Kingston DataTraveler de 30,9 GB elegida, las pestañas Formatear y Grabar imagen, el nombre de la memoria y los tres formatos" width="480">
+
+- **Solo memorias:** la lista muestra memorias USB y tarjetas SD con su
+  marca, modelo y tamaño. Nunca los discos internos (SATA, NVMe, eMMC), ni
+  lo que use el sistema (montado en `/`, `/home`, swap, LVM o cifrado), ni
+  la memoria desde la que arrancó la sesión de prueba. Se pone al día sola
+  al conectar o quitar una memoria.
+- **Formatear:** un nombre y dónde la vas a usar: *Compatible con todo*
+  (FAT32, archivos de hasta 4 GB), *Archivos grandes* (exFAT; la primera
+  vez instala `exfatprogs`, hace falta internet) o *Solo para Linux*
+  (ext4, queda tuya para guardar sin ser administrador).
+- **Grabar imagen:** elige el `.iso` o `.img`. Avisa si no cabe, si está
+  comprimida, si es de Windows (grabada así no arranca: hace falta otro
+  programa, como Ventoy) o si no está hecha para arrancar desde USB. Si
+  junto a la imagen está su `.sha256` (como en las descargas de Lázaro) o
+  una lista `SHA256SUMS`, comprueba la descarga antes de grabar. Muestra
+  el avance y la velocidad, se puede cancelar y al final **comprueba la
+  memoria** leyéndola de nuevo: así descubre memorias dañadas o falsas
+  (las que dicen tener más capacidad de la real).
+- Antes de borrar pide confirmar con la marca y el tamaño de la memoria.
+  Si está abierta, la cierra; si algo la está usando, no sigue.
+
+Por seguridad, la parte de administrador vuelve a revisar todo y compara
+la **huella** de la memoria (modelo, tamaño y número de serie): si
+alguien la cambió por otra mientras se escribía la contraseña, no toca
+nada. Lo que hace queda en `/var/log/lazaro-usb.log` (lo junta el
+Diagnóstico).
+
+Con la terminal: `lazaro-usb --discos` muestra las memorias que se pueden
+usar.
 
 ### Actualizaciones de las herramientas
 

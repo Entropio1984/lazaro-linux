@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Memorias USB
+Name[en]=USB drives
+Name[pt_BR]=Pendrives USB
+GenericName=Formatear y grabar memorias
+GenericName[en]=Format and write USB drives
+GenericName[pt_BR]=Formatar e gravar pendrives
+Comment=Formatea una memoria USB o graba una imagen ISO sin riesgo de tocar tu disco
+Comment[en]=Format a USB drive or write an ISO image without risking your disk
+Comment[pt_BR]=Formate um pendrive ou grave uma imagem ISO sem risco de mexer no seu disco
+Exec=lazaro-usb
+Icon=drive-removable-media-usb
+Terminal=false
+Categories=System;Utility;
+Keywords=usb;memoria;pendrive;formatear;iso;grabar;sd;user;format;write;
+Keywords[en]=usb;drive;stick;format;iso;write;flash;sd;
+Keywords[pt_BR]=usb;pendrive;formatar;iso;gravar;sd;

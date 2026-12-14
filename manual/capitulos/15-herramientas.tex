@@ -37,8 +37,8 @@ Programas & La tienda de aplicaciones, Aplicaciones de Flathub (activar
   OneDrive y Dropbox, sección~\ref{sec:nubes}) y YouTube ligero
   (capítulos~\ref{cap:13-programas} y~\ref{cap:10-multimedia}). \\
 Tu equipo & Ver el hardware, Liberar espacio
-  (sección~\ref{sec:espacio}), Cuentas de usuario
-  (sección~\ref{sec:usuarios}), el Afinador, el Kernel Lázaro y, con
+  (sección~\ref{sec:espacio}), Memorias USB (sección~\ref{sec:usb}),
+  Cuentas de usuario (sección~\ref{sec:usuarios}), el Afinador, el Kernel Lázaro y, con
   tarjetas NVIDIA antiguas, la resolución del modo seguro. \\
 Ayuda & El Diagnóstico, contar un problema y la página del proyecto
   (capítulo~\ref{cap:17-pedir-ayuda}). \\
@@ -293,6 +293,60 @@ de esa cuenta.
 
 Si el único administrador olvidó su contraseña, esta herramienta no
 puede cambiarla (la pide para cualquier cambio).
+
+\section{Memorias USB}\label{sec:usb}
+
+\menu{Memorias USB}, en la Bienvenida (\emph{Tu equipo}) y en el menú de
+aplicaciones, da formato a una memoria USB o tarjeta SD, o graba en ella
+una imagen ISO (por ejemplo, la de Lázaro, para instalarlo en otro
+equipo). Solo muestra memorias: el disco del equipo nunca aparece en la
+lista, así que no se puede borrar por error.
+
+Arriba, elige la memoria. Se reconoce por su marca, modelo y tamaño; si
+conectas o quitas una, la lista se pone al día sola (o pulsa
+\menu{Actualizar}).
+
+\captura{usb}{Memorias USB: dar formato a una memoria}
+
+Para dar formato (se borra todo lo que tenga):
+\begin{enumerate}
+  \item En \menu{Formatear}, escribe un nombre para la memoria (opcional).
+  \item Elige dónde la vas a usar:
+  \begin{itemize}
+    \item \menu{Compatible con todo}: Windows, televisores, radios de
+    carro y Linux. Cada archivo puede tener hasta 4\,GB.
+    \item \menu{Archivos grandes}: Windows, Mac y Linux, sin ese límite.
+    La primera vez instala lo necesario (hace falta internet).
+    \item \menu{Solo para Linux}: Windows y los televisores no la leen.
+  \end{itemize}
+  \item Pulsa \menu{Formatear memoria}, revisa que la marca y el tamaño
+  sean los de tu memoria, pulsa \menu{Borrar y formatear} y escribe tu
+  contraseña.
+\end{enumerate}
+
+Para grabar una imagen:
+\begin{enumerate}
+  \item En \menu{Grabar imagen}, elige el archivo \texttt{.iso} o
+  \texttt{.img} (se abre en Descargas).
+  \item Si junto a la imagen está su suma de comprobación (el archivo
+  \texttt{.sha256} de las descargas de Lázaro), deja marcada
+  \menu{Comprobar la descarga antes de grabar}: así no se graba una
+  descarga dañada.
+  \item Deja marcada \menu{Comprobar la memoria al terminar}: tarda un
+  poco más, pero descubre memorias dañadas o falsas (las que dicen tener
+  más capacidad de la que tienen).
+  \item Pulsa \menu{Grabar imagen}, confirma con \menu{Borrar y grabar}
+  y escribe tu contraseña. La barra muestra el avance y la velocidad;
+  \menu{Cancelar} lo detiene (la memoria queda a medias: grábala de nuevo
+  o dale formato).
+\end{enumerate}
+
+\captura{usb-grabar}{Grabar una imagen ISO en una memoria}
+
+Cuando dice \emph{Listo}, ya puedes desconectar la memoria. Avisa si la
+imagen no cabe, si está comprimida (descomprímela antes) o si es de
+Windows: grabada así no arranca, para Windows hace falta otro programa
+(como Ventoy).
 
 \section{Controladores: lo que le falta al hardware}\label{sec:controladores}
 
