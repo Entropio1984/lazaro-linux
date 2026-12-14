@@ -1001,9 +1001,12 @@ en el menú de aplicaciones:
 - **Contraseña:** la tuya la cambias escribiendo la actual, sin ser
   administrador. La de otra persona pide la contraseña de un
   administrador. Si la cuenta es de administrador, se puede usar también
-  como contraseña de administración del sistema (*root*).
-- **Tipo de cuenta:** hacer o dejar de ser administrador. Lázaro no deja
-  que el equipo se quede sin ningún administrador.
+  como contraseña de administración del sistema (*root*); entonces se
+  pide la contraseña de administrador en lugar de la actual.
+- **Tipo de cuenta:** hacer o dejar de ser administrador (quitarlo pide
+  confirmación). El cambio se nota la próxima vez que esa persona entra a
+  su sesión. Lázaro no deja que el equipo se quede sin ningún
+  administrador.
 - **Entrar sin contraseña al encender:** una sola cuenta (o ninguna)
   entra sola al encender, con cualquier pantalla de inicio. Es lo mismo
   que la casilla del instalador.

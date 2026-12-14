@@ -2082,10 +2082,6 @@ msgid "crear la cuenta"
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
-msgid "cambiar el inicio automático"
-msgstr ""
-
-#: live/usr/sbin/lazaro-usuarios
 msgid "El nombre no puede llevar : ni , y tiene como mucho %d letras."
 msgstr ""
 
@@ -2103,6 +2099,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
 msgid "Solo la contraseña de un administrador puede ir también para root."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "cambiar el inicio automático"
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
@@ -2206,6 +2206,14 @@ msgid "Eliminar"
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
+msgid "Ya no podrá instalar programas ni cambiar el sistema."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Quitar administración"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
 msgid "Mostrar las contraseñas"
 msgstr ""
 
@@ -2250,6 +2258,10 @@ msgid "La contraseña de %s sí cambió, pero la de root no."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
+msgid "La cuenta se eliminó, pero no se pudo quitar su inicio automático."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
 msgid "No se pudo hacer el cambio."
 msgstr ""
 
@@ -2259,10 +2271,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
 msgid "entra sola al encender"
-msgstr ""
-
-#: live/usr/sbin/lazaro-usuarios
-msgid "Quitar administración"
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
@@ -2294,7 +2302,19 @@ msgid "Desde el próximo encendido, %s entra sin escribir la contraseña."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
+msgid "¿Quitarte la administración?"
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "Listo. El cambio se nota la próxima vez que %s entre a su sesión."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
 msgid "Se eliminó la cuenta de %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-usuarios
+msgid "¿Quitarle la administración a %s?"
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
