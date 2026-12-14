@@ -176,7 +176,7 @@ rc=0
 python3 - "$PROG" "$K" > "$TMP/sal.txt" 2>&1 <<'EOF' || rc=$?
 import runpy, sys
 g = runpy.run_path(sys.argv[1])["orden_cli"].__globals__
-g["RESERVA_CASA"] = 10 ** 18
+g["falta_restaurar"] = lambda *a: 10 ** 18
 sys.exit(g["orden_cli"](["--restaurar", sys.argv[2], "conservar"]))
 EOF
 es "no restaura si no cabe en la carpeta personal" '[ "$rc" = 1 ] && grep -q "No hay espacio en tu carpeta personal" "$TMP/sal.txt"'

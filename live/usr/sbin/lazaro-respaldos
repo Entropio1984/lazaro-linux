@@ -685,7 +685,7 @@ def carpeta_de_copia(copia, rel):
 
 
 # Lo que se deja libre en la carpeta personal al restaurar, para que la
-# sesión no se quede sin espacio.
+# sesión no se quede sin espacio: 200 MB, o el 5 % en un disco chico.
 RESERVA_CASA = 200 * 10 ** 6
 
 
@@ -747,9 +747,10 @@ def restaurar(copia, modo, pedidas):
         try:
             v = os.statvfs(CASA)
             libre = v.f_bavail * v.f_frsize
+            reserva = min(RESERVA_CASA, v.f_blocks * v.f_frsize // 20)
         except OSError:
             libre = None
-        if libre is not None and falta + RESERVA_CASA > libre:
+        if libre is not None and falta + reserva > libre:
             raise Problema(_("No hay espacio en tu carpeta personal: hay que traer %s y quedan %s libres. "
                              "Libera espacio (por ejemplo con Liberar espacio) o restaura menos carpetas.")
                            % (tamano(falta), tamano(libre)))
