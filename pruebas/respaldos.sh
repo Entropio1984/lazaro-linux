@@ -68,6 +68,13 @@ head -c 200000 /dev/zero > "$C/Imágenes/foto.jpg"
 # Un video de 5 GB que no ocupa lugar (no cabe en FAT32).
 truncate -s 5368709120 "$C/Videos/pelicula.mkv"
 echo corto > "$C/Videos/corto.mp4"
+# Cachés dentro de una carpeta, nombres que Windows no acepta en una
+# carpeta y nombres reservados (CON, NUL...).
+mkdir -p "$C/Documentos/proyecto/.cache" "$C/Documentos/mal:carpeta"
+echo cache > "$C/Documentos/proyecto/.cache/x.bin"
+echo bien > "$C/Documentos/proyecto/plan.txt"
+echo dentro > "$C/Documentos/mal:carpeta/dentro.txt"
+echo reservado > "$C/Documentos/CON.txt"
 [ -n "$SHM" ] && mkdir -p "$SHM/mismo"
 {
 	printf '/dev/sdb1 %s vfat rw,nosuid,nodev 0 0\n' "$M/ana/DISCO"
@@ -91,7 +98,11 @@ export LAZARO_RESPALDOS_ESTADO="$TMP/estado.json"
 export LAZARO_RESPALDOS_CANDADO="$TMP/respaldos.lock"
 unset LAZARO_RESPALDOS_PATH
 
+printf 'ab12CD34ef\n' > "$TMP/machine-id"
+export LAZARO_RESPALDOS_MACHINE_ID="$TMP/no-existe:$TMP/machine-id"
 R="$(python3 -c 'import runpy,sys; print(runpy.run_path(sys.argv[1])["nombre_respaldo"]())' "$PROG")"
+es "el nombre de la copia lleva el equipo, la cuenta y parte del machine-id" \
+	'case "$R" in Respaldo-Lazaro-*-ab12cd) true ;; *) false ;; esac'
 respaldar() { python3 "$PROG" --respaldar "$@"; }
 restaurar() { python3 "$PROG" --restaurar "$@"; }
 
@@ -181,8 +192,12 @@ F="$M/ana/DISCO/$R"
 es "FAT32: copia lo demás" '[ "$rc" = 0 ] && [ -f "$F/Videos/corto.mp4" ] && [ -f "$F/Documentos/carta.txt" ]'
 es "FAT32: avisa del archivo de 4 GB o más y no lo copia" 'grep -q "^! .*Videos/pelicula.mkv" "$TMP/sal.txt" && [ ! -e "$F/Videos/pelicula.mkv" ]'
 es "FAT32: avisa de los nombres que no acepta y los salta" 'grep -q "^! .*hora 10:30.txt" "$TMP/sal.txt" && [ ! -e "$F/Documentos/hora 10:30.txt" ]'
+es "FAT32: salta las carpetas con nombres que no acepta (y lo de adentro)" \
+	'grep -q "^! .*mal:carpeta" "$TMP/sal.txt" && [ ! -e "$F/Documentos/mal:carpeta" ] && [ -f "$F/Documentos/proyecto/plan.txt" ]'
+es "FAT32: salta los nombres reservados de Windows (CON.txt)" 'grep -q "^! .*CON.txt" "$TMP/sal.txt" && [ ! -e "$F/Documentos/CON.txt" ]'
+es "no guarda las cachés que están dentro de otras carpetas" '[ ! -e "$F/Documentos/proyecto/.cache" ]'
 es "FAT32: fechas con 2 segundos de margen, sin permisos ni enlaces" \
-	'grep "DISCO/" "$TMP/respaldos.log" | grep "orden:" | grep -q "rsync -rt --modify-window=2 .*--max-size=4294967295"'
+	'grep "DISCO/" "$TMP/respaldos.log" | grep "orden:" | grep -q "rsync -rt --modify-window=2 "'
 rc=0
 respaldar "$M/ana/MI DISCO" Videos > "$TMP/sal.txt" 2>&1 || rc=$?
 es "exFAT: el archivo grande sí se guarda" '[ "$rc" = 0 ] && [ "$(stat -c %s "$M/ana/MI DISCO/$R/Videos/pelicula.mkv")" = 5368709120 ]'

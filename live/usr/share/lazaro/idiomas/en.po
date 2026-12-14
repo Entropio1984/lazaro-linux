@@ -2857,3 +2857,9 @@ msgstr "Couldn't make the backup."
 
 msgid "Guarda tus documentos y fotos en un disco externo o memoria USB, y recupéralos si el equipo se daña o borras algo sin querer. Sin internet y sin contraseña."
 msgstr "Save your documents and photos to an external drive or USB stick, and get them back if the computer breaks or you delete something by mistake. No internet and no password needed."
+
+msgid "El disco se desconectó: conéctalo de nuevo."
+msgstr "The drive was unplugged: plug it in again."
+
+msgid "El disco se desconectó antes de terminar: conéctalo y vuelve a hacer la copia."
+msgstr "The drive was unplugged before finishing: plug it in and make the backup again."

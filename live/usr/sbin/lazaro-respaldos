@@ -87,8 +87,12 @@ FAT32 = {"vfat", "msdos"}
 LIMITE_FAT32 = 4 * 1024 ** 3 - 1
 # Letras que Windows (y por eso FAT32, exFAT y NTFS) no acepta en un nombre.
 LETRAS_PROHIBIDAS = set('\\:*?"<>|') | {chr(c) for c in range(32)}
-# Lo que nunca vale la pena guardar.
-EXCLUIR_CARPETAS = (".cache", ".thumbnails", ".local/share/Trash")
+# Lo que nunca vale la pena guardar: la papelera de la carpeta personal,
+# y en cualquier lugar las cachés, miniaturas y papeleras de otros discos.
+EXCLUIR_CARPETAS = (".local/share/Trash",)
+EXCLUIR_EN_TODAS = (".cache", ".thumbnails", ".Trash-*")
+# Nombres de aparatos de Windows: un archivo así no se puede abrir allá.
+RESERVADOS = re.compile(r"(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$")
 EXCLUIR_ARCHIVOS = ("*.tmp", "*.part", "*.crdownload", ".~lock.*#", "~$*")
 PREFIJO = "Respaldo-Lazaro-"
 META = ".lazaro-respaldo.json"
@@ -186,8 +190,25 @@ def limpiar_nombre(texto):
     return re.sub(r"[^A-Za-z0-9._-]+", "_", texto).strip("._") or "equipo"
 
 
+def id_equipo():
+    """Seis letras del machine-id: dos equipos con el mismo nombre (por
+    ejemplo, los dos "lazaro") y la misma cuenta no se mezclan."""
+    for ruta in os.environ.get("LAZARO_RESPALDOS_MACHINE_ID",
+                               "/etc/machine-id:/var/lib/dbus/machine-id").split(":"):
+        try:
+            with open(ruta, encoding="ascii", errors="replace") as f:
+                texto = re.sub(r"[^0-9a-f]", "", f.read().strip().lower())
+            if len(texto) >= 6:
+                return texto[:6]
+        except OSError:
+            pass
+    return ""
+
+
 def nombre_respaldo():
-    return "%s%s-%s" % (PREFIJO, limpiar_nombre(socket.gethostname().split(".")[0]), limpiar_nombre(usuario()))
+    nombre = "%s%s-%s" % (PREFIJO, limpiar_nombre(socket.gethostname().split(".")[0]), limpiar_nombre(usuario()))
+    i = id_equipo()
+    return nombre + ("-" + i if i else "")
 
 
 # --- Discos -------------------------------------------------------------------
@@ -228,7 +249,7 @@ def destinos():
             continue
         if st.st_dev == disp_casa or not os.access(punto, os.W_OK | os.X_OK):
             continue
-        vistos[punto] = {"punto": punto, "nombre": os.path.basename(punto.rstrip("/")) or punto,
+        vistos[punto] = {"punto": punto, "dispositivo": st.st_dev, "nombre": os.path.basename(punto.rstrip("/")) or punto,
                          "formato": m["formato"], "libre": vfs.f_bavail * vfs.f_frsize,
                          "total": vfs.f_blocks * vfs.f_frsize, "copias": copias_en(punto)}
     return sorted(vistos.values(), key=lambda d: d["punto"])
@@ -283,7 +304,8 @@ def relativa_segura(rel):
 def carpetas_personales():
     leidas = {}
     try:
-        with open(os.path.join(CASA, ".config", "user-dirs.dirs"), encoding="utf-8") as f:
+        config = os.environ.get("XDG_CONFIG_HOME") or os.path.join(CASA, ".config")
+        with open(os.path.join(config, "user-dirs.dirs"), encoding="utf-8") as f:
             for linea in f:
                 m = re.match(r'\s*XDG_([A-Z]+)_DIR="(.*)"\s*$', linea)
                 if m:
@@ -303,15 +325,17 @@ def carpetas_personales():
 
 
 def excluida(rel, es_carpeta):
-    if es_carpeta:
-        return any(rel == e or rel.startswith(e + "/") for e in EXCLUIR_CARPETAS)
     nombre = os.path.basename(rel)
+    if es_carpeta:
+        return any(rel == e or rel.startswith(e + "/") for e in EXCLUIR_CARPETAS) or \
+            any(fnmatch.fnmatchcase(nombre, p) for p in EXCLUIR_EN_TODAS)
     return any(fnmatch.fnmatchcase(nombre, p) for p in EXCLUIR_ARCHIVOS)
 
 
-def recorrer(rel_raiz):
+def recorrer(rel_raiz, saltar=None):
     """Los archivos de una carpeta personal, como los copiaría rsync:
-    sin lo excluido ni otros discos montados dentro. Da (rel, stat)."""
+    sin lo excluido ni otros discos montados dentro. Da (rel, stat).
+    saltar(rel): una carpeta por la que no hay que entrar."""
     raiz = os.path.join(CASA, rel_raiz)
     try:
         disp = os.lstat(raiz).st_dev
@@ -331,7 +355,7 @@ def recorrer(rel_raiz):
             except OSError:
                 continue
             if e.is_dir(follow_symlinks=False):
-                if st.st_dev == disp and not excluida(rel, True):
+                if st.st_dev == disp and not excluida(rel, True) and not (saltar and saltar(rel)):
                     pendientes.append(rel)
             elif not excluida(rel, False):
                 yield rel, st
@@ -342,7 +366,8 @@ def peso(rel):
 
 
 def nombre_no_sirve(nombre):
-    return any(c in LETRAS_PROHIBIDAS for c in nombre) or nombre.endswith((" ", "."))
+    return any(c in LETRAS_PROHIBIDAS for c in nombre) or nombre.endswith((" ", ".")) or \
+        bool(RESERVADOS.match(nombre))
 
 
 def analizar(rels, carpeta_copia, formato):
@@ -351,8 +376,15 @@ def analizar(rels, carpeta_copia, formato):
     total = falta = 0
     grandes, malos = [], []
     margen = 2 if formato in SIN_PERMISOS else 0
+
+    def saltar(rel):
+        # Una carpeta con un nombre que el disco no acepta: entera fuera.
+        if formato in SIN_PERMISOS and nombre_no_sirve(os.path.basename(rel)):
+            malos.append(rel + "/")
+            return True
+        return False
     for raiz in rels:
-        for rel, st in recorrer(raiz):
+        for rel, st in recorrer(raiz, saltar):
             if not stat.S_ISREG(st.st_mode):
                 continue
             total += st.st_size
@@ -392,6 +424,15 @@ def escribir_json(ruta, datos):
         f.flush()
         os.fsync(f.fileno())
     os.replace(nuevo, ruta)
+    # Que el cambio de nombre también quede escrito (en FAT puede fallar).
+    try:
+        fd = os.open(os.path.dirname(ruta), os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except OSError:
+        pass
 
 
 def candado():
@@ -415,7 +456,8 @@ def rsync():
     return r
 
 
-AVANCE = re.compile(rb"([\d,.]+)\s+(\d+)%\s+(\S+)\s+(\d+:\d\d:\d\d)")
+# rsync 3.2-3.4: "1,234,567  45%  1.2MB/s  0:00:09"; 3.5: "1.23MB  45%  1.2MB/s  0:00:09".
+AVANCE = re.compile(rb"([\d,.]+)[A-Za-z]*\s+(\d+)%\s+(\S+)\s+(\d+:\d\d:\d\d)")
 
 
 def correr_rsync(orden, texto_avance):
@@ -529,25 +571,39 @@ def respaldar(punto, rels_o_rutas):
             decir("! " + _("No cabe en FAT32 (4 GB o más): %s (%s)") % (rel, tamano(n)))
         for rel in a["malos"][:20]:
             decir("! " + _("Nombre que este disco no acepta: %s") % rel)
+        def sigue_conectado():
+            # Si el disco se desconectó, la carpeta vacía donde estaba
+            # montado ya es otro disco (el del equipo): ahí no se guarda.
+            try:
+                return os.stat(d["punto"]).st_dev == d["dispositivo"] and \
+                    any(m["punto"] == d["punto"] for m in montajes())
+            except OSError:
+                return False
+        if not sigue_conectado():
+            raise Problema(_("El disco se desconectó: conéctalo de nuevo."))
         try:
             os.makedirs(copia, exist_ok=True)
         except OSError as e:
             raise Problema(_("No se pudo crear la carpeta de la copia: %s") % e.strerror)
         orden = [programa] + opciones_comunes(d["formato"]) + ["--one-file-system"]
-        if d["formato"] in FAT32:
-            orden.append("--max-size=%d" % LIMITE_FAT32)
         for e in EXCLUIR_CARPETAS:
             orden.append("--exclude=/%s/" % e)
+        for e in EXCLUIR_EN_TODAS:
+            orden.append("--exclude=%s/" % e)
         for e in EXCLUIR_ARCHIVOS:
             orden.append("--exclude=%s" % e)
-        # Los nombres que el disco no acepta se saltan (ya se avisó): así
-        # rsync no termina con error por ellos.
+        # Los nombres que el disco no acepta y, en FAT32, los archivos de 4 GB
+        # o más se saltan (ya se avisó): así rsync no termina con error por
+        # ellos. Con lista y no con --max-size: el rsync 3.5 de Alpine
+        # rechaza --max-size=4294967295 ("is too large").
+        saltar = a["malos"] + [rel for rel, _n in a["grandes"]]
         lista_malos = None
-        if a["malos"]:
+        if saltar:
             import tempfile
             lista_malos = tempfile.NamedTemporaryFile("wb", prefix="lazaro-respaldos-", delete=False)
-            for rel in a["malos"]:
-                lista_malos.write(b"/" + re.sub(rb"([\\*?\[])", rb"\\\1", os.fsencode(rel)) + b"\0")
+            for rel in saltar:
+                lista_malos.write(b"/" + re.sub(rb"([\\*?\[])", rb"\\\1", os.fsencode(rel.rstrip("/"))) +
+                                  (b"/" if rel.endswith("/") else b"") + b"\0")
             lista_malos.close()
             orden += ["--from0", "--exclude-from=" + lista_malos.name]
         orden += [os.path.join(CASA, ".", rel) for rel in rels] + [copia + "/"]
@@ -562,7 +618,12 @@ def respaldar(punto, rels_o_rutas):
             raise Problema(_("Se detuvo la copia."), CANCELADO)
         if rc not in (0, 23, 24):
             raise Problema(explicar_error(rc, errores))
+        if not sigue_conectado():
+            raise Problema(_("El disco se desconectó antes de terminar: conéctalo y vuelve a hacer la copia."))
+        # Primero los archivos en el disco, después la marca de copia
+        # terminada (y ella también escrita del todo antes de avisar).
         decir("# " + _("Terminando de escribir en el disco…"))
+        os.sync()
         anterior = leer_meta(copia) or {}
         todas = list(dict.fromkeys((anterior.get("carpetas") or []) + rels))
         ahora = time.strftime("%Y-%m-%dT%H:%M:%S")
@@ -913,8 +974,10 @@ def ventana_principal():
 
         def llenar(forzar=False):
             nuevos = destinos()
-            if not forzar and [(d["punto"], d["copias"] != []) for d in nuevos] == \
-                    [(d["punto"], d["copias"] != []) for d in estado["destinos"]]:
+            # El espacio libre también (en MB, para no redibujar por poco).
+            def resumen_d(lista_d):
+                return [(d["punto"], d["copias"] != [], d["libre"] // 10 ** 6) for d in lista_d]
+            if not forzar and resumen_d(nuevos) == resumen_d(estado["destinos"]):
                 return
             antes = combo.get_active_id()
             estado["destinos"] = nuevos
@@ -1087,6 +1150,12 @@ def ventana_principal():
             d = elegido()
             rels = marcadas()
             if not d or not rels:
+                return
+            # Datos del disco de ahora (el espacio libre pudo cambiar).
+            d = destino(d["punto"])
+            if d is None:
+                llenar(forzar=True)
+                aviso(_("El disco se desconectó: conéctalo de nuevo."), Gtk.MessageType.WARNING)
                 return
             ocupado(True)
             resumen.set_text(_("Revisando qué falta copiar…"))

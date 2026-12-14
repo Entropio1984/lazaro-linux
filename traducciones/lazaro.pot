@@ -2138,6 +2138,10 @@ msgid "Revisando qué falta copiar…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
+msgid "El disco se desconectó: conéctalo de nuevo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
 msgid "Copiando…"
 msgstr ""
 
@@ -2147,6 +2151,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
 msgid "Se detuvo la copia."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "El disco se desconectó antes de terminar: conéctalo y vuelve a hacer la copia."
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos

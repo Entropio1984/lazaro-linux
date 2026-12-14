@@ -2857,3 +2857,9 @@ msgstr "Não foi possível fazer a cópia."
 
 msgid "Guarda tus documentos y fotos en un disco externo o memoria USB, y recupéralos si el equipo se daña o borras algo sin querer. Sin internet y sin contraseña."
 msgstr "Guarde seus documentos e fotos em um disco externo ou pendrive, e recupere-os se o computador estragar ou você apagar algo sem querer. Sem internet e sem senha."
+
+msgid "El disco se desconectó: conéctalo de nuevo."
+msgstr "O disco foi desconectado: conecte-o de novo."
+
+msgid "El disco se desconectó antes de terminar: conéctalo y vuelve a hacer la copia."
+msgstr "O disco foi desconectado antes de terminar: conecte-o e faça a cópia de novo."
