@@ -340,7 +340,7 @@ def excluida(rel, es_carpeta):
     return any(fnmatch.fnmatchcase(nombre, p) for p in EXCLUIR_ARCHIVOS)
 
 
-def recorrer(rel_raiz, saltar=None):
+def recorrer(rel_raiz, saltar=None, parar=None):
     """Los archivos de una carpeta personal, como los copiaría rsync:
     sin lo excluido ni otros discos montados dentro. Da (rel, stat).
     saltar(rel): una carpeta por la que no hay que entrar."""
@@ -351,6 +351,8 @@ def recorrer(rel_raiz, saltar=None):
         return
     pendientes = [rel_raiz]
     while pendientes:
+        if parar and parar():
+            return
         rel_d = pendientes.pop()
         try:
             entradas = list(os.scandir(os.path.join(CASA, rel_d)))
@@ -378,7 +380,7 @@ def nombre_no_sirve(nombre):
         bool(RESERVADOS.match(nombre))
 
 
-def analizar(rels, carpeta_copia, formato):
+def analizar(rels, carpeta_copia, formato, parar=None):
     """Cuánto falta copiar (lo que no está o cambió de tamaño o fecha en
     la copia) y qué no se va a poder guardar en ese formato."""
     total = falta = 0
@@ -397,7 +399,7 @@ def analizar(rels, carpeta_copia, formato):
             malos.append(raiz + "/")
             omitidas.append(raiz)
             continue
-        for rel, st in recorrer(raiz, saltar):
+        for rel, st in recorrer(raiz, saltar, parar):
             if not stat.S_ISREG(st.st_mode):
                 continue
             total += st.st_size
@@ -679,9 +681,14 @@ def respaldar(punto, rels_o_rutas):
 def carpeta_de_copia(copia, rel):
     """Una carpeta de la copia que se puede traer: de verdad una carpeta
     (no un enlace) y adentro de la copia."""
-    ruta = os.path.join(copia, rel)
-    return relativa_segura(rel) and os.path.isdir(ruta) and not os.path.islink(ruta) and \
-        dentro(ruta, copia)
+    if not relativa_segura(rel):
+        return False
+    ruta = copia
+    for parte in rel.split("/"):
+        ruta = os.path.join(ruta, parte)
+        if os.path.islink(ruta):
+            return False
+    return os.path.isdir(ruta) and dentro(ruta, copia)
 
 
 # Lo que se deja libre en la carpeta personal al restaurar, para que la
@@ -690,13 +697,20 @@ RESERVA_CASA = 200 * 10 ** 6
 
 
 def falta_restaurar(copia, rels, modo):
-    """Cuánto ocupará de más en la carpeta personal lo que se trae."""
-    falta = 0
+    """Cuánto ocupará de más en la carpeta personal lo que se trae. Al
+    reemplazar, rsync escribe el archivo nuevo antes de borrar el viejo:
+    se suma también el más grande de los reemplazados."""
+    falta = mayor = 0
+    vistos = set()
     for raiz in rels:
         for d, carpetas, archivos in os.walk(os.path.join(copia, raiz)):
             carpetas[:] = [c for c in carpetas if not os.path.islink(os.path.join(d, c))]
             for a in archivos:
                 origen = os.path.join(d, a)
+                rel = os.path.relpath(origen, copia)
+                if rel in vistos:
+                    continue
+                vistos.add(rel)
                 try:
                     st = os.lstat(origen)
                 except OSError:
@@ -704,13 +718,14 @@ def falta_restaurar(copia, rels, modo):
                 if not stat.S_ISREG(st.st_mode):
                     continue
                 try:
-                    aqui = os.lstat(os.path.join(CASA, os.path.relpath(origen, copia)))
+                    aqui = os.lstat(os.path.join(CASA, rel))
                 except OSError:
                     falta += st.st_size
                     continue
                 if modo == "reemplazar" and stat.S_ISREG(aqui.st_mode):
                     falta += max(0, st.st_size - aqui.st_size)
-    return falta
+                    mayor = max(mayor, st.st_size)
+    return falta + mayor
 
 
 def restaurar(copia, modo, pedidas):
@@ -831,7 +846,8 @@ def ventana_principal():
     from gi.repository import GdkPixbuf, Gio, GLib, Gtk, Pango
 
     estado = {"trabajando": False, "proceso": None, "destinos": [], "pesos": {}, "copias": [],
-              "copia_elegida": None, "llenando": False, "casillas_de": None, "revisando": False}
+              "copia_elegida": None, "llenando": False, "casillas_de": None, "revisando": False,
+              "cancelar_revision": False}
 
     def etiqueta(texto, clases=(), **props):
         e = Gtk.Label(label=texto, xalign=0, wrap=True, **props)
@@ -1260,6 +1276,7 @@ def ventana_principal():
             return False
 
         def cancelar():
+            estado["cancelar_revision"] = True
             p = estado["proceso"]
             if p is not None:
                 try:
@@ -1286,7 +1303,8 @@ def ventana_principal():
                 llenar(forzar=True)
                 aviso(_("El disco se desconectó: conéctalo de nuevo."), Gtk.MessageType.WARNING)
                 return
-            ocupado(True)
+            ocupado(True, cancelable=True)
+            estado["cancelar_revision"] = False
             resumen.set_text(_("Revisando qué falta copiar…"))
             copia = os.path.join(d["punto"], nombre_respaldo())
             # Mientras revisa no hay porcentaje: la barra se mueve.
@@ -1299,13 +1317,15 @@ def ventana_principal():
             GLib.timeout_add(150, pulsar)
 
             def revisar():
-                a = analizar(rels, copia, d["formato"])
+                a = analizar(rels, copia, d["formato"], lambda: estado["cancelar_revision"])
                 GLib.idle_add(revisado, a)
 
             def revisado(a):
                 estado["revisando"] = False
                 ocupado(False)
                 resumen.set_text("")
+                if estado["cancelar_revision"]:
+                    return False
                 if a["falta"] > d["libre"]:
                     aviso(_("No cabe en el disco."), Gtk.MessageType.ERROR,
                           _("Hay que copiar %s y quedan %s libres: faltan %s. Elige menos carpetas o usa un "

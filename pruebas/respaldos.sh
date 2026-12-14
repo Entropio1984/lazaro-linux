@@ -172,14 +172,18 @@ restaurar "$K" reemplazar > /dev/null 2>&1 || rc=$?
 es "reemplazar: deja la versión de la copia" '[ "$rc" = 0 ] && [ "$(cat "$C/Documentos/viejo/nota.txt")" = vieja ]'
 es "sin carpetas, restaura todas" '[ -f "$C/Imágenes/foto.jpg" ]'
 es "reemplazar no borra lo que no está en la copia" '[ "$(cat "$C/Documentos/solo-local.txt")" = "solo aquí" ]'
+echo "cambiada otra vez" > "$C/Documentos/viejo/nota.txt"
 rc=0
 python3 - "$PROG" "$K" > "$TMP/sal.txt" 2>&1 <<'EOF' || rc=$?
 import runpy, sys
 g = runpy.run_path(sys.argv[1])["orden_cli"].__globals__
 g["falta_restaurar"] = lambda *a: 10 ** 18
-sys.exit(g["orden_cli"](["--restaurar", sys.argv[2], "conservar"]))
+sys.exit(g["orden_cli"](["--restaurar", sys.argv[2], "reemplazar"]))
 EOF
-es "no restaura si no cabe en la carpeta personal" '[ "$rc" = 1 ] && grep -q "No hay espacio en tu carpeta personal" "$TMP/sal.txt"'
+es "no restaura si no cabe en la carpeta personal (y no toca nada)" \
+	'[ "$rc" = 1 ] && grep -q "No hay espacio en tu carpeta personal" "$TMP/sal.txt" && [ "$(cat "$C/Documentos/viejo/nota.txt")" = "cambiada otra vez" ]'
+es "reemplazar cuenta el archivo nuevo entero (rsync lo escribe antes de borrar el viejo)" \
+	'python3 -c "import runpy,sys; g=runpy.run_path(sys.argv[1]); sys.exit(not g[\"falta_restaurar\"](sys.argv[2], [\"Documentos\", \"Documentos/viejo\"], \"reemplazar\") >= 6)" "$PROG" "$K"'
 mkdir -p "$TMP/falsa/Documentos"
 rc=0
 restaurar "$TMP/falsa" conservar > "$TMP/sal.txt" 2>&1 || rc=$?
@@ -196,10 +200,16 @@ es "de esa copia solo vale lo seguro" '[ "$rc" = 0 ] && [ -f "$C/Documentos/x.tx
 mkdir -p "$TMP/enlace/Documentos" "$TMP/fuera/Secreto"
 echo afuera > "$TMP/fuera/Secreto/s.txt"
 ln -s "$TMP/fuera/Secreto" "$TMP/enlace/Secreto"
-printf '{"carpetas": ["Secreto", "Documentos"]}' > "$TMP/enlace/.lazaro-respaldo.json"
+mkdir -p "$TMP/enlace/Real/Dentro"
+echo x > "$TMP/enlace/Real/Dentro/d.txt"
+ln -s Real "$TMP/enlace/Alias"
+printf '{"carpetas": ["Secreto", "Alias/Dentro", "Documentos"]}' > "$TMP/enlace/.lazaro-respaldo.json"
 rc=0
 restaurar "$TMP/enlace" conservar Secreto > /dev/null 2>&1 || rc=$?
 es "una carpeta de la copia que es un enlace no se restaura" '[ "$rc" = 1 ] && [ ! -e "$C/Secreto" ]'
+rc=0
+restaurar "$TMP/enlace" conservar Alias/Dentro > /dev/null 2>&1 || rc=$?
+es "ni una que se alcanza por un enlace (Alias/Dentro)" '[ "$rc" = 1 ] && [ ! -e "$C/Alias" ]'
 
 # 5. FAT32 y exFAT.
 rc=0
@@ -232,9 +242,10 @@ rc=0
 respaldar "$M/ana/DISCO" "Notas: 2026" Videos > "$TMP/sal.txt" 2>&1 || rc=$?
 es "FAT32: una carpeta elegida con nombre que no acepta se salta y avisa" \
 	'[ "$rc" = 0 ] && grep -q "^! .*Notas: 2026" "$TMP/sal.txt" && [ ! -e "$F/Notas: 2026" ] && ! grep -q "Notas" "$F/.lazaro-respaldo.json"'
+rm -f "$TMP/anota.txt"
 rc=0
-respaldar "$M/ana/DISCO" "Notas: 2026" > "$TMP/sal.txt" 2>&1 || rc=$?
-es "si no queda ninguna, lo explica (sin llamar a rsync)" '[ "$rc" = 1 ] && grep -q "ninguna de las carpetas" "$TMP/sal.txt"'
+LAZARO_RESPALDOS_PATH="$TMP/anota" respaldar "$M/ana/DISCO" "Notas: 2026" > "$TMP/sal.txt" 2>&1 || rc=$?
+es "si no queda ninguna, lo explica (sin llamar a rsync)" '[ "$rc" = 1 ] && grep -q "ninguna de las carpetas" "$TMP/sal.txt" && [ ! -e "$TMP/anota.txt" ]'
 rm -rf "$C/Notas: 2026"
 
 # 6. Lo que no se deja hacer.
