@@ -2344,3 +2344,6 @@ msgstr "Pronto. A mudança vale a partir da próxima vez que %s entrar na sessã
 
 msgid "¿Quitarle la administración a %s?"
 msgstr "Remover os direitos de administrador de %s?"
+
+msgid "La cuenta se eliminó, pero su carpeta %s no se tocó: no es una carpeta propia dentro de /home."
+msgstr "A conta foi excluída, mas a pasta %s não foi alterada: não é uma pasta própria dentro de /home."

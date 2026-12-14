@@ -494,6 +494,8 @@ def raiz_eliminar(usuario, archivos):
                 except OSError:
                     pass
     quedan = False
+    # Una carpeta fuera de /home (o enlazada, o compartida) no se toca.
+    sin_tocar = not casa_valida and casa_ not in ("/", "/home") and os.path.lexists(casa_real)
     if casa_valida and archivos == "borrar" and os.path.isdir(casa_real):
         shutil.rmtree(casa_real, ignore_errors=True)
         quedan = os.path.lexists(casa_real)
@@ -505,16 +507,34 @@ def raiz_eliminar(usuario, archivos):
             fallo_auto = e
     registrar("eliminada la cuenta %s (archivos: %s%s%s)" % (
         usuario, archivos, " en " + guardados if guardados else "",
-        "; quedaron archivos en " + casa_ if quedan else ""))
+        "; quedaron archivos en " + casa_ if quedan or sin_tocar else ""))
     if fallo_auto:
         raise Error(_("La cuenta se eliminó, pero no se pudo quitar su inicio automático.")
                     + (" " + _("Sus archivos están en %s.") % (guardados[len(SISTEMA):] if SISTEMA else guardados)
                        if guardados else "") + "\n" + str(fallo_auto))
+    if sin_tocar:
+        raise Error(_("La cuenta se eliminó, pero su carpeta %s no se tocó: no es una carpeta "
+                      "propia dentro de /home.") % casa_)
     if quedan:
         raise Error(_("La cuenta se eliminó, pero no se pudieron borrar todos sus archivos: quedan en %s.")
                     % casa_)
     if guardados:
         print(guardados[len(SISTEMA):] if SISTEMA else guardados)
+
+
+CANDADO = []
+
+
+def abrir_candado():
+    import fcntl
+    ruta = en_sistema("/run/lazaro-usuarios.lock")
+    try:
+        os.makedirs(os.path.dirname(ruta), exist_ok=True)
+        f = open(ruta, "a")
+    except OSError:
+        return None
+    fcntl.flock(f, fcntl.LOCK_EX)
+    return f
 
 
 def raiz(argv):
@@ -532,6 +552,10 @@ def raiz(argv):
     orden = argv[0] if argv else ""
     a = argv[1:]
     try:
+        # Una orden a la vez (dos ventanas abiertas): así «nunca sin
+        # administrador» y deshacer el inicio automático valen siempre.
+        # (queda tomado hasta que termina el programa)
+        CANDADO.append(abrir_candado())
         if orden == "crear" and len(a) == 3 and a[2] in ("admin", "estandar"):
             raiz_crear(a[0], a[1], a[2])
         elif orden == "clave" and (len(a) == 1 or (len(a) == 2 and a[1] == "--root")):
@@ -576,6 +600,14 @@ def cambiar_propia(actual, nueva, tiempo=30):
     entorno = {k: v for k, v in os.environ.items() if k not in ("LANGUAGE", "LC_MESSAGES")}
     entorno.update(LANG="C", LC_ALL="C")
     maestro, esclavo = pty.openpty()
+    import termios
+    try:
+        # Sin eco desde el principio: lo escrito nunca vuelve en la salida.
+        modo = termios.tcgetattr(esclavo)
+        modo[3] &= ~termios.ECHO
+        termios.tcsetattr(esclavo, termios.TCSANOW, modo)
+    except (OSError, termios.error):
+        pass
     try:
         # La ventana tiene hilos (GTK): nada de fork con Python en el hijo.
         # sh abre la terminal por su nombre en una sesión nueva, así queda

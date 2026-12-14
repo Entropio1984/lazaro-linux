@@ -85,6 +85,7 @@ EOF
 cat > "$B/delgroup" <<'EOF'
 #!/bin/sh
 echo "delgroup $*" >> "$LAZARO_USUARIOS_SISTEMA/../ordenes.txt"
+[ -n "${LENTO:-}" ] && sleep 1
 g="$LAZARO_USUARIOS_SISTEMA/etc/group"
 awk -F: -v OFS=: -v u="$1" -v g="$2" '$1==g { n=split($4,m,","); s=""; for (i=1;i<=n;i++) if (m[i]!=u) s=(s=="" ? m[i] : s "," m[i]); $4=s } { print }' "$g" > "$g.n" && mv "$g.n" "$g"
 EOF
@@ -218,9 +219,9 @@ rc=0
 propia equivocada otra > "$TMP/propia-sal.txt" 2>&1 || rc=$?
 es "con la actual equivocada falla y dice por qué" '[ "$rc" != 0 ] && grep -q "Authentication" "$TMP/propia-sal.txt"'
 rc=0
-propia vieja debil > "$TMP/propia-sal.txt" 2>&1 || rc=$?
-es "si passwd la rechaza por débil, dice por qué" '[ "$rc" != 0 ] && grep -q "Bad password: too weak" "$TMP/propia-sal.txt"'
-es "passwd nunca muestra las contraseñas" '! grep -q -e vieja -e equivocada "$TMP/propia-sal.txt"'
+propia vieja debil > "$TMP/propia-debil.txt" 2>&1 || rc=$?
+es "si passwd la rechaza por débil, dice por qué" '[ "$rc" != 0 ] && grep -q "Bad password: too weak" "$TMP/propia-debil.txt"'
+es "passwd nunca muestra las contraseñas (la terminal va sin eco)" '! grep -q -e vieja -e equivocada -e otra -e debil "$TMP/propia-sal.txt" "$TMP/propia-debil.txt"'
 
 # 5. Tipo de cuenta.
 raiz tipo pedro admin > /dev/null 2>&1
@@ -231,6 +232,16 @@ raiz tipo marta estandar > /dev/null 2>&1
 rc=0
 raiz tipo ana estandar > "$TMP/sal.txt" 2>&1 || rc=$?
 es "nunca quita al último administrador" '[ "$rc" != 0 ] && miembros wheel | tr , "\n" | grep -qx ana && grep -q "único administrador" "$TMP/sal.txt"'
+# Dos ventanas a la vez quitando a los dos administradores: una espera
+# a la otra, así que la segunda ve que queda uno solo.
+raiz tipo pedro admin > /dev/null 2>&1
+LENTO=1 raiz tipo pedro estandar > /dev/null 2>&1 &
+sleep 0.3
+LENTO=1 raiz tipo ana estandar > /dev/null 2>&1 || true
+wait
+es "dos cambios a la vez nunca dejan sin administrador" '[ -n "$(miembros wheel | tr , "\n" | grep -x -e ana -e pedro)" ]'
+miembros wheel | tr , "\n" | grep -qx ana || raiz tipo ana admin > /dev/null 2>&1
+raiz tipo pedro estandar > /dev/null 2>&1 || true
 rc=0
 raiz tipo root estandar > /dev/null 2>&1 || rc=$?
 es "no toca cuentas del sistema" '[ "$rc" != 0 ]'
@@ -313,6 +324,12 @@ echo "rara:x:1050:1050:Rara:/home/:/bin/ash" >> "$S/etc/passwd"
 echo "rara:x:1050:" >> "$S/etc/group"
 raiz eliminar rara borrar > /dev/null 2>&1 || true
 es "nunca borra /home entero" '[ -d "$S/home" ] && [ -d "$S/home/ana" ] && ! grep -q "^rara:" "$S/etc/passwd"'
+mkdir -p "$S/srv/beto"
+echo "beto:x:1051:1051:Beto:/srv/beto:/bin/ash" >> "$S/etc/passwd"
+echo "beto:x:1051:" >> "$S/etc/group"
+rc=0
+raiz eliminar beto borrar > "$TMP/sal.txt" 2>&1 || rc=$?
+es "una carpeta fuera de /home no se toca, y lo dice" '[ "$rc" != 0 ] && [ -d "$S/srv/beto" ] && ! grep -q "^beto:" "$S/etc/passwd" && grep -q "/srv/beto no se tocó" "$TMP/sal.txt"'
 rc=0
 raiz eliminar root borrar > /dev/null 2>&1 || rc=$?
 es "nunca elimina cuentas del sistema" '[ "$rc" != 0 ] && grep -q "^root:" "$S/etc/passwd"'
