@@ -33,6 +33,18 @@ fi
 # la casilla (eso queda en su carpeta, no aquí).
 [ -e /etc/lazaro/sin-escritorio ] ||
 	install -Dm644 "$S/lazaro-bienvenida-sesion.desktop" /etc/xdg/autostart/lazaro-bienvenida.desktop
+# Controlador NVIDIA: en el menú solo en 64 bits (no hay controlador
+# oficial para x86) y con una tarjeta NVIDIA (como en la Bienvenida).
+nv_hay=no
+for nv_d in /sys/bus/pci/devices/*; do
+	[ "$(cat "$nv_d/vendor" 2>/dev/null)" = 0x10de ] || continue
+	case "$(cat "$nv_d/class" 2>/dev/null)" in 0x0300*|0x0302*|0x0380*) nv_hay=si ;; esac
+done
+if [ "$arch" = x86_64 ] && [ "$nv_hay" = si ] && [ -f "$S/lazaro-nvidia.desktop" ]; then
+	install -Dm644 "$S/lazaro-nvidia.desktop" /usr/share/applications/lazaro-nvidia.desktop
+else
+	rm -f /usr/share/applications/lazaro-nvidia.desktop
+fi
 # Aviso de disco lleno (Liberar espacio), una vez al día si pasa del 90 %.
 [ -e /etc/lazaro/sin-escritorio ] || [ ! -f "$S/lazaro-espacio-aviso.desktop" ] ||
 	install -Dm644 "$S/lazaro-espacio-aviso.desktop" /etc/xdg/autostart/lazaro-espacio.desktop

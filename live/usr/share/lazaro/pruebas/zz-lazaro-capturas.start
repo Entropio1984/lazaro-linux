@@ -185,6 +185,38 @@ capturas() {
 	foto respaldos-restaurar 15 /tmp/lazaro-respaldos-restaurar
 	pkill -u prueba -f /usr/local/sbin/lazaro-respaldos 2>/dev/null || true
 	sleep 2
+	# Controlador NVIDIA: la máquina virtual no tiene una NVIDIA; la
+	# ventana muestra un estado de ejemplo (LAZARO_NVIDIA_ESTADO): una RTX
+	# 3060 con el controlador libre y el USB de la Completa conectado, y
+	# después la misma cuando el equipo volvió solo al libre.
+	cat > /tmp/lazaro-nvidia-estado <<-'NVE'
+		PCI_ID=10de:2504
+		MODELO=GeForce RTX 3060
+		GENERACION=moderna
+		ARQUITECTURA=x86_64
+		CONTROLADOR_ACTIVO=nouveau
+		RAMA_RECOMENDADA=propietario/actual
+		ESTADO_RAMA=probada
+		MOTIVO_RAMA=turing-o-posterior
+		ESCRITORIO_COMPATIBLE=si
+		ESCRITORIO_NOMBRE=XFCE
+		ACTIVO_CONFIG=no
+		USB_COMPLETA=/media/prueba/LAZARO
+		SECURE_BOOT=no
+	NVE
+	sed -e 's|^USB_COMPLETA=.*|INSTALADO=620.73.04|' /tmp/lazaro-nvidia-estado > /tmp/lazaro-nvidia-estado-vuelta
+	printf '%s\n' "VUELTA_ATRAS_FECHA=2026-12-15 08:01:02" \
+		"ULTIMA_VUELTA_ATRAS=el módulo de NVIDIA no cargó (se actualizó el kernel)" >> /tmp/lazaro-nvidia-estado-vuelta
+	chmod 644 /tmp/lazaro-nvidia-estado /tmp/lazaro-nvidia-estado-vuelta
+	printf '#!/bin/sh\nLAZARO_NVIDIA_ESTADO=/tmp/lazaro-nvidia-estado exec /usr/local/sbin/lazaro-nvidia-ventana\n' > /tmp/lazaro-nvidia-captura
+	sed 's|lazaro-nvidia-estado |lazaro-nvidia-estado-vuelta |' /tmp/lazaro-nvidia-captura > /tmp/lazaro-nvidia-vuelta
+	chmod 755 /tmp/lazaro-nvidia-captura /tmp/lazaro-nvidia-vuelta
+	foto nvidia 15 /tmp/lazaro-nvidia-captura
+	pkill -u prueba -f /usr/local/sbin/lazaro-nvidia-ventana 2>/dev/null || true
+	sleep 2
+	foto nvidia-vuelta 15 /tmp/lazaro-nvidia-vuelta
+	pkill -u prueba -f /usr/local/sbin/lazaro-nvidia-ventana 2>/dev/null || true
+	sleep 2
 	foto gestor-configuracion 10 xfce4-settings-manager
 	foto youtube-ligero 20 gtk-pipe-viewer
 	f_esc=si foto vlc 15 vlc

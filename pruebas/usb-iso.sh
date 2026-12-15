@@ -12,7 +12,7 @@ set -eu
 
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 [ "$#" -gt 0 ] || { echo "uso: $0 ISO..." >&2; exit 2; }
-apk add -q xorriso
+apk add -q xorriso python3
 
 TODO="$(mktemp -d)"
 trap 'rm -rf "$TODO"' EXIT
@@ -56,4 +56,22 @@ for iso in "$@"; do
 		exit 1
 	fi
 	echo "ok: $(basename "$iso"): apk acepta el USB ($arq) con $llave"
+
+	# La Completa de 64 bits: nvidia/SHA256SUMS firmada con la misma
+	# llave, comprobada como lo hace lazaro-nvidia --desde-usb.
+	if xorriso -indev "$iso" -find /nvidia -type f 2>/dev/null | grep -q "^'/nvidia/lazaro-nvidia-raiz-"; then
+		mkdir -p "$TMP/nvidia"
+		for f in SHA256SUMS SHA256SUMS.sig; do
+			xorriso -osirrox on -indev "$iso" -extract "/nvidia/$f" "$TMP/nvidia/$f" >/dev/null 2>&1 \
+				|| { echo "ERROR: $iso: falta nvidia/$f (repo/firmar-usb.py)" >&2; exit 1; }
+		done
+		grep -q "  lazaro-nvidia-raiz-.*\.tar\.zst$" "$TMP/nvidia/SHA256SUMS" \
+			|| { echo "ERROR: $iso: nvidia/SHA256SUMS no tiene el sysroot" >&2; exit 1; }
+		sed -n '/^firma_valida()/,/^}/p' "$DIR/live/usr/sbin/lazaro-nvidia" > "$TMP/firma.sh"
+		# shellcheck disable=SC1091
+		. "$TMP/firma.sh"
+		LAZARO_APK_KEYS="$TMP/llaves" DESTINO="" firma_valida "$TMP/nvidia/SHA256SUMS" "$TMP/nvidia/SHA256SUMS.sig" \
+			|| { echo "ERROR: $iso: la firma de nvidia/SHA256SUMS no vale con $llave" >&2; exit 1; }
+		echo "ok: $(basename "$iso"): nvidia/SHA256SUMS firmada con $llave"
+	fi
 done

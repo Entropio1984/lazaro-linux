@@ -38,6 +38,9 @@ e2fsprogs
 dosfstools
 # Copias de seguridad (lazaro-respaldos).
 rsync
+# lspci: lazaro-graficas sabe de qué generación es una NVIDIA
+# (Controlador NVIDIA).
+pciutils
 # Pantalla de arranque y apagado con el pulso (tema en
 # /usr/share/plymouth/themes/lazaro).
 plymouth

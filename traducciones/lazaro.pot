@@ -35,11 +35,11 @@ msgstr ""
 msgid "Solo actualizar"
 msgstr ""
 
-#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-espejo live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
+#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-espejo live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
 msgid "Cerrar"
 msgstr ""
 
-#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
+#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
 msgid "Escribe tu contraseña en la ventana que aparece…"
 msgstr ""
 
@@ -333,7 +333,7 @@ msgstr ""
 msgid "No se pudo abrir: %s"
 msgstr ""
 
-#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
+#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
 msgid "Cancelar"
 msgstr ""
 
@@ -491,7 +491,7 @@ msgstr ""
 msgid "Falta algo para tu hardware:"
 msgstr ""
 
-#: live/usr/sbin/lazaro-controladores live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-nubes live/usr/share/lazaro/bienvenida/funciones/05-instalar.conf
+#: live/usr/sbin/lazaro-controladores live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-nubes live/usr/sbin/lazaro-nvidia-ventana live/usr/share/lazaro/bienvenida/funciones/05-instalar.conf
 msgid "Instalar"
 msgstr ""
 
@@ -754,7 +754,7 @@ msgstr ""
 msgid "No hay nada que limpiar: todo está en orden."
 msgstr ""
 
-#: live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-usb
+#: live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-usb
 msgid "Otro programa de Lázaro está instalando: prueba más tarde."
 msgstr ""
 
@@ -930,7 +930,7 @@ msgstr ""
 msgid "Descargando %s (paso %s de %s). Puede tardar varios minutos…"
 msgstr ""
 
-#: live/usr/sbin/lazaro-flatpak
+#: live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-nvidia-ventana
 msgid "Listo."
 msgstr ""
 
@@ -1515,7 +1515,7 @@ msgstr ""
 msgid "Configurar esta impresora"
 msgstr ""
 
-#: live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-respaldos live/usr/share/lazaro/bienvenida/funciones/22-flatpak.conf
+#: live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-respaldos live/usr/share/lazaro/bienvenida/funciones/22-flatpak.conf
 msgid "Elegir"
 msgstr ""
 
@@ -2002,7 +2002,7 @@ msgstr ""
 msgid "Al instalarlo, el próximo arranque es de prueba: si algo falla, reinicia y el equipo vuelve solo al kernel de Alpine. Necesita internet."
 msgstr ""
 
-#: live/usr/sbin/lazaro-kernel
+#: live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nvidia-ventana
 msgid "Reiniciar ahora"
 msgstr ""
 
@@ -2049,6 +2049,370 @@ msgstr ""
 msgid "No se pudo instalar la aplicación."
 msgstr ""
 
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Instalando la pieza de NVIDIA para las aplicaciones de Flatpak (unos 300 MB)…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Libre (nouveau)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Modo seguro (imagen básica, sin aceleración)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Memoria de video: %s MB usados de %s MB · Temperatura: %s °C"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Eso no es el USB de la Completa de 64 bits (no tiene sus paquetes)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El USB no está firmado con la llave de Lázaro (es de una versión anterior a la 0.3 o no es de Lázaro): no se puede instalar desde él."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Este USB no trae el controlador de NVIDIA: hace falta la Completa de 64 bits."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Elige el archivo .iso de la Completa de 64 bits."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-usb
+msgid "No se pudo terminar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Oficial de NVIDIA"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Instalar controlador NVIDIA"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Elegir archivo ISO…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Reparar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Resolución de pantalla"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Volver al controlador libre"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/share/lazaro/bienvenida/funciones/12-actualizar.conf
+msgid "Actualizar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Es un portátil con dos tarjetas (la integrada y la NVIDIA). Lázaro todavía no sabe repartir el trabajo entre las dos con el controlador oficial: queda el libre, que apaga la NVIDIA cuando no se usa y cuida la batería."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Para esta tarjeta (GTX 750 a GTX 1080, generaciones Maxwell, Pascal y Volta) el controlador oficial que le toca todavía no funciona con el kernel de Lázaro. Por ahora queda el libre."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Esta tarjeta usa el controlador 470, que no funciona con la protección IBT de este procesador (Intel de 11.ª generación o más nuevo). Queda el libre. Quien sepa hacerlo puede agregar ibt=off al arranque del kernel y volver a abrir esta ventana."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "NVIDIA ya no tiene un controlador oficial para tarjetas tan antiguas (GeForce 400 y 500 o anteriores). El libre es la mejor opción para ella."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se pudo saber de qué generación es esta tarjeta. Por seguridad queda el libre."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Este equipo tiene varias tarjetas NVIDIA de generaciones distintas: no hay un controlador oficial que sirva para todas a la vez."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El controlador oficial de NVIDIA solo existe para equipos de 64 bits."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se detectó ninguna tarjeta NVIDIA en este equipo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Esta tarjeta no tiene un controlador oficial listo en Lázaro."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El controlador oficial solo funciona con los escritorios XFCE, MATE, LXQt e IceWM."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El USB es de otra versión de Lázaro (otra versión de Alpine) que este equipo. Usa una Completa de la misma versión."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El USB no trae la versión del controlador que necesita este equipo. Usa una Completa más nueva."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El controlador del USB está dañado (no coincide con su suma de comprobación). Vuelve a grabar el USB."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Hace falta 1,5 GB libres en el disco. Libera espacio y vuelve a intentarlo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Se actualizó el kernel: reinicia el equipo y vuelve a intentarlo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se pudieron instalar las piezas del kernel que hacen falta. Si actualizaste el kernel, conéctate a internet y vuelve a intentarlo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se pudo instalar el controlador desde el USB."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Falta el código del controlador."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se pudo preparar el controlador para tu kernel."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No hay un controlador oficial instalado."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El controlador oficial sigue en uso: reinicia el equipo y vuelve a intentarlo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El controlador del USB no está firmado con la llave de Lázaro (el USB es de una versión anterior o no es de Lázaro): no se puede instalar desde él."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se pudieron borrar los paquetes del controlador oficial. Quedó desactivado: después de reiniciar se usa el libre."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Otra ventana o una terminal está cambiando el controlador NVIDIA: espera a que termine."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se sabe quién pidió instalar el controlador."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se pudo instalar la pieza de NVIDIA para las aplicaciones de Flatpak (¿hay internet?). Los juegos de Flatpak dibujarán sin la tarjeta hasta que se instale: vuelve a pulsar Reparar cuando tengas internet."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Abriendo el archivo .iso…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Oficial de NVIDIA %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El controlador oficial está listo: reinicia el equipo para empezar a usarlo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El arranque seguro (Secure Boot) está encendido: el controlador oficial no cargará. Apágalo en la configuración del equipo (BIOS o UEFI)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "La tarjeta está en modo seguro. Si la imagen no tiene el tamaño correcto, ajústala con Resolución de pantalla."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana live/usr/share/lazaro/bienvenida/funciones/37-nvidia.conf
+msgid "Controlador NVIDIA"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Revisa el estado de tu tarjeta gráfica, instala el controlador oficial o vuelve al libre sin riesgo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Detalles técnicos"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El cambio se nota después de reiniciar. Si el escritorio no arrancara, Lázaro vuelve solo al controlador libre."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Más tarde"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se pudo reiniciar desde aquí: reinicia desde el menú del escritorio."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Imágenes de disco (.iso)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Tarda varios minutos (prepara el controlador para tu kernel). No apagues el equipo mientras tanto."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "¿Volver al controlador libre (nouveau)?"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "¿Borrar el controlador oficial de NVIDIA?"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-usb
+msgid "No se pudo preparar el trabajo: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se pudo abrir %s: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se pudo abrir el archivo .iso: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Conecta el USB de la Completa de 64 bits, o elige su archivo .iso."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Elige un USB conectado o el archivo .iso de la Completa."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-respaldos
+msgid "No se pudo terminar: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Lázaro volvió solo al controlador libre (%s) porque: %s. Pulsa Reparar para intentarlo de nuevo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Reinicia el equipo para volver al controlador libre."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El controlador oficial solo funciona con los escritorios XFCE, MATE, LXQt e IceWM (con GNOME, Plasma o Sway queda el libre, que en las tarjetas nuevas también va bien)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Borrar también los archivos (%s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Con el controlador oficial, el escritorio y los juegos y aplicaciones de Flatpak (como Steam) usan la tarjeta NVIDIA. Los programas del sistema (como Firefox o VLC de Alpine) dibujan sin ella."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Para borrar los archivos, primero vuelve al controlador libre y reinicia."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Elige el archivo .iso de la Completa"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "¿Instalar el controlador oficial de NVIDIA?"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Tu tarjeta usa el controlador 470, que es solo para Xorg y ya no recibe arreglos de NVIDIA."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Se borrarán también los archivos del controlador oficial: para volver a usarlo hará falta otra vez el USB de la Completa."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Los archivos del controlador oficial se quedan: se puede volver a activarlo sin el USB."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Espera a que termine: cerrar ahora podría dejar el controlador a medias."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Otra ventana del controlador NVIDIA está trabajando: espera a que termine."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Controlador en uso: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Borrar el controlador oficial (%s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-usb
+msgid "No se hizo nada: no se escribió la contraseña."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» y en /var/log/lazaro-nvidia.log."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Listo: el controlador oficial quedó instalado."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Listo: el controlador oficial quedó reparado."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Esperando a que termine otra instalación…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Se instalará desde %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Para instalarlo, conecta el USB de la Completa de 64 bits (y pulsa Actualizar) o elige su archivo .iso."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Listo: el equipo vuelve al controlador libre."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Listo: se borró el controlador oficial."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Se instalará desde el USB de la Completa (%s)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Tarjeta NVIDIA (%s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Volver al libre"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Borrar"
+msgstr ""
+
 #: live/usr/sbin/lazaro-respaldos
 msgid "El disco se llenó antes de terminar."
 msgstr ""
@@ -2079,10 +2443,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
 msgid "Restaurando… (queda %(queda)s)"
-msgstr ""
-
-#: live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/share/lazaro/bienvenida/funciones/12-actualizar.conf
-msgid "Actualizar"
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
@@ -2215,10 +2575,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
 msgid "No hay espacio en tu carpeta personal: hay que traer %s y quedan %s libres. Libera espacio (por ejemplo con Liberar espacio) o restaura menos carpetas."
-msgstr ""
-
-#: live/usr/sbin/lazaro-respaldos
-msgid "No se pudo terminar: %s"
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
@@ -2586,10 +2942,6 @@ msgid "No se puede leer la imagen: %s"
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb
-msgid "No se pudo preparar el trabajo: %s"
-msgstr ""
-
-#: live/usr/sbin/lazaro-usb
 msgid "No se pudo borrar lo que había en la memoria."
 msgstr ""
 
@@ -2702,10 +3054,6 @@ msgid "Está abierta en %s: se cerrará antes."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb
-msgid "No se hizo nada: no se escribió la contraseña."
-msgstr ""
-
-#: live/usr/sbin/lazaro-usb
 msgid "Se llamará %s."
 msgstr ""
 
@@ -2739,10 +3087,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-usb
 msgid "La memoria quedó a medias: vuelve a grabarla o dale formato antes de usarla."
-msgstr ""
-
-#: live/usr/sbin/lazaro-usb
-msgid "No se pudo terminar."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb
@@ -3133,7 +3477,7 @@ msgstr ""
 msgid "Ver el hardware"
 msgstr ""
 
-#: live/usr/share/lazaro/bienvenida/funciones/30-hardware.conf live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf live/usr/share/lazaro/bienvenida/funciones/32-usb.conf live/usr/share/lazaro/bienvenida/funciones/33-usuarios.conf live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf live/usr/share/lazaro/bienvenida/funciones/35-respaldos.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf
+#: live/usr/share/lazaro/bienvenida/funciones/30-hardware.conf live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf live/usr/share/lazaro/bienvenida/funciones/32-usb.conf live/usr/share/lazaro/bienvenida/funciones/33-usuarios.conf live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf live/usr/share/lazaro/bienvenida/funciones/35-respaldos.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf live/usr/share/lazaro/bienvenida/funciones/37-nvidia.conf
 msgid "Tu equipo"
 msgstr ""
 
@@ -3175,6 +3519,10 @@ msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf
 msgid "Para tarjetas NVIDIA antiguas que funcionan en modo seguro: elige el tamaño de la imagen."
+msgstr ""
+
+#: live/usr/share/lazaro/bienvenida/funciones/37-nvidia.conf
+msgid "Mira qué controlador usa tu tarjeta NVIDIA, instala el oficial desde el USB de la Completa o vuelve al libre si algo falla."
 msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/40-diagnostico.conf
@@ -3303,4 +3651,8 @@ msgstr ""
 
 #: live/usr/share/lazaro/arreglos/019-btop-nvidia.sh
 msgid "btop muestra la tarjeta NVIDIA junto al procesador y la memoria"
+msgstr ""
+
+#: live/usr/share/lazaro/arreglos/020-nvidia-motivo.sh
+msgid "La ventana del controlador NVIDIA explica por qué volvió al controlador libre"
 msgstr ""

@@ -40,7 +40,8 @@ Tu equipo & Ver el hardware, Liberar espacio
   (sección~\ref{sec:espacio}), Memorias USB (sección~\ref{sec:usb}),
   Copias de seguridad (sección~\ref{sec:respaldos}),
   Cuentas de usuario (sección~\ref{sec:usuarios}), el Afinador, el Kernel Lázaro y, con
-  tarjetas NVIDIA antiguas, la resolución del modo seguro. \\
+  tarjeta NVIDIA, el Controlador NVIDIA (sección~\ref{sec:nvidia-ventana}) o,
+  con tarjetas NVIDIA antiguas, la resolución del modo seguro. \\
 Ayuda & El Diagnóstico, contar un problema y la página del proyecto
   (capítulo~\ref{cap:17-pedir-ayuda}). \\
 \bottomrule
@@ -529,6 +530,51 @@ compila en el propio equipo con las herramientas de Alpine.
   \item[Con cada kernel nuevo.] Al actualizar el sistema, el módulo se
     vuelve a compilar solo para el kernel nuevo.
 \end{description}
+
+\subsection{Después de instalar: la ventana Controlador NVIDIA}\label{sec:nvidia-ventana}
+
+En los equipos de 64 bits con tarjeta NVIDIA, la Bienvenida (\emph{Tu
+equipo}) y el menú de aplicaciones traen \menu{Controlador NVIDIA}. Dice
+qué tarjeta tienes, qué controlador usa y, si no puede usar el oficial,
+por qué: un portátil con dos tarjetas, una tarjeta Maxwell o Pascal, un
+escritorio Wayland\ldots
+
+\captura{nvidia}{Controlador NVIDIA: listo para instalar el oficial desde el USB de la Completa}
+
+\paragraph{Instalar el oficial después.} Si instalaste sin él (desde la
+Ligera, o con Plasma y luego cambiaste a XFCE):
+\begin{enumerate}
+  \item Conecta el USB de la \textbf{Completa de 64 bits}, de la misma
+  versión de Lázaro (sirve otra con la misma versión de Alpine), y pulsa
+  \menu{Actualizar}. Si tienes el archivo
+  \texttt{.iso} en el disco, usa \menu{Elegir archivo ISO\ldots}.
+  \item Pulsa \menu{Instalar controlador NVIDIA} y escribe tu
+  contraseña. Tarda unos minutos: prepara el controlador para tu kernel.
+  No hace falta internet (el sysroot de 520\,MB solo viene en la
+  Completa), pero hacen falta 1,5\,GB libres.
+  \item Reinicia. Si el escritorio no arrancara, Lázaro vuelve solo al
+  controlador libre.
+\end{enumerate}
+Antes de tocar nada revisa que el controlador del USB esté firmado con
+la llave de Lázaro (hace falta una Completa 0.3 o más nueva) y no esté
+dañado. Si hay internet, instala además la pieza de
+NVIDIA para los juegos y aplicaciones de Flatpak.
+
+\captura{nvidia-vuelta}{Cuando Lázaro volvió solo al controlador libre}
+
+\paragraph{Si volvió solo al libre.} La ventana dice cuándo y por qué
+(por ejemplo, \emph{el módulo de NVIDIA no cargó}). \menu{Reparar} vuelve
+a preparar el controlador para tu kernel y lo activa.
+
+\paragraph{Volver al libre o borrarlo.} \menu{Volver al controlador
+libre} lo desactiva sin borrarlo: se puede volver a activar sin el USB.
+Con la casilla \menu{Borrar también los archivos}, o con \menu{Borrar el
+controlador oficial} cuando ya no está en uso, se quita todo y se liberan
+unos 520\,MB. En el modo seguro, la ventana ofrece además
+\menu{Resolución de pantalla}.
+
+Con la terminal: \texttt{lazaro-nvidia -{}-estado} muestra lo mismo que
+la ventana.
 
 \subsection{Qué programas aprovechan la tarjeta}
 \begin{description}

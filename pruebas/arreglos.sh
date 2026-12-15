@@ -486,6 +486,21 @@ es "persistenced: pone el servicio nuevo (--user)" '[ "$rc" = 0 ] && [ -x "$NP/e
 persistenced
 es "persistenced: ya puesto, no hace falta" '[ "$rc" = 10 ]'
 
+# 020-nvidia-motivo en un sistema de mentira.
+NM="$TMP/nvidia-motivo"
+mkdir -p "$NM/etc/init.d" "$NM/usr/share/lazaro/nvidia"
+nvmotivo() { rc=0; LAZARO_ARREGLO_RAIZ="$NM" sh "$REALES/020-nvidia-motivo.sh" > /dev/null 2>&1 || rc=$?; }
+nvmotivo
+es "nvidia-motivo: sin NVIDIA activado no hace falta" '[ "$rc" = 10 ]'
+echo "viejo" > "$NM/etc/init.d/lazaro-nvidia"
+nvmotivo
+es "nvidia-motivo: sin el servicio nuevo en el paquete, se vuelve a mirar" '[ "$rc" = 11 ] && grep -q viejo "$NM/etc/init.d/lazaro-nvidia"'
+cp "$DIR/live/usr/share/lazaro/nvidia/lazaro-nvidia.initd" "$NM/usr/share/lazaro/nvidia/"
+nvmotivo
+es "nvidia-motivo: pone el servicio nuevo (AUTO=1)" '[ "$rc" = 0 ] && [ -x "$NM/etc/init.d/lazaro-nvidia" ] && grep -q "LAZARO_NVIDIA_AUTO=1" "$NM/etc/init.d/lazaro-nvidia"'
+nvmotivo
+es "nvidia-motivo: ya puesto, no hace falta" '[ "$rc" = 10 ]'
+
 # 016-sddm-consola en un sistema de mentira.
 SC="$TMP/sddm-consola"
 mkdir -p "$SC/usr/bin" "$SC/usr/share/lazaro"

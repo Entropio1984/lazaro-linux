@@ -64,7 +64,9 @@ volver_a_nouveau() { # MOTIVO
 	ewarn "NVIDIA: $1. Se vuelve a nouveau."
 	anotar "vuelta atrás: $1"
 	if p=$(lazaro_nvidia); then
-		"$p" --desactivar >> "$REGISTRO" 2>&1 || true
+		# AUTO=1: lazaro-nvidia no anota "desactivado" encima del motivo
+		# (la ventana "Controlador NVIDIA" lo muestra).
+		LAZARO_NVIDIA_AUTO=1 "$p" --desactivar >> "$REGISTRO" 2>&1 || true
 	else
 		rm -f /etc/lightdm/lightdm.conf.d/60-lazaro-nvidia.conf \
 			/etc/lightdm/lightdm.conf.d/50-lazaro-nvidia.conf \

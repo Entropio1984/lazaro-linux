@@ -13,7 +13,9 @@ license="custom"
 # La Bienvenida y el Actualizador son programas de Python con GTK 3 (GTK
 # ya viene con el escritorio y con Firefox; se nombra igual por si acaso).
 # rsync: Copias de seguridad (lazaro-respaldos).
-depends="python3 py3-gobject3 gtk+3.0 rsync"
+# pciutils: lspci, para que lazaro-graficas sepa de qué generación es una
+# NVIDIA (Controlador NVIDIA).
+depends="python3 py3-gobject3 gtk+3.0 rsync pciutils"
 install="$pkgname.post-install $pkgname.post-upgrade"
 options="!check"
 source=""
