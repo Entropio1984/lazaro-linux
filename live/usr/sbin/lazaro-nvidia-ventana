@@ -148,18 +148,21 @@ def motivo_rama(motivo):
     }.get(motivo, "")
 
 
-# Los pasos del motor (PASO=clave) y su avance aproximado.
-PASOS = {
-    "revisar": (5, "Revisando el equipo y el USB…"),
-    "suma": (10, "Comprobando que el USB no esté dañado…"),
-    "paquetes": (20, "Instalando lo necesario para el controlador…"),
-    "compilar": (40, "Preparando el controlador para tu kernel (puede tardar varios minutos)…"),
-    "sysroot": (65, "Copiando el controlador oficial…"),
-    "espacio-usuario": (75, "Instalando el controlador 470 (puede descargar unos 270 MB)…"),
-    "activar": (88, "Activando el controlador…"),
-    "desactivar": (30, "Volviendo al controlador libre…"),
-    "borrar": (60, "Borrando los archivos del controlador oficial…"),
-}
+# Los pasos del motor (PASO=clave), su avance aproximado y qué decir. Con
+# _() literal, para que traducciones/extraer.py los encuentre.
+def paso_motor(clave):
+    return {
+        "revisar": (5, _("Revisando el equipo y el USB…")),
+        "suma": (10, _("Comprobando que el USB no esté dañado…")),
+        "paquetes": (20, _("Instalando lo necesario para el controlador…")),
+        "compilar": (40, _("Preparando el controlador para tu kernel (puede tardar varios minutos)…")),
+        "sysroot": (65, _("Copiando el controlador oficial…")),
+        "espacio-usuario": (75, _("Instalando el controlador 470 (puede descargar unos 270 MB)…")),
+        "activar": (88, _("Activando el controlador…")),
+        "desactivar": (30, _("Volviendo al controlador libre…")),
+        "borrar": (60, _("Borrando los archivos del controlador oficial…")),
+    }.get(clave, (None, ""))
+
 
 # Por qué el motor no pudo (ERROR=clave), en palabras.
 def error_motor(clave):
@@ -185,6 +188,8 @@ def error_motor(clave):
                    "anterior o no es de Lázaro): no se puede instalar desde él."),
         "quitar": _("No se pudieron borrar los paquetes del controlador oficial. Quedó desactivado: después "
                     "de reiniciar se usa el libre."),
+        "espacio-usuario": _("No se pudo instalar el controlador 470 de tu tarjeta. Si el USB no lo trae, "
+                             "se descarga de NVIDIA: conéctate a internet y vuelve a intentarlo."),
         "candado": _("Otra ventana o una terminal está cambiando el controlador NVIDIA: espera a que "
                      "termine."),
         "arquitectura": _("El controlador oficial de NVIDIA solo existe para equipos de 64 bits."),
@@ -332,6 +337,26 @@ def montar_iso(ruta):
         except (OSError, subprocess.SubprocessError) as e:
             rc, sal = 1, str(e)
         if rc != 0:
+            # Plan B, por si este mount no acepta /proc/self/fd/N: la ruta,
+            # solo si sigue siendo el mismo archivo que se abrió (lo que
+            # hay dentro se comprueba igual con las firmas).
+            registrar(sal.strip())
+            real = os.path.realpath(ruta)
+            try:
+                st, st_fd = os.stat(real), os.fstat(fd)
+                mismo = (st.st_dev, st.st_ino) == (st_fd.st_dev, st_fd.st_ino)
+            except OSError:
+                mismo = False
+            if mismo:
+                orden = orden[:-2] + [real, carpeta]
+                registrar("$ " + " ".join(orden))
+                try:
+                    p = subprocess.run(orden, capture_output=True, text=True, timeout=120,
+                                       stdin=subprocess.DEVNULL)
+                    rc, sal = p.returncode, p.stdout + p.stderr
+                except (OSError, subprocess.SubprocessError) as e:
+                    rc, sal = 1, str(e)
+        if rc != 0:
             registrar(sal.strip())
             try:
                 os.rmdir(carpeta)
@@ -371,18 +396,20 @@ def correr_motor(argumentos, entorno_extra=None):
     try:
         p = subprocess.Popen(orden, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                              stdin=subprocess.DEVNULL, env=entorno, bufsize=1)
-        for linea in p.stdout:
-            linea = linea.rstrip("\n")
-            if linea.startswith("PASO="):
-                pct, texto = PASOS.get(linea[5:], (None, ""))
-                if pct is not None:
-                    paso(pct, _(texto))
-            elif linea.startswith("ERROR="):
-                error = linea[6:]
-            elif linea.strip():
-                registrar(linea)
-                detalle.append(linea)
-                decir(linea)
+        # Con with: el tubo se cierra aunque algo falle a mitad.
+        with p.stdout:
+            for linea in p.stdout:
+                linea = linea.rstrip("\n")
+                if linea.startswith("PASO="):
+                    pct, texto = paso_motor(linea[5:])
+                    if pct is not None:
+                        paso(pct, texto)
+                elif linea.startswith("ERROR="):
+                    error = linea[6:]
+                elif linea.strip():
+                    registrar(linea)
+                    detalle.append(linea)
+                    decir(linea)
         rc = p.wait()
     except (OSError, subprocess.SubprocessError) as e:
         rc = 1
@@ -403,21 +430,40 @@ def version_instalada():
     return ""
 
 
+def ref_gl(version):
+    """La pieza GL.nvidia de Flathub para esa versión del controlador."""
+    if not re.fullmatch(r"[0-9.]+", version or ""):
+        return ""
+    return "runtime/org.freedesktop.Platform.GL.nvidia-%s/x86_64/1.4" % version.replace(".", "-")
+
+
+def falta_gl(e):
+    """Con el oficial instalado y en uso, si Flatpak está y le falta su
+    pieza GL.nvidia (se instala como cualquier persona: sin contraseña)."""
+    ref = ref_gl(e.get("INSTALADO", ""))
+    if not ref or not activo(e) or not shutil.which("flatpak"):
+        return False
+    try:
+        return subprocess.run(["flatpak", "info", "--system", ref], capture_output=True, timeout=30,
+                              stdin=subprocess.DEVNULL).returncode != 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def gl_nvidia():
     """La pieza GL.nvidia de Flathub de la misma versión que el controlador
     (unos 300 MB, de NVIDIA): sin ella, los juegos y programas de Flatpak
     dibujan sin la tarjeta. Como en lazaro-instalar (gl_nvidia_ref). Si no
     se puede (sin internet), solo se avisa."""
     if not shutil.which("flatpak"):
-        return
-    v = version_instalada()
-    if not re.fullmatch(r"[0-9.]+", v):
-        return
-    ref = "runtime/org.freedesktop.Platform.GL.nvidia-%s/x86_64/1.4" % v.replace(".", "-")
+        return True
+    ref = ref_gl(version_instalada())
+    if not ref:
+        return True
     try:
         if subprocess.run(["flatpak", "info", "--system", ref], capture_output=True, timeout=60,
                           stdin=subprocess.DEVNULL).returncode == 0:
-            return
+            return True
     except (OSError, subprocess.SubprocessError):
         pass
     paso(94, _("Instalando la pieza de NVIDIA para las aplicaciones de Flatpak (unos 300 MB)…"))
@@ -437,7 +483,9 @@ def gl_nvidia():
     if not ok:
         decir("AVISO=" + _("No se pudo instalar la pieza de NVIDIA para las aplicaciones de Flatpak (¿hay "
                            "internet?). Los juegos de Flatpak dibujarán sin la tarjeta hasta que se instale: "
-                           "vuelve a pulsar Reparar cuando tengas internet."))
+                           "cuando tengas internet, abre esta ventana y pulsa «Instalar la pieza para Flatpak»."))
+        return False
+    return True
 
 
 def buscar_medio():
@@ -499,6 +547,14 @@ def raiz_reparar(sesion):
     return 0
 
 
+def raiz_flatpak():
+    """Solo la pieza GL.nvidia, para cuando al instalar no había internet."""
+    if not gl_nvidia():
+        raise Problema(_("No se pudo instalar la pieza para Flatpak. ¿Hay internet?"))
+    paso(100, _("Listo."))
+    return 0
+
+
 def raiz_quitar(borrar):
     if borrar:
         candado_apk = abrir_candado(CANDADO_APK, ESPERA_CANDADO)
@@ -507,7 +563,7 @@ def raiz_quitar(borrar):
         finally:
             candado_apk.close()
     else:
-        paso(30, _(PASOS["desactivar"][1]))
+        paso(*paso_motor("desactivar"))
         correr_motor(["--desactivar"])
     paso(100, _("Listo."))
     return 0
@@ -535,11 +591,13 @@ def raiz(argv):
         trabajo = lambda: raiz_instalar(argv[1] if len(argv) == 2 else "", sesion)  # noqa: E731
     elif argv == ["reparar"]:
         trabajo = lambda: raiz_reparar(sesion)  # noqa: E731
+    elif argv == ["flatpak"]:
+        trabajo = raiz_flatpak
     elif argv[:1] == ["quitar"] and argv[1:] in ([], ["--borrar"]):
         trabajo = lambda: raiz_quitar(argv[1:] == ["--borrar"])  # noqa: E731
     else:
         print("Uso: lazaro-nvidia-ventana --raiz [--idioma L] [--sesion TIPO:ESCRITORIO:SESION] "
-              "instalar [CARPETA|ARCHIVO.iso] | reparar | quitar [--borrar]", file=sys.stderr)
+              "instalar [CARPETA|ARCHIVO.iso] | reparar | flatpak | quitar [--borrar]", file=sys.stderr)
         return 2
     try:
         candado = abrir_candado(CANDADO)
@@ -688,7 +746,7 @@ def ventana_principal():
     gi.require_version("GdkPixbuf", "2.0")
     from gi.repository import GdkPixbuf, Gio, GLib, Gtk, Pango
 
-    estado_v = {"trabajando": False, "datos": {}, "iso": ""}
+    estado_v = {"trabajando": False, "datos": {}, "iso": "", "falta_gl": False, "leyendo": False}
 
     def etiqueta(texto, clases=(), **props):
         e = Gtk.Label(label=texto, xalign=0, wrap=True, **props)
@@ -761,7 +819,8 @@ def ventana_principal():
         b_iso = boton(_("Elegir archivo ISO…"), None, lambda: elegir_iso())
         b_reparar = boton(_("Reparar"), "suggested-action", lambda: reparar())
         b_resolucion = boton(_("Resolución de pantalla"), None, lambda: abrir_resolucion())
-        for b in (b_instalar, b_iso, b_reparar, b_resolucion):
+        b_gl = boton(_("Instalar la pieza para Flatpak"), None, lambda: instalar_gl())
+        for b in (b_instalar, b_iso, b_reparar, b_gl, b_resolucion):
             b.set_no_show_all(True)
             fila_b.pack_start(b, False, False, 0)
         acciones.pack_start(fila_b, False, False, 0)
@@ -816,10 +875,27 @@ def ventana_principal():
             caja_avisos.show_all()
 
         def llenar():
-            if estado_v["trabajando"]:
-                return
-            e = estado()
+            """Lee el estado en otro hilo (lazaro-graficas, lspci, nvidia-smi
+            y flatpak pueden tardar unos segundos): la ventana no se congela."""
+            if estado_v["trabajando"] or estado_v["leyendo"]:
+                return False
+            estado_v["leyendo"] = True
+            b_actualizar.set_sensitive(False)
+            giro.start()
+
+            def leer():
+                e = estado()
+                gl = falta_gl(e)
+                GLib.idle_add(mostrar, e, gl)
+            threading.Thread(target=leer, daemon=True).start()
+            return False
+
+        def mostrar(e, gl):
+            estado_v["leyendo"] = False
+            if not estado_v["trabajando"]:
+                giro.stop()
             estado_v["datos"] = e
+            estado_v["falta_gl"] = gl
             hay = bool(e.get("PCI_ID"))
             if hay:
                 l_tarjeta.set_markup("<b>%s</b>" % GLib.markup_escape_text(
@@ -863,6 +939,8 @@ def ventana_principal():
             l_usb.set_visible(instalable)
             b_reparar.set_visible(puede_reparar(e))
             b_reparar.set_sensitive(libre)
+            b_gl.set_visible(estado_v["falta_gl"])
+            b_gl.set_sensitive(libre)
             # Con el oficial en marcha: volver al libre (y, si se quiere,
             # borrar). Ya en el libre con los archivos puestos: solo borrar.
             b_quitar.set_visible(en_marcha or instalado)
@@ -883,7 +961,7 @@ def ventana_principal():
             b_resolucion.set_visible(e.get("CONTROLADOR_ACTIVO") == "seguro"
                                      and shutil.which("resolucion-modo-seguro", path=RUTA_SISTEMA) is not None)
             b_resolucion.set_sensitive(libre)
-            b_actualizar.set_sensitive(libre)
+            b_actualizar.set_sensitive(libre and not estado_v["leyendo"])
 
         def ocupado(si):
             estado_v["trabajando"] = si
@@ -904,6 +982,24 @@ def ventana_principal():
             ocupado(True)
             resumen.set_text(_("Escribe tu contraseña en la ventana que aparece…"))
 
+            def una_linea(linea, sal, avisos):
+                if linea.startswith("#% "):
+                    partes = linea[3:].strip().split(" ", 1)
+                    try:
+                        fr = int(partes[0]) / 100
+                    except ValueError:
+                        return sal
+                    GLib.idle_add(barra.set_fraction, fr)
+                    GLib.idle_add(resumen.set_text, partes[1] if len(partes) > 1 else "")
+                elif linea.startswith("# "):
+                    GLib.idle_add(resumen.set_text, linea[2:].strip())
+                elif linea.startswith("AVISO="):
+                    avisos.append(linea[6:].strip())
+                else:
+                    sal += linea
+                    GLib.idle_add(agregar_detalle, linea.rstrip("\n"))
+                return sal
+
             def trabajo():
                 sal = ""
                 rc = 1
@@ -911,22 +1007,10 @@ def ventana_principal():
                 try:
                     p = subprocess.Popen(orden_raiz(argumentos), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                          stdin=subprocess.DEVNULL, text=True, bufsize=1)
-                    for linea in p.stdout:
-                        if linea.startswith("#% "):
-                            partes = linea[3:].strip().split(" ", 1)
-                            try:
-                                fr = int(partes[0]) / 100
-                            except ValueError:
-                                continue
-                            GLib.idle_add(barra.set_fraction, fr)
-                            GLib.idle_add(resumen.set_text, partes[1] if len(partes) > 1 else "")
-                        elif linea.startswith("# "):
-                            GLib.idle_add(resumen.set_text, linea[2:].strip())
-                        elif linea.startswith("AVISO="):
-                            avisos.append(linea[6:].strip())
-                        else:
-                            sal += linea
-                            GLib.idle_add(agregar_detalle, linea.rstrip("\n"))
+                    # Con with: el tubo se cierra aunque algo falle a mitad.
+                    with p.stdout:
+                        for linea in p.stdout:
+                            sal = una_linea(linea, sal, avisos)
                     rc = p.wait()
                 except (OSError, subprocess.SubprocessError) as ex:
                     rc, sal = 1, str(ex)
@@ -934,6 +1018,7 @@ def ventana_principal():
             threading.Thread(target=trabajo, daemon=True).start()
 
         def terminado(rc, sal, avisos, al_terminar):
+            antes = estado_v["datos"]
             ocupado(False)
             resumen.set_text("")
             llenar()
@@ -941,13 +1026,18 @@ def ventana_principal():
                 for a in avisos:
                     aviso(a, Gtk.MessageType.WARNING)
                 al_terminar()
-            elif rc in (126, 127):
+                return False
+            if rc in (126, 127):
                 aviso(_("No se hizo nada: no se escribió la contraseña."))
             else:
                 lineas = [x for x in sal.strip().splitlines() if x.strip()]
-                aviso(lineas[-1] if lineas else _("No se pudo terminar."), Gtk.MessageType.ERROR,
-                      _("El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» y en "
-                        "/var/log/lazaro-nvidia.log."))
+                # Lo que de verdad quedó: con el oficial en uso, un fallo al
+                # volver al libre o al borrar no lo cambia.
+                segundo = (_("No se cambió el controlador en uso. Los detalles están en «Detalles técnicos» y en "
+                             "/var/log/lazaro-nvidia.log.") if antes.get("CONTROLADOR_ACTIVO") == "nvidia" else
+                           _("El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» "
+                             "y en /var/log/lazaro-nvidia.log."))
+                aviso(lineas[-1] if lineas else _("No se pudo terminar."), Gtk.MessageType.ERROR, segundo)
             return False
 
         def reiniciar_ahora(texto):
@@ -1006,12 +1096,20 @@ def ventana_principal():
             d.destroy()
             if r != Gtk.ResponseType.OK:
                 return
-            estado_v["iso"] = ""
-            en_raiz(["instalar", origen], lambda: reiniciar_ahora(_("Listo: el controlador oficial quedó "
-                                                                    "instalado.")))
+            def bien():
+                # Recién ahora: si se cancela la contraseña o falla, el
+                # .iso elegido sigue elegido.
+                estado_v["iso"] = ""
+                botones()
+                reiniciar_ahora(_("Listo: el controlador oficial quedó instalado."))
+            en_raiz(["instalar", origen], bien)
 
         def reparar():
             en_raiz(["reparar"], lambda: reiniciar_ahora(_("Listo: el controlador oficial quedó reparado.")))
+
+        def instalar_gl():
+            en_raiz(["flatpak"], lambda: aviso(_("Listo: los juegos y aplicaciones de Flatpak ya usan la "
+                                                 "tarjeta NVIDIA.")))
 
         def quitar():
             e = estado_v["datos"]

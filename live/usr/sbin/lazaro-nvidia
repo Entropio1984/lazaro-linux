@@ -858,17 +858,30 @@ desde_usb() { # CARPETA
 	fi
 
 	# Espacio: el sysroot descomprimido, build-base, cabeceras y initramfs.
-	libre=$(df -Pk "$DESTINO/opt" 2>/dev/null | awk 'NR == 2 { print $4 }')
+	# (/opt puede no existir todavía: entonces cuenta el disco de /.)
+	d_esp="$DESTINO/opt"
+	[ -d "$d_esp" ] || d_esp="${DESTINO:-/}"
+	libre=$(df -Pk "$d_esp" 2>/dev/null | awk 'NR == 2 { print $4 }')
 	[ -n "$libre" ] && [ "$libre" -ge "${LAZARO_NVIDIA_MINIMO:-1500000}" ] \
 		|| falla espacio "hace falta 1,5 GB libres en el disco"
 	kernel_al_dia || falla reiniciar "el kernel se actualizó: reinicia el equipo y vuelve a intentarlo"
 
-	# Desde aquí se cambia el sistema: si algo falla, vuelve a nouveau.
+	# Desde aquí se cambia el sistema: si algo falla, vuelve a nouveau. Un
+	# sysroot que puso este intento y quedó a medias (por ejemplo, el de
+	# la actual en una Kepler sin la 470) se borra: si no, Reparar
+	# intentaría con la versión equivocada.
+	habia_raiz=no
+	[ ! -e "$RAIZ_NV" ] || habia_raiz=si
 	rc=0
 	( instalar_desde "$m" "$tar" "$run" ) || rc=$?
 	if [ "$rc" != 0 ]; then
 		anotar "falló la instalación"
 		LAZARO_NVIDIA_AUTO=1 desactivar >/dev/null 2>&1 || true
+		if [ "$habia_raiz" = no ] && [ -e "$RAIZ_NV" ] \
+			&& ! grep -qF " $RAIZ_NV/" "$PROC/mounts" 2>/dev/null; then
+			rm -rf "$RAIZ_NV" "$DESTINO/opt/lazaro-nvidia/raiz.nuevo"
+			rmdir "$DESTINO/opt/lazaro-nvidia" 2>/dev/null || true
+		fi
 		exit "$rc"
 	fi
 	anotar "instalado desde $m"
@@ -886,7 +899,9 @@ instalar_desde() { # CARPETA TAR RUN
 	instalar_raiz "$2"
 	if [ "$RAMA" = 470 ]; then
 		paso espacio-usuario
-		espacio_usuario "$VERSION_470" "$3" || exit 1
+		# En su propio proceso: espacio_usuario sale con die.
+		( espacio_usuario "$VERSION_470" "$3" ) \
+			|| falla espacio-usuario "no se pudo instalar el controlador $VERSION_470 (sin el .run en el USB hay que descargarlo: hace falta internet)"
 	fi
 	paso activar
 	activar ""
@@ -897,6 +912,11 @@ reparar() {
 	root_o_prueba
 	[ -x "$RAIZ_NV/usr/bin/Xorg" ] || falla sysroot "no hay controlador de NVIDIA instalado ($RAIZ_NV)"
 	r_v=$(sed -n 's/^VERSION=//p' "$RAIZ_NV/etc/lazaro-nvidia" 2>/dev/null | head -n 1)
+	[ -n "$r_v" ] || falla sysroot "no se sabe qué versión del controlador hay en $RAIZ_NV (falta VERSION en etc/lazaro-nvidia)"
+	# Como al instalar: en otro escritorio (GNOME, Plasma, Wayland) no se
+	# vuelve a activar.
+	esc=$(escritorio)
+	[ "${esc%% *}" = si ] || falla escritorio "el controlador oficial solo funciona con XFCE, MATE, LXQt o IceWM (este equipo: ${esc#* })"
 	r_paq=nvidia-open-src
 	[ "$r_v" != "$VERSION_470" ] || r_paq=nvidia-470-src
 	kernel_al_dia || falla reiniciar "el kernel se actualizó: reinicia el equipo y vuelve a intentarlo"

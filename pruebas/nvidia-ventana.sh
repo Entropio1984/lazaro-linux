@@ -179,6 +179,14 @@ raiz quitar
 es "volver al libre: --desactivar (los archivos se quedan)" '[ "$rc" = 0 ] && grep -q "^--desactivar |" "$TMP/motor.log"'
 raiz quitar --borrar
 es "volver al libre y borrar: --quitar-todo" '[ "$rc" = 0 ] && grep -q "^--quitar-todo |" "$TMP/motor.log"'
+# Solo la pieza para Flatpak (al instalar no había internet).
+raiz flatpak
+es "flatpak: instala GL.nvidia sin tocar el motor" '[ "$rc" = 0 ] && grep -q "^install --system .*GL.nvidia-620-73-04/" "$TMP/flatpak.log" && [ ! -e "$TMP/motor.log" ]'
+: > "$TMP/flatpak-falla"
+raiz flatpak
+rm -f "$TMP/flatpak-falla"
+es "flatpak: sin internet, falla y lo dice" '[ "$rc" != 0 ] && grep -q "¿Hay internet?" "$TMP/sal.txt"'
+es "el aviso sin internet lleva al botón que se ve" 'grep -q "pulsa «Instalar la pieza para Flatpak»" "$PROG" && ! grep -q "vuelve a pulsar Reparar cuando tengas" "$PROG"'
 
 # 5. Dos a la vez no se pisan. El otro suelta el candado recién cuando
 # esta termina (por las tuberías, sin esperas fijas).
@@ -196,9 +204,10 @@ echo > "$TMP/suelta"
 wait
 es "con otra ventana trabajando: código 75" '[ "$rc" = 75 ] && [ ! -e "$TMP/motor.log" ]'
 
-# 6. Avisos y cuándo se puede instalar, con estados de ejemplo.
+# 6. Avisos y cuándo se puede instalar, con estados de ejemplo (con el
+# flatpak de mentira, que no tiene ninguna pieza).
 rc=0
-python3 - "$PROG" > "$TMP/sal.txt" 2>&1 <<'EOF' || rc=$?
+PATH="$B:$PATH" python3 - "$PROG" > "$TMP/sal.txt" 2>&1 <<'EOF' || rc=$?
 import runpy, sys
 g = runpy.run_path(sys.argv[1])
 base = dict(PCI_ID="10de:2504", MODELO="GeForce RTX 3060", CONTROLADOR_ACTIVO="nouveau",
@@ -222,6 +231,10 @@ inst = dict(base, INSTALADO="620.73.04")
 casos.append(("instalado y en el libre: no se instala otra vez, se repara",
               not g["puede_instalar"](inst) and g["puede_reparar"](inst)))
 casos.append(("instalado y activo: no se repara", not g["puede_reparar"](dict(inst, ACTIVO_CONFIG="si"))))
+casos.append(("en uso y sin GL.nvidia: se ofrece la pieza para Flatpak",
+              g["falta_gl"](dict(inst, CONTROLADOR_ACTIVO="nvidia"))))
+casos.append(("sin instalar: no se ofrece la pieza", not g["falta_gl"](dict(base, CONTROLADOR_ACTIVO="nvidia"))))
+casos.append(("instalado pero en el libre: no se ofrece la pieza", not g["falta_gl"](inst)))
 casos.append(("instalado, con GNOME: no se repara", not g["puede_reparar"](dict(inst, ESCRITORIO_COMPATIBLE="no"))))
 casos.append(("reinicio pendiente", "reinicia" in avisos(REINICIO_PENDIENTE="activar")[1]))
 casos.append(("Secure Boot", "Secure Boot" in avisos(SECURE_BOOT="si")[1]))
@@ -250,7 +263,9 @@ es "avisos y botones según el estado" '[ "$rc" = 0 ]'
 for clave in $(sed -n 's/.*paso \([a-z-]*\)$/\1/p' "$DIR/live/usr/sbin/lazaro-nvidia" | sort -u); do
 	es "paso del motor con texto: $clave" 'grep -q "\"$clave\": (" "$PROG"'
 done
-for clave in $(sed -n 's/.*falla \([a-z]*\) .*/\1/p' "$DIR/live/usr/sbin/lazaro-nvidia" | sort -u); do
+# Los pasos se traducen: traducciones/extraer.py tiene que encontrarlos.
+es "los textos de los pasos están para traducir" 'grep -q "^msgid \"Revisando el equipo y el USB…\"$" "$DIR/traducciones/lazaro.pot" && grep -q "^msgid \"Borrando los archivos del controlador oficial…\"$" "$DIR/traducciones/lazaro.pot"'
+for clave in $(sed -n 's/.*falla \([a-z-]*\) .*/\1/p' "$DIR/live/usr/sbin/lazaro-nvidia" | sort -u); do
 	[ "$clave" = uso ] && continue
 	es "error del motor con texto: $clave" 'grep -q "\"$clave\": _(" "$PROG"'
 done

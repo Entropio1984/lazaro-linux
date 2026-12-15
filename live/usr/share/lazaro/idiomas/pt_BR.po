@@ -2990,9 +2990,6 @@ msgstr "O driver oficial ainda está em uso: reinicie o computador e tente de no
 msgid "No se sabe quién pidió instalar el controlador."
 msgstr "Não se sabe quem pediu para instalar o driver."
 
-msgid "No se pudo instalar la pieza de NVIDIA para las aplicaciones de Flatpak (¿hay internet?). Los juegos de Flatpak dibujarán sin la tarjeta hasta que se instale: vuelve a pulsar Reparar cuando tengas internet."
-msgstr "Não foi possível instalar a peça da NVIDIA para os aplicativos Flatpak (há internet?). Os jogos Flatpak vão desenhar sem a placa até ela ser instalada: clique em Reparar de novo quando tiver internet."
-
 msgid "Abriendo el archivo .iso…"
 msgstr "Abrindo o arquivo .iso…"
 
@@ -3145,3 +3142,48 @@ msgstr "Não foi possível apagar os pacotes do driver oficial. Ele ficou desati
 
 msgid "Otra ventana o una terminal está cambiando el controlador NVIDIA: espera a que termine."
 msgstr "Outra janela ou um terminal está mudando o driver NVIDIA: espere terminar."
+
+msgid "No se pudo instalar la pieza para Flatpak. ¿Hay internet?"
+msgstr "Não foi possível instalar a peça para o Flatpak. Há internet?"
+
+msgid "Instalar la pieza para Flatpak"
+msgstr "Instalar a peça para o Flatpak"
+
+msgid "No se pudo instalar el controlador 470 de tu tarjeta. Si el USB no lo trae, se descarga de NVIDIA: conéctate a internet y vuelve a intentarlo."
+msgstr "Não foi possível instalar o driver 470 da sua placa. Se o pendrive não o traz, ele é baixado da NVIDIA: conecte-se à internet e tente de novo."
+
+msgid "No se pudo instalar la pieza de NVIDIA para las aplicaciones de Flatpak (¿hay internet?). Los juegos de Flatpak dibujarán sin la tarjeta hasta que se instale: cuando tengas internet, abre esta ventana y pulsa «Instalar la pieza para Flatpak»."
+msgstr "Não foi possível instalar a peça da NVIDIA para os aplicativos Flatpak (há internet?). Os jogos Flatpak vão desenhar sem a placa até ela ser instalada: quando tiver internet, abra esta janela e clique em «Instalar a peça para o Flatpak»."
+
+msgid "Revisando el equipo y el USB…"
+msgstr "Verificando o computador e o pendrive…"
+
+msgid "Comprobando que el USB no esté dañado…"
+msgstr "Verificando se o pendrive não está danificado…"
+
+msgid "Instalando lo necesario para el controlador…"
+msgstr "Instalando o necessário para o driver…"
+
+msgid "Preparando el controlador para tu kernel (puede tardar varios minutos)…"
+msgstr "Preparando o driver para o seu kernel (pode levar vários minutos)…"
+
+msgid "Copiando el controlador oficial…"
+msgstr "Copiando o driver oficial…"
+
+msgid "Instalando el controlador 470 (puede descargar unos 270 MB)…"
+msgstr "Instalando o driver 470 (pode baixar uns 270 MB)…"
+
+msgid "Activando el controlador…"
+msgstr "Ativando o driver…"
+
+msgid "Volviendo al controlador libre…"
+msgstr "Voltando ao driver livre…"
+
+msgid "Borrando los archivos del controlador oficial…"
+msgstr "Apagando os arquivos do driver oficial…"
+
+msgid "No se cambió el controlador en uso. Los detalles están en «Detalles técnicos» y en /var/log/lazaro-nvidia.log."
+msgstr "O driver em uso não foi alterado. Os detalhes estão em «Detalhes técnicos» e em /var/log/lazaro-nvidia.log."
+
+msgid "Listo: los juegos y aplicaciones de Flatpak ya usan la tarjeta NVIDIA."
+msgstr "Pronto: os jogos e aplicativos Flatpak já usam a placa NVIDIA."
