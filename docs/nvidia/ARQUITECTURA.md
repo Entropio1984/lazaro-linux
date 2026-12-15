@@ -245,8 +245,10 @@ Los archivos están en `live/usr/share/lazaro/nvidia/` y los instala
   `lazaro-nvidia --desactivar` lo deshace y vuelve a `nouveau` en el
   siguiente arranque, sin borrar el sysroot ni el módulo. Es la base de la
   vuelta atrás automática del paso 4.
+- La vuelta atrás automática si Xorg no arranca ya está hecha
+  (`lazaro-nvidia.initd`, ver 4.5).
 - Pendiente: un espacio de nombres de montaje en lugar de montajes en el
-  sistema, y la vuelta atrás automática si Xorg no arranca.
+  sistema.
 
 #### Probar el sysroot en el equipo (RTX 3060)
 
