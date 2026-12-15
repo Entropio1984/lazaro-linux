@@ -202,6 +202,7 @@ def error_motor(clave):
 
 def registrar(texto):
     try:
+        os.makedirs(os.path.dirname(LOG) or ".", exist_ok=True)
         with open(LOG, "a", encoding="utf-8") as f:
             f.write("%s %s\n" % (time.strftime("%F %T"), texto))
     except OSError:
@@ -460,7 +461,10 @@ def falta_gl(e):
     falta su pieza GL.nvidia. Se instala con el botón «Instalar la pieza
     para Flatpak», que pide la contraseña (--raiz flatpak)."""
     ref = ref_gl(e.get("INSTALADO", ""))
-    if not ref or not activo(e) or not shutil.which("flatpak") or not hay_flathub():
+    # Recién pidió volver al libre (falta reiniciar): no se ofrecen 300 MB.
+    if not ref or not activo(e) or e.get("REINICIO_PENDIENTE") == "desactivar":
+        return False
+    if not shutil.which("flatpak") or not hay_flathub():
         return False
     try:
         return subprocess.run(["flatpak", "info", "--system", ref], capture_output=True, timeout=30,
