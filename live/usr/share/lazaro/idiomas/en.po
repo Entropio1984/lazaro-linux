@@ -1370,7 +1370,6 @@ msgstr "The software store was turned on (before, it only showed what was alread
 msgid "IceWM: liviano y moderno, para 1 GB"
 msgstr "IceWM: light and modern, for 1 GB"
 
-
 msgid "IceWM: la tecla Imprimir Pantalla abre el programa de capturas (se nota al volver a entrar)"
 msgstr "IceWM: the Print Screen key opens the screenshot program (takes effect next time you log in)"
 
@@ -3092,9 +3091,6 @@ msgstr "Driver in use: %s"
 msgid "Borrar el controlador oficial (%s)"
 msgstr "Delete the official driver (%s)"
 
-msgid "El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» y en /var/log/lazaro-nvidia.log."
-msgstr "The computer keeps the free driver. Details are in “Technical details” and in /var/log/lazaro-nvidia.log."
-
 msgid "Listo: el controlador oficial quedó instalado."
 msgstr "Done: the official driver is installed."
 
@@ -3182,8 +3178,20 @@ msgstr "Going back to the free driver…"
 msgid "Borrando los archivos del controlador oficial…"
 msgstr "Deleting the official driver files…"
 
-msgid "No se cambió el controlador en uso. Los detalles están en «Detalles técnicos» y en /var/log/lazaro-nvidia.log."
-msgstr "The driver in use was not changed. Details are in “Technical details” and in /var/log/lazaro-nvidia.log."
-
 msgid "Listo: los juegos y aplicaciones de Flatpak ya usan la tarjeta NVIDIA."
 msgstr "Done: Flatpak games and apps now use the NVIDIA card."
+
+msgid "Flatpak no está instalado: no hace falta la pieza."
+msgstr "Flatpak is not installed: the piece is not needed."
+
+msgid "El controlador oficial no está instalado (o le falta su versión): usa «Reparar» o instálalo de nuevo."
+msgstr "The official driver is not installed (or its version is missing): use “Repair” or install it again."
+
+msgid "Flatpak no tiene Flathub, de donde sale la pieza. Agrégalo con la tienda de aplicaciones o con «Aplicaciones de Flathub» en la Bienvenida."
+msgstr "Flatpak does not have Flathub, where the piece comes from. Add it with the app store or with “Flathub apps” in Welcome."
+
+msgid "No se cambió el controlador en uso. Los detalles están en «Detalles técnicos» y en %s."
+msgstr "The driver in use was not changed. Details are in “Technical details” and in %s."
+
+msgid "El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» y en %s."
+msgstr "The computer keeps the free driver. Details are in “Technical details” and in %s."

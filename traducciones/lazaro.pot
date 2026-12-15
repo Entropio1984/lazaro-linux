@@ -289,7 +289,7 @@ msgstr ""
 msgid "Guardar…"
 msgstr ""
 
-#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico
+#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-nvidia-ventana
 msgid "Revisando el equipo…"
 msgstr ""
 
@@ -2086,6 +2086,18 @@ msgid "No se pudo terminar."
 msgstr ""
 
 #: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Flatpak no está instalado: no hace falta la pieza."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El controlador oficial no está instalado (o le falta su versión): usa «Reparar» o instálalo de nuevo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Flatpak no tiene Flathub, de donde sale la pieza. Agrégalo con la tienda de aplicaciones o con «Aplicaciones de Flathub» en la Bienvenida."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
 msgid "No se pudo instalar la pieza para Flatpak. ¿Hay internet?"
 msgstr ""
 
@@ -2378,14 +2390,6 @@ msgid "No se hizo nada: no se escribió la contraseña."
 msgstr ""
 
 #: live/usr/sbin/lazaro-nvidia-ventana
-msgid "No se cambió el controlador en uso. Los detalles están en «Detalles técnicos» y en /var/log/lazaro-nvidia.log."
-msgstr ""
-
-#: live/usr/sbin/lazaro-nvidia-ventana
-msgid "El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» y en /var/log/lazaro-nvidia.log."
-msgstr ""
-
-#: live/usr/sbin/lazaro-nvidia-ventana
 msgid "Elige el archivo .iso de la Completa"
 msgstr ""
 
@@ -2423,6 +2427,14 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-nvidia-ventana
 msgid "Borrar el controlador oficial (%s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se cambió el controlador en uso. Los detalles están en «Detalles técnicos» y en %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» y en %s."
 msgstr ""
 
 #: live/usr/sbin/lazaro-nvidia-ventana
