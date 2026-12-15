@@ -43,6 +43,8 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin
 echo "$*" >> "$T/mount.log"
 eval "d=\${$#}"
 [ ! -e "$T/mount-falla" ] || { echo "mount: no se pudo" >&2; exit 32; }
+# Un mount que no acepta /proc/self/fd/N (plan B: la ruta).
+case "$*" in */proc/self/fd/*) [ ! -e "$T/mount-sin-fd" ] || { echo "mount: fd no" >&2; exit 32; } ;; esac
 cp -a "$T/iso/." "$d/"
 EOF
 cat > "$B/umount" <<'EOF'
@@ -59,6 +61,7 @@ echo "$*" >> "$T/flatpak.log"
 case "$1" in
 	info) exit 1 ;;
 	install) [ ! -e "$T/flatpak-falla" ] || exit 1 ;;
+	remotes) [ -e "$T/sin-flathub" ] || echo flathub ;;
 esac
 exit 0
 EOF
@@ -101,10 +104,14 @@ usb "$TMP/iso" lazaro.rsa.pub
 mkdir -p "$TMP/sistema/opt/lazaro-nvidia/raiz/etc"
 echo "VERSION=620.73.04" > "$TMP/sistema/opt/lazaro-nvidia/raiz/etc/lazaro-nvidia"
 
+# El registro de verdad no se toca (cómo estaba antes de las pruebas).
+registro_real() { stat -c '%s %Y' /var/log/lazaro-nvidia.log 2>/dev/null || echo no-existe; }
+REGISTRO_ANTES="$(registro_real)"
+
 raiz() { # ARGUMENTOS...
 	rm -f "$TMP/motor.log" "$TMP/mount.log" "$TMP/umount.log" "$TMP/flatpak.log"
 	rc=0
-	LAZARO_NVIDIA_PATH="$B" LAZARO_NVIDIA_MOTOR="$TMP/motor" LAZARO_NVIDIA_CANDADO="$TMP/candado" \
+	LAZARO_NVIDIA_LOG="$TMP/nvidia.log" LAZARO_NVIDIA_PATH="$B" LAZARO_NVIDIA_MOTOR="$TMP/motor" LAZARO_NVIDIA_CANDADO="$TMP/candado" \
 		LAZARO_NVIDIA_CANDADO_APK="$TMP/candado-apk" LAZARO_NVIDIA_MEDIOS="$M" LAZARO_APK_KEYS="$LLAVES" \
 		LAZARO_DESTINO="$TMP/sistema" python3 "$PROG" --raiz "$@" > "$TMP/sal.txt" 2>&1 || rc=$?
 }
@@ -166,6 +173,11 @@ es "un archivo que no es .iso: no" '[ "$rc" = 1 ] && [ ! -e "$TMP/mount.log" ]'
 raiz instalar "$TMP/lazaro-completa.iso"
 rm -f "$TMP/mount-falla"
 es ".iso que no se puede montar: no, y no llama al motor" '[ "$rc" = 1 ] && [ ! -e "$TMP/motor.log" ]'
+: > "$TMP/mount-sin-fd"
+raiz instalar "$TMP/lazaro-completa.iso"
+rm -f "$TMP/mount-sin-fd"
+es ".iso: si mount no acepta el archivo abierto, prueba con la ruta (el mismo archivo)" \
+	'[ "$rc" = 0 ] && [ "$(grep -c . "$TMP/mount.log")" = 2 ] && tail -n 1 "$TMP/mount.log" | grep -q " $TMP/lazaro-completa.iso " && grep -q "^--desde-usb " "$TMP/motor.log"'
 if [ "$(id -u)" != 0 ]; then
 	chmod 000 "$TMP/lazaro-completa.iso"
 	raiz instalar "$TMP/lazaro-completa.iso"
@@ -187,6 +199,19 @@ es "flatpak: instala GL.nvidia sin tocar el motor" '[ "$rc" = 0 ] && grep -q "^i
 raiz flatpak
 rm -f "$TMP/flatpak-falla"
 es "flatpak: sin internet, falla y lo dice" '[ "$rc" != 0 ] && grep -q "¿Hay internet?" "$TMP/sal.txt"'
+: > "$TMP/sin-flathub"
+raiz flatpak
+rm -f "$TMP/sin-flathub"
+es "flatpak: sin Flathub, falla, lo dice y no intenta instalar" '[ "$rc" != 0 ] && grep -q "no tiene Flathub" "$TMP/sal.txt" && ! grep -q "^install" "$TMP/flatpak.log" && ! grep -q "^AVISO=" "$TMP/sal.txt"'
+mv "$TMP/sistema/opt/lazaro-nvidia/raiz/etc/lazaro-nvidia" "$TMP/version-guardada"
+raiz flatpak
+mv "$TMP/version-guardada" "$TMP/sistema/opt/lazaro-nvidia/raiz/etc/lazaro-nvidia"
+es "flatpak: sin el controlador instalado, falla (no dice Listo)" '[ "$rc" != 0 ] && ! grep -q "^#% 100 " "$TMP/sal.txt"'
+mv "$B/flatpak" "$TMP/flatpak-guardado"
+raiz flatpak
+mv "$TMP/flatpak-guardado" "$B/flatpak"
+es "flatpak: sin Flatpak, falla (no dice Listo)" '[ "$rc" != 0 ] && grep -q "Flatpak no está instalado" "$TMP/sal.txt"'
+es "el registro va a LAZARO_NVIDIA_LOG (nada a /var/log)" '[ -s "$TMP/nvidia.log" ] && [ "$(registro_real)" = "$REGISTRO_ANTES" ]'
 es "el aviso sin internet lleva al botón que se ve" 'grep "^AVISO=" "$TMP/sal-sin-red.txt" | grep -q "pulsa «Instalar la pieza para Flatpak»" && ! grep -q "Reparar cuando" "$TMP/sal-sin-red.txt"'
 
 # 5. Dos a la vez no se pisan. El otro suelta el candado recién cuando
@@ -234,6 +259,11 @@ casos.append(("instalado y en el libre: no se instala otra vez, se repara",
 casos.append(("instalado y activo: no se repara", not g["puede_reparar"](dict(inst, ACTIVO_CONFIG="si"))))
 casos.append(("en uso y sin GL.nvidia: se ofrece la pieza para Flatpak",
               g["falta_gl"](dict(inst, CONTROLADOR_ACTIVO="nvidia"))))
+import os
+open(os.path.join(os.environ["T"], "sin-flathub"), "w").close()
+casos.append(("en uso, sin GL.nvidia pero sin Flathub: no se ofrece la pieza",
+              not g["falta_gl"](dict(inst, CONTROLADOR_ACTIVO="nvidia"))))
+os.remove(os.path.join(os.environ["T"], "sin-flathub"))
 casos.append(("sin instalar: no se ofrece la pieza", not g["falta_gl"](dict(base, CONTROLADOR_ACTIVO="nvidia"))))
 casos.append(("instalado pero en el libre: no se ofrece la pieza", not g["falta_gl"](inst)))
 casos.append(("instalado, con GNOME: no se repara", not g["puede_reparar"](dict(inst, ESCRITORIO_COMPATIBLE="no"))))

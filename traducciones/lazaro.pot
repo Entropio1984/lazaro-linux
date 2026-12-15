@@ -289,7 +289,7 @@ msgstr ""
 msgid "Guardar…"
 msgstr ""
 
-#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico
+#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-nvidia-ventana
 msgid "Revisando el equipo…"
 msgstr ""
 
@@ -2083,6 +2083,18 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-usb
 msgid "No se pudo terminar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Flatpak no está instalado: no hace falta la pieza."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El controlador oficial no está instalado (o le falta su versión): usa «Reparar» o instálalo de nuevo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Flatpak no tiene Flathub, de donde sale la pieza. Agrégalo con la tienda de aplicaciones o con «Aplicaciones de Flathub» en la Bienvenida."
 msgstr ""
 
 #: live/usr/sbin/lazaro-nvidia-ventana

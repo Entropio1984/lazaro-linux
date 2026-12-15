@@ -289,6 +289,10 @@ EOT
 cat > "$F/bin/apk" <<'EOT'
 #!/bin/sh
 echo "$*" >> "$FALSOS/apk.log"
+# apk-falla-paq: paquetes que este repositorio no tiene (falla si se piden).
+if [ -f "$FALSOS/apk-falla-paq" ]; then
+	for a in "$@"; do ! grep -qxF -- "$a" "$FALSOS/apk-falla-paq" || exit 1; done
+fi
 exit "$(cat "$FALSOS/apk-rc" 2>/dev/null || echo 0)"
 EOT
 cat > "$F/bin/akms" <<'EOT'
@@ -564,6 +568,23 @@ comprobar "desde-usb: sysroot instalado" [ -x "$dest/opt/lazaro-nvidia/raiz/usr/
 comprobar "desde-usb: activado" grep -qx 'blacklist nouveau' "$dest/etc/modprobe.d/lazaro-nvidia.conf"
 comprobar "desde-usb: queda anotado" grep -q " instalado desde $USB$" "$dest/var/log/lazaro-nvidia.log"
 comprobar "desde-usb: avisa los pasos a la ventana" sh -c 'grep -qx PASO=paquetes "$1" && grep -qx PASO=compilar "$1" && grep -qx PASO=activar "$1"' _ "$TMP/salida"
+# Otro kernel instalado (el Kernel Lázaro junto al LTS) cuyas cabeceras
+# el USB no trae: no frena la instalación, solo avisa.
+mkdir -p "$dest/usr/share/kernel/lazaro"
+echo 7.3.8-0-lazaro > "$dest/usr/share/kernel/lazaro/kernel.release"
+printf 'C:Q3\nP:linux-lazaro\nV:7.3.8-r0\n\n' >> "$dest/lib/apk/db/installed"
+echo "linux-lazaro-dev=7.3.8-r0" > "$F/apk-falla-paq"
+desde_usb
+rm -f "$F/apk-falla-paq"
+comprobar "desde-usb: sin las cabeceras de otro kernel, termina bien" sh -c '[ "$1" = 0 ]' _ "$rc"
+comprobar "desde-usb: las del kernel en uso, obligatorias y aparte" sh -c 'grep -q "build-base linux-lts-dev=6.18.66-r0$" "$1" && grep -q " linux-lazaro-dev=7.3.8-r0$" "$1"' _ "$F/apk.log"
+comprobar "desde-usb: avisa del otro kernel" grep -q "aviso: no se pudieron instalar linux-lazaro-dev" "$TMP/salida"
+echo "linux-lts-dev=6.18.66-r0" > "$F/apk-falla-paq"
+desde_usb
+rm -f "$F/apk-falla-paq"
+comprobar "desde-usb: sin las cabeceras del kernel en uso, falla" sh -c '[ "$1" != 0 ]' _ "$rc"
+rm -rf "$dest/usr/share/kernel/lazaro"
+desde_usb
 
 # --reparar
 reparar() {

@@ -3187,3 +3187,12 @@ msgstr "O driver em uso não foi alterado. Os detalhes estão em «Detalhes téc
 
 msgid "Listo: los juegos y aplicaciones de Flatpak ya usan la tarjeta NVIDIA."
 msgstr "Pronto: os jogos e aplicativos Flatpak já usam a placa NVIDIA."
+
+msgid "Flatpak no está instalado: no hace falta la pieza."
+msgstr "O Flatpak não está instalado: a peça não é necessária."
+
+msgid "El controlador oficial no está instalado (o le falta su versión): usa «Reparar» o instálalo de nuevo."
+msgstr "O driver oficial não está instalado (ou falta a versão dele): use “Reparar” ou instale-o de novo."
+
+msgid "Flatpak no tiene Flathub, de donde sale la pieza. Agrégalo con la tienda de aplicaciones o con «Aplicaciones de Flathub» en la Bienvenida."
+msgstr "O Flatpak não tem o Flathub, de onde vem a peça. Adicione-o pela loja de aplicativos ou com “Aplicativos do Flathub” nas Boas-vindas."

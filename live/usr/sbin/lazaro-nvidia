@@ -275,9 +275,13 @@ quitar_nvml() {
 	done
 }
 
+# SIN_INITRAMFS=1 (interno): quien llama rehace después los de todos los
+# kernels (rehacer_initramfs_todos); así mkinitfs no corre dos veces.
+SIN_INITRAMFS=""
 rehacer_initramfs() {
 	# nouveau tiene que quedar fuera también en el arranque temprano.
 	[ -z "$DESTINO" ] || return 0
+	[ "$SIN_INITRAMFS" != 1 ] || return 0
 	command -v mkinitfs >/dev/null 2>&1 || return 0
 	mkinitfs "$(uname -r)" >/dev/null || echo "aviso: no se pudo rehacer el initramfs" >&2
 }
@@ -729,16 +733,32 @@ version_instalada() { # PAQUETE
 # instalado, y build-base: akms las necesita, ahora y con cada kernel
 # nuevo. Con la versión fija, apk no puede cambiar el kernel por uno más
 # nuevo del repositorio.
+# Las del kernel en uso son obligatorias (el módulo se comprueba con
+# ese); las de los otros kernels instalados (por ejemplo, el Kernel
+# Lázaro junto al LTS) se intentan aparte: sin internet, el USB de la
+# Completa puede no traerlas, y eso no tiene que frenar la instalación.
 cabeceras() { # [REPOSITORIO]
+	c_uso=$(uname -r)
+	c_uso=${c_uso##*-}
 	c_paq="build-base"
+	c_otros=""
 	for c_f in "$DESTINO"/usr/share/kernel/*/kernel.release; do
 		[ -f "$c_f" ] || continue
 		c_sabor=$(basename "$(dirname "$c_f")")
 		c_v=$(version_instalada "linux-$c_sabor")
-		c_paq="$c_paq linux-$c_sabor-dev${c_v:+=$c_v}"
+		if [ "$c_sabor" = "$c_uso" ]; then
+			c_paq="$c_paq linux-$c_sabor-dev${c_v:+=$c_v}"
+		else
+			c_otros="$c_otros linux-$c_sabor-dev${c_v:+=$c_v}"
+		fi
 	done
 	# shellcheck disable=SC2086
-	apk add --no-progress ${1:+--repository "$1"} $c_paq </dev/null
+	apk add --no-progress ${1:+--repository "$1"} $c_paq </dev/null || return 1
+	for c_p in $c_otros; do
+		apk add --no-progress ${1:+--repository "$1"} "$c_p" </dev/null \
+			|| echo "aviso: no se pudieron instalar $c_p (ese kernel queda sin el controlador hasta Reparar con internet)" >&2
+	done
+	return 0
 }
 
 # El kernel en uso tiene que ser el instalado (si se actualizó, primero
@@ -904,7 +924,9 @@ instalar_desde() { # CARPETA TAR RUN
 			|| falla espacio-usuario "no se pudo instalar el controlador $VERSION_470 (sin el .run en el USB hay que descargarlo: hace falta internet)"
 	fi
 	paso activar
+	SIN_INITRAMFS=1
 	activar ""
+	SIN_INITRAMFS=""
 	rehacer_initramfs_todos
 }
 
@@ -917,15 +939,20 @@ reparar() {
 	# vuelve a activar.
 	esc=$(escritorio)
 	[ "${esc%% *}" = si ] || falla escritorio "el controlador oficial solo funciona con XFCE, MATE, LXQt o IceWM (este equipo: ${esc#* })"
-	r_paq=nvidia-open-src
-	[ "$r_v" != "$VERSION_470" ] || r_paq=nvidia-470-src
+	# Por la rama, no por la versión exacta (una 470.x puntual distinta).
+	case "$r_v" in
+		470.*) r_paq=nvidia-470-src ;;
+		*) r_paq=nvidia-open-src ;;
+	esac
 	kernel_al_dia || falla reiniciar "el kernel se actualizó: reinicia el equipo y vuelve a intentarlo"
 	paso paquetes
 	cabeceras || echo "aviso: no se pudieron instalar las cabeceras del kernel (¿hay internet?)" >&2
 	paso compilar
 	compilar_modulo "$r_paq" "$r_v"
 	paso activar
+	SIN_INITRAMFS=1
 	activar ""
+	SIN_INITRAMFS=""
 	rehacer_initramfs_todos
 	anotar "reparado $r_v"
 }
@@ -941,7 +968,9 @@ quitar_todo() {
 	! grep -qF " $RAIZ_NV/" "$PROC/mounts" 2>/dev/null \
 		|| falla montado "el controlador de NVIDIA sigue en uso: reinicia el equipo y vuelve a intentarlo"
 	paso desactivar
+	SIN_INITRAMFS=1
 	desactivar
+	SIN_INITRAMFS=""
 	paso borrar
 	# Primero akms (que no quede registro de módulos que ya no están),
 	# después los paquetes.
