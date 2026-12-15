@@ -1337,6 +1337,24 @@ paso_bienvenida() { # RAIZ
 				"$1/usr/share/applications/lazaro-respaldos.desktop"
 		fi
 	fi
+	# Controlador NVIDIA (botón de la Bienvenida, solo con una NVIDIA, y
+	# menú): ver la tarjeta, instalar el oficial después desde el USB de
+	# la Completa, repararlo o volver al libre. Solo 64 bits. Con el motor
+	# (lazaro-nvidia), sus archivos y lazaro-graficas (la generación de
+	# la tarjeta), aunque aquí no se haya instalado el controlador.
+	if [ "$BITS32" = no ] && [ -x /usr/sbin/lazaro-nvidia-ventana ]; then
+		for nv_p in lazaro-nvidia lazaro-nvidia-ventana lazaro-graficas; do
+			install -Dm755 "/usr/sbin/$nv_p" "$1/usr/local/sbin/$nv_p"
+		done
+		mkdir -p "$1/usr/share/lazaro"
+		rm -rf "$1/usr/share/lazaro/nvidia"
+		cp -a "$DATOS/nvidia" "$1/usr/share/lazaro/nvidia"
+		if [ -f "$DATOS/lazaro-nvidia.desktop" ]; then
+			install -Dm644 "$DATOS/lazaro-nvidia.desktop" "$1/usr/share/applications/lazaro-nvidia.desktop"
+			sed -i 's|^Exec=lazaro-nvidia-ventana|Exec=/usr/local/sbin/lazaro-nvidia-ventana|' \
+				"$1/usr/share/applications/lazaro-nvidia.desktop"
+		fi
+	fi
 	mkdir -p "$1/usr/share/lazaro"
 	rm -rf "$1/usr/share/lazaro/bienvenida"
 	cp -a "$DATOS/bienvenida" "$1/usr/share/lazaro/"

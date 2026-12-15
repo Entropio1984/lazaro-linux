@@ -2881,3 +2881,258 @@ msgstr "Essa pasta não é salva nas cópias."
 
 msgid "Es la papelera o archivos temporales (caché, miniaturas) que los programas vuelven a crear solos."
 msgstr "É a lixeira ou arquivos temporários (cache, miniaturas) que os programas criam de novo sozinhos."
+
+msgid "Instalando la pieza de NVIDIA para las aplicaciones de Flatpak (unos 300 MB)…"
+msgstr "Instalando a peça da NVIDIA para os aplicativos Flatpak (uns 300 MB)…"
+
+msgid "Libre (nouveau)"
+msgstr "Livre (nouveau)"
+
+msgid "Modo seguro (imagen básica, sin aceleración)"
+msgstr "Modo seguro (imagem básica, sem aceleração)"
+
+msgid "Memoria de video: %s MB usados de %s MB · Temperatura: %s °C"
+msgstr "Memória de vídeo: %s MB usados de %s MB · Temperatura: %s °C"
+
+msgid "Eso no es el USB de la Completa de 64 bits (no tiene sus paquetes)."
+msgstr "Isso não é o pendrive da Completa de 64 bits (não tem os pacotes dela)."
+
+msgid "El USB no está firmado con la llave de Lázaro (es de una versión anterior a la 0.3 o no es de Lázaro): no se puede instalar desde él."
+msgstr "O pendrive não está assinado com a chave do Lázaro (é de uma versão anterior à 0.3 ou não é do Lázaro): não dá para instalar a partir dele."
+
+msgid "Este USB no trae el controlador de NVIDIA: hace falta la Completa de 64 bits."
+msgstr "Este pendrive não traz o driver da NVIDIA: é preciso a Completa de 64 bits."
+
+msgid "Elige el archivo .iso de la Completa de 64 bits."
+msgstr "Escolha o arquivo .iso da Completa de 64 bits."
+
+msgid "Oficial de NVIDIA"
+msgstr "Oficial da NVIDIA"
+
+msgid "Instalar controlador NVIDIA"
+msgstr "Instalar driver NVIDIA"
+
+msgid "Elegir archivo ISO…"
+msgstr "Escolher arquivo ISO…"
+
+msgid "Reparar"
+msgstr "Reparar"
+
+msgid "Resolución de pantalla"
+msgstr "Resolução da tela"
+
+msgid "Volver al controlador libre"
+msgstr "Voltar ao driver livre"
+
+msgid "Es un portátil con dos tarjetas (la integrada y la NVIDIA). Lázaro todavía no sabe repartir el trabajo entre las dos con el controlador oficial: queda el libre, que apaga la NVIDIA cuando no se usa y cuida la batería."
+msgstr "É um notebook com duas placas (a integrada e a NVIDIA). O Lázaro ainda não sabe dividir o trabalho entre as duas com o driver oficial: fica o livre, que desliga a NVIDIA quando não é usada e poupa a bateria."
+
+msgid "Para esta tarjeta (GTX 750 a GTX 1080, generaciones Maxwell, Pascal y Volta) el controlador oficial que le toca todavía no funciona con el kernel de Lázaro. Por ahora queda el libre."
+msgstr "Para esta placa (GTX 750 a GTX 1080, gerações Maxwell, Pascal e Volta) o driver oficial dela ainda não funciona com o kernel do Lázaro. Por enquanto fica o livre."
+
+msgid "Esta tarjeta usa el controlador 470, que no funciona con la protección IBT de este procesador (Intel de 11.ª generación o más nuevo). Queda el libre. Quien sepa hacerlo puede agregar ibt=off al arranque del kernel y volver a abrir esta ventana."
+msgstr "Esta placa usa o driver 470, que não funciona com a proteção IBT deste processador (Intel de 11ª geração ou mais novo). Fica o livre. Quem souber pode adicionar ibt=off à inicialização do kernel e abrir esta janela de novo."
+
+msgid "NVIDIA ya no tiene un controlador oficial para tarjetas tan antiguas (GeForce 400 y 500 o anteriores). El libre es la mejor opción para ella."
+msgstr "A NVIDIA não tem mais driver oficial para placas tão antigas (GeForce 400 e 500 ou anteriores). O livre é a melhor opção para ela."
+
+msgid "No se pudo saber de qué generación es esta tarjeta. Por seguridad queda el libre."
+msgstr "Não foi possível saber de que geração é esta placa. Por segurança fica o livre."
+
+msgid "Este equipo tiene varias tarjetas NVIDIA de generaciones distintas: no hay un controlador oficial que sirva para todas a la vez."
+msgstr "Este computador tem várias placas NVIDIA de gerações diferentes: não há um driver oficial que sirva para todas ao mesmo tempo."
+
+msgid "El controlador oficial de NVIDIA solo existe para equipos de 64 bits."
+msgstr "O driver oficial da NVIDIA só existe para computadores de 64 bits."
+
+msgid "No se detectó ninguna tarjeta NVIDIA en este equipo."
+msgstr "Nenhuma placa NVIDIA foi encontrada neste computador."
+
+msgid "Esta tarjeta no tiene un controlador oficial listo en Lázaro."
+msgstr "Esta placa não tem um driver oficial pronto no Lázaro."
+
+msgid "El controlador oficial solo funciona con los escritorios XFCE, MATE, LXQt e IceWM."
+msgstr "O driver oficial só funciona com as áreas de trabalho XFCE, MATE, LXQt e IceWM."
+
+msgid "El USB es de otra versión de Lázaro (otra versión de Alpine) que este equipo. Usa una Completa de la misma versión."
+msgstr "O pendrive é de outra versão do Lázaro (outra versão do Alpine) que este computador. Use uma Completa da mesma versão."
+
+msgid "El USB no trae la versión del controlador que necesita este equipo. Usa una Completa más nueva."
+msgstr "O pendrive não traz a versão do driver de que este computador precisa. Use uma Completa mais nova."
+
+msgid "El controlador del USB está dañado (no coincide con su suma de comprobación). Vuelve a grabar el USB."
+msgstr "O driver do pendrive está danificado (não confere com a soma de verificação). Grave o pendrive de novo."
+
+msgid "Hace falta 1,5 GB libres en el disco. Libera espacio y vuelve a intentarlo."
+msgstr "São necessários 1,5 GB livres no disco. Libere espaço e tente de novo."
+
+msgid "Se actualizó el kernel: reinicia el equipo y vuelve a intentarlo."
+msgstr "O kernel foi atualizado: reinicie o computador e tente de novo."
+
+msgid "No se pudieron instalar las piezas del kernel que hacen falta. Si actualizaste el kernel, conéctate a internet y vuelve a intentarlo."
+msgstr "Não foi possível instalar as peças do kernel necessárias. Se você atualizou o kernel, conecte-se à internet e tente de novo."
+
+msgid "No se pudo instalar el controlador desde el USB."
+msgstr "Não foi possível instalar o driver a partir do pendrive."
+
+msgid "Falta el código del controlador."
+msgstr "Falta o código do driver."
+
+msgid "No se pudo preparar el controlador para tu kernel."
+msgstr "Não foi possível preparar o driver para o seu kernel."
+
+msgid "No hay un controlador oficial instalado."
+msgstr "Não há driver oficial instalado."
+
+msgid "El controlador oficial sigue en uso: reinicia el equipo y vuelve a intentarlo."
+msgstr "O driver oficial ainda está em uso: reinicie o computador e tente de novo."
+
+msgid "No se sabe quién pidió instalar el controlador."
+msgstr "Não se sabe quem pediu para instalar o driver."
+
+msgid "No se pudo instalar la pieza de NVIDIA para las aplicaciones de Flatpak (¿hay internet?). Los juegos de Flatpak dibujarán sin la tarjeta hasta que se instale: vuelve a pulsar Reparar cuando tengas internet."
+msgstr "Não foi possível instalar a peça da NVIDIA para os aplicativos Flatpak (há internet?). Os jogos Flatpak vão desenhar sem a placa até ela ser instalada: clique em Reparar de novo quando tiver internet."
+
+msgid "Abriendo el archivo .iso…"
+msgstr "Abrindo o arquivo .iso…"
+
+msgid "Oficial de NVIDIA %s"
+msgstr "Oficial da NVIDIA %s"
+
+msgid "El controlador oficial está listo: reinicia el equipo para empezar a usarlo."
+msgstr "O driver oficial está pronto: reinicie o computador para começar a usá-lo."
+
+msgid "El arranque seguro (Secure Boot) está encendido: el controlador oficial no cargará. Apágalo en la configuración del equipo (BIOS o UEFI)."
+msgstr "A inicialização segura (Secure Boot) está ligada: o driver oficial não vai carregar. Desligue-a na configuração do computador (BIOS ou UEFI)."
+
+msgid "La tarjeta está en modo seguro. Si la imagen no tiene el tamaño correcto, ajústala con Resolución de pantalla."
+msgstr "A placa está em modo seguro. Se a imagem não tiver o tamanho certo, ajuste-a em Resolução da tela."
+
+msgid "Controlador NVIDIA"
+msgstr "Driver NVIDIA"
+
+msgid "Revisa el estado de tu tarjeta gráfica, instala el controlador oficial o vuelve al libre sin riesgo."
+msgstr "Veja o estado da sua placa de vídeo, instale o driver oficial ou volte ao livre sem risco."
+
+msgid "Detalles técnicos"
+msgstr "Detalhes técnicos"
+
+msgid "El cambio se nota después de reiniciar. Si el escritorio no arrancara, Lázaro vuelve solo al controlador libre."
+msgstr "A mudança vale depois de reiniciar. Se a área de trabalho não abrir, o Lázaro volta sozinho ao driver livre."
+
+msgid "Más tarde"
+msgstr "Mais tarde"
+
+msgid "No se pudo reiniciar desde aquí: reinicia desde el menú del escritorio."
+msgstr "Não foi possível reiniciar daqui: reinicie pelo menu da área de trabalho."
+
+msgid "Imágenes de disco (.iso)"
+msgstr "Imagens de disco (.iso)"
+
+msgid "Tarda varios minutos (prepara el controlador para tu kernel). No apagues el equipo mientras tanto."
+msgstr "Leva vários minutos (prepara o driver para o seu kernel). Não desligue o computador enquanto isso."
+
+msgid "¿Volver al controlador libre (nouveau)?"
+msgstr "Voltar ao driver livre (nouveau)?"
+
+msgid "¿Borrar el controlador oficial de NVIDIA?"
+msgstr "Apagar o driver oficial da NVIDIA?"
+
+msgid "No se pudo abrir %s: %s"
+msgstr "Não foi possível abrir %s: %s"
+
+msgid "No se pudo abrir el archivo .iso: %s"
+msgstr "Não foi possível abrir o arquivo .iso: %s"
+
+msgid "Conecta el USB de la Completa de 64 bits, o elige su archivo .iso."
+msgstr "Conecte o pendrive da Completa de 64 bits ou escolha o arquivo .iso dela."
+
+msgid "Elige un USB conectado o el archivo .iso de la Completa."
+msgstr "Escolha um pendrive conectado ou o arquivo .iso da Completa."
+
+msgid "Lázaro volvió solo al controlador libre (%s) porque: %s. Pulsa Reparar para intentarlo de nuevo."
+msgstr "O Lázaro voltou sozinho ao driver livre (%s) porque: %s. Clique em Reparar para tentar de novo."
+
+msgid "Reinicia el equipo para volver al controlador libre."
+msgstr "Reinicie o computador para voltar ao driver livre."
+
+msgid "El controlador oficial solo funciona con los escritorios XFCE, MATE, LXQt e IceWM (con GNOME, Plasma o Sway queda el libre, que en las tarjetas nuevas también va bien)."
+msgstr "O driver oficial só funciona com as áreas de trabalho XFCE, MATE, LXQt e IceWM (com GNOME, Plasma ou Sway fica o livre, que nas placas novas também vai bem)."
+
+msgid "Borrar también los archivos (%s)"
+msgstr "Apagar também os arquivos (%s)"
+
+msgid "Con el controlador oficial, el escritorio y los juegos y aplicaciones de Flatpak (como Steam) usan la tarjeta NVIDIA. Los programas del sistema (como Firefox o VLC de Alpine) dibujan sin ella."
+msgstr "Com o driver oficial, a área de trabalho e os jogos e aplicativos Flatpak (como o Steam) usam a placa NVIDIA. Os programas do sistema (como Firefox ou VLC do Alpine) desenham sem ela."
+
+msgid "Para borrar los archivos, primero vuelve al controlador libre y reinicia."
+msgstr "Para apagar os arquivos, primeiro volte ao driver livre e reinicie."
+
+msgid "Elige el archivo .iso de la Completa"
+msgstr "Escolha o arquivo .iso da Completa"
+
+msgid "¿Instalar el controlador oficial de NVIDIA?"
+msgstr "Instalar o driver oficial da NVIDIA?"
+
+msgid "Tu tarjeta usa el controlador 470, que es solo para Xorg y ya no recibe arreglos de NVIDIA."
+msgstr "Sua placa usa o driver 470, que é só para Xorg e não recebe mais correções da NVIDIA."
+
+msgid "Se borrarán también los archivos del controlador oficial: para volver a usarlo hará falta otra vez el USB de la Completa."
+msgstr "Os arquivos do driver oficial também serão apagados: para usá-lo de novo será preciso outra vez o pendrive da Completa."
+
+msgid "Los archivos del controlador oficial se quedan: se puede volver a activarlo sin el USB."
+msgstr "Os arquivos do driver oficial ficam: dá para reativá-lo sem o pendrive."
+
+msgid "Espera a que termine: cerrar ahora podría dejar el controlador a medias."
+msgstr "Espere terminar: fechar agora pode deixar o driver pela metade."
+
+msgid "Otra ventana del controlador NVIDIA está trabajando: espera a que termine."
+msgstr "Outra janela do driver NVIDIA está trabalhando: espere terminar."
+
+msgid "Controlador en uso: %s"
+msgstr "Driver em uso: %s"
+
+msgid "Borrar el controlador oficial (%s)"
+msgstr "Apagar o driver oficial (%s)"
+
+msgid "El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» y en /var/log/lazaro-nvidia.log."
+msgstr "O computador continua com o driver livre. Os detalhes estão em «Detalhes técnicos» e em /var/log/lazaro-nvidia.log."
+
+msgid "Listo: el controlador oficial quedó instalado."
+msgstr "Pronto: o driver oficial foi instalado."
+
+msgid "Listo: el controlador oficial quedó reparado."
+msgstr "Pronto: o driver oficial foi reparado."
+
+msgid "Esperando a que termine otra instalación…"
+msgstr "Esperando outra instalação terminar…"
+
+msgid "Se instalará desde %s."
+msgstr "Será instalado a partir de %s."
+
+msgid "Para instalarlo, conecta el USB de la Completa de 64 bits (y pulsa Actualizar) o elige su archivo .iso."
+msgstr "Para instalá-lo, conecte o pendrive da Completa de 64 bits (e clique em Atualizar) ou escolha o arquivo .iso dela."
+
+msgid "Listo: el equipo vuelve al controlador libre."
+msgstr "Pronto: o computador volta ao driver livre."
+
+msgid "Listo: se borró el controlador oficial."
+msgstr "Pronto: o driver oficial foi apagado."
+
+msgid "Se instalará desde el USB de la Completa (%s)."
+msgstr "Será instalado a partir do pendrive da Completa (%s)."
+
+msgid "Tarjeta NVIDIA (%s)"
+msgstr "Placa NVIDIA (%s)"
+
+msgid "Volver al libre"
+msgstr "Voltar ao livre"
+
+msgid "Borrar"
+msgstr "Apagar"
+
+msgid "Mira qué controlador usa tu tarjeta NVIDIA, instala el oficial desde el USB de la Completa o vuelve al libre si algo falla."
+msgstr "Veja qual driver sua placa NVIDIA usa, instale o oficial pelo pendrive da Completa ou volte ao livre se algo falhar."
+
+msgid "La ventana del controlador NVIDIA explica por qué volvió al controlador libre"
+msgstr "A janela do driver NVIDIA explica por que voltou ao driver livre"

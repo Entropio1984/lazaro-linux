@@ -268,5 +268,282 @@ if parches; then echo "FALLO $n parches con Debian testing no falla" >&2; fallos
 n=$((n + 1))
 if LAZARO_DESTINO="$TMP/vacio" sh "$PROG" --parches >/dev/null 2>&1; then echo "ok   $n parches sin sysroot: nada que hacer"; else echo "FALLO $n parches sin sysroot falla" >&2; fallos=$((fallos + 1)); fi
 
+# --- --estado, --motivo, --desde-usb, --reparar y --quitar-todo ------------
+# Con un /sys de mentira (LAZARO_SYS) y programas de mentira en el PATH:
+# lspci, modinfo, apk, akms, mkinitfs, depmod, uname y zstd.
+F="$TMP/falsos"
+mkdir -p "$F/bin"
+cp "$DIR/live/usr/sbin/lazaro-graficas" "$F/bin/lazaro-graficas"
+cat > "$F/bin/lspci" <<'EOT'
+#!/bin/sh
+# lspci -mm -s RANURA
+r="$3"
+[ -f "$FALSOS/lspci-$r" ] && cat "$FALSOS/lspci-$r"
+exit 0
+EOT
+cat > "$F/bin/modinfo" <<'EOT'
+#!/bin/sh
+cat "$FALSOS/modver" 2>/dev/null
+exit 0
+EOT
+cat > "$F/bin/apk" <<'EOT'
+#!/bin/sh
+echo "$*" >> "$FALSOS/apk.log"
+exit "$(cat "$FALSOS/apk-rc" 2>/dev/null || echo 0)"
+EOT
+cat > "$F/bin/akms" <<'EOT'
+#!/bin/sh
+echo "$*" >> "$FALSOS/akms.log"
+[ ! -e "$FALSOS/akms-falla" ] || exit 1
+case "$1" in install) cat "$FALSOS/akms-version" > "$FALSOS/modver" 2>/dev/null ;; esac
+exit 0
+EOT
+cat > "$F/bin/mkinitfs" <<'EOT'
+#!/bin/sh
+echo "$*" >> "$FALSOS/mkinitfs.log"
+EOT
+cat > "$F/bin/depmod" <<'EOT'
+#!/bin/sh
+echo "$*" >> "$FALSOS/depmod.log"
+EOT
+cat > "$F/bin/uname" <<'EOT'
+#!/bin/sh
+case "${1:-}" in -r) echo 6.18.66-0-lts ;; -m) echo x86_64 ;; *) echo Linux ;; esac
+EOT
+cat > "$F/bin/zstd" <<'EOT'
+#!/bin/sh
+# zstd -dc ARCHIVO: los de las pruebas son tar sin comprimir.
+cat "$2"
+EOT
+chmod +x "$F/bin/"*
+export FALSOS="$F"
+PATH_PRUEBA="$F/bin:$PATH"
+
+# Un /sys con tarjetas: tarjeta RANURA VENDOR DEVICE CLASE [CONTROLADOR] [PRINCIPAL]
+nuevo_sys() { rm -rf "$TMP/sys"; mkdir -p "$TMP/sys/bus/pci/devices" "$TMP/sys/class/dmi/id" "$TMP/sys/module" "$TMP/sys/bus/pci/drivers"; }
+tarjeta() {
+	d="$TMP/sys/bus/pci/devices/$1"
+	mkdir -p "$d"
+	echo "$2" > "$d/vendor"; echo "$3" > "$d/device"; echo "$4" > "$d/class"
+	echo "${6:-0}" > "$d/boot_vga"
+	if [ -n "${5:-}" ]; then mkdir -p "$TMP/sys/bus/pci/drivers/$5"; ln -sfn "../../../bus/pci/drivers/$5" "$d/driver"; fi
+}
+estado() { # CLAVE [VARIABLES...]: el valor de CLAVE en --estado
+	clave="$1"; shift
+	env PATH="$PATH_PRUEBA" LAZARO_SYS="$TMP/sys" LAZARO_PROC="$TMP/procx" LAZARO_DESTINO="$dest" \
+		LAZARO_EFI="$TMP/efi" LAZARO_NVIDIA_MEDIOS="$TMP/medios" LAZARO_CMDLINE=/dev/null \
+		XDG_SESSION_TYPE= XDG_CURRENT_DESKTOP= DESKTOP_SESSION= "$@" sh "$PROG" --estado | sed -n "s/^$clave=//p"
+}
+# El sysroot de la versión actual (el de arriba puede ser de otra).
+VA=$(sed -n 's/^VERSION_ACTUAL=//p' "$PROG")
+mkdir -p "$TMP/raiz-va"
+cp -a "$TMP/raiz/." "$TMP/raiz-va/"
+echo "VERSION=$VA" > "$TMP/raiz-va/etc/lazaro-nvidia"
+mkdir -p "$TMP/procx" "$TMP/efi" "$TMP/medios"
+: > "$TMP/procx/mounts"
+rm -rf "$dest"; mkdir -p "$dest/opt" "$dest/etc"
+
+nuevo_sys
+tarjeta 0000:00:02.0 0x8086 0x3e92 0x030000 i915 1
+comprobar "estado sin NVIDIA: generación ninguna" [ "$(estado GENERACION LAZARO_ARCH=x86_64)" = ninguna ]
+comprobar "estado sin NVIDIA: controlador ninguno" [ "$(estado CONTROLADOR_ACTIVO LAZARO_ARCH=x86_64)" = ninguno ]
+comprobar "estado sin NVIDIA: rama ninguno" [ "$(estado RAMA_RECOMENDADA LAZARO_ARCH=x86_64)" = ninguno ]
+
+nuevo_sys
+tarjeta 0000:01:00.0 0x10de 0x2504 0x030000 nouveau 1
+echo '01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GA106 [GeForce RTX 3060 Lite Hash Rate]" -ra1 "" ""' > "$F/lspci-0000:01:00.0"
+comprobar "estado RTX 3060: modelo" [ "$(estado MODELO LAZARO_ARCH=x86_64)" = "GeForce RTX 3060 Lite Hash Rate" ]
+comprobar "estado RTX 3060: PCI" [ "$(estado PCI_ID LAZARO_ARCH=x86_64)" = 10de:2504 ]
+comprobar "estado RTX 3060: generación moderna" [ "$(estado GENERACION LAZARO_ARCH=x86_64)" = moderna ]
+comprobar "estado RTX 3060: con nouveau" [ "$(estado CONTROLADOR_ACTIVO LAZARO_ARCH=x86_64)" = nouveau ]
+comprobar "estado RTX 3060: le toca el oficial (actual, probada)" [ "$(estado RAMA_RECOMENDADA LAZARO_ARCH=x86_64)/$(estado ESTADO_RAMA LAZARO_ARCH=x86_64)" = propietario/actual/probada ]
+comprobar "estado RTX 3060: sin reinicio pendiente" [ -z "$(estado REINICIO_PENDIENTE LAZARO_ARCH=x86_64)" ]
+comprobar "estado 32 bits: solo x86_64" [ "$(estado MOTIVO_RAMA LAZARO_ARCH=x86)" = solo-x86_64 ]
+mkdir -p "$dest/etc/modprobe.d"; echo "blacklist nouveau" > "$dest/etc/modprobe.d/lazaro-nvidia.conf"
+comprobar "estado: activado y todavía con nouveau, falta reiniciar" [ "$(estado REINICIO_PENDIENTE LAZARO_ARCH=x86_64)" = activar ]
+rm -f "$dest/etc/modprobe.d/lazaro-nvidia.conf"
+tarjeta 0000:01:00.0 0x10de 0x2504 0x030000 nvidia 1
+comprobar "estado: NVIDIA cargado" [ "$(estado CONTROLADOR_ACTIVO LAZARO_ARCH=x86_64)" = nvidia ]
+comprobar "estado: desactivado y todavía con NVIDIA, falta reiniciar" [ "$(estado REINICIO_PENDIENTE LAZARO_ARCH=x86_64)" = desactivar ]
+rm -f "$TMP/sys/bus/pci/devices/0000:01:00.0/driver"
+comprobar "estado: NVIDIA sin controlador es el modo seguro" [ "$(estado CONTROLADOR_ACTIVO LAZARO_ARCH=x86_64)" = seguro ]
+
+nuevo_sys
+tarjeta 0000:01:00.0 0x10de 0x0fc8 0x030000 "" 1
+echo '01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GK107 [GeForce GT 740]" "" ""' > "$F/lspci-0000:01:00.0"
+comprobar "estado GT 740: 470 probada" [ "$(estado RAMA_RECOMENDADA LAZARO_ARCH=x86_64 LAZARO_CPUINFO="$CPU_SIN_IBT")/$(estado ESTADO_RAMA LAZARO_ARCH=x86_64 LAZARO_CPUINFO="$CPU_SIN_IBT")" = propietario/470/probada ]
+comprobar "estado GT 740 con IBT: motivo" [ "$(estado MOTIVO_RAMA LAZARO_ARCH=x86_64 LAZARO_CPUINFO="$CPU_CON_IBT")" = 470-cpu-con-ibt ]
+echo '01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GP106 [GeForce GTX 1060 6GB]" "" ""' > "$F/lspci-0000:01:00.0"
+comprobar "estado GTX 1060: 580 sin probar" [ "$(estado RAMA_RECOMENDADA LAZARO_ARCH=x86_64)/$(estado ESTADO_RAMA LAZARO_ARCH=x86_64)" = propietario/580/sin-probar ]
+# Portátil con Intel y NVIDIA: híbrido.
+nuevo_sys
+tarjeta 0000:00:02.0 0x8086 0x3e9b 0x030000 i915 1
+tarjeta 0000:01:00.0 0x10de 0x1f91 0x030200 nouveau 0
+echo 10 > "$TMP/sys/class/dmi/id/chassis_type"
+echo '01:00.0 "3D controller" "NVIDIA Corporation" "TU117M [GeForce GTX 1650 Mobile / Max-Q]" "" ""' > "$F/lspci-0000:01:00.0"
+comprobar "estado portátil Intel + NVIDIA: híbrido" [ "$(estado HIBRIDA LAZARO_ARCH=x86_64)" = si ]
+comprobar "estado portátil híbrido: queda nouveau (optimus)" [ "$(estado MOTIVO_RAMA LAZARO_ARCH=x86_64)" = optimus ]
+
+# Escritorio de la sesión.
+nuevo_sys
+tarjeta 0000:01:00.0 0x10de 0x2504 0x030000 nouveau 1
+echo '01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GA106 [GeForce RTX 3060]" "" ""' > "$F/lspci-0000:01:00.0"
+esc() { echo "$(estado ESCRITORIO_COMPATIBLE "$@") $(estado ESCRITORIO_NOMBRE "$@")"; }
+comprobar "escritorio: XFCE en Xorg sirve" [ "$(esc XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE)" = "si XFCE" ]
+comprobar "escritorio: LXQt sirve" [ "$(esc XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=LXQt)" = "si LXQt" ]
+comprobar "escritorio: MATE sirve" [ "$(esc XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=MATE)" = "si MATE" ]
+comprobar "escritorio: IceWM sin XDG_CURRENT_DESKTOP, por DESKTOP_SESSION" [ "$(esc XDG_SESSION_TYPE=x11 DESKTOP_SESSION=icewm-session)" = "si IceWM" ]
+comprobar "escritorio: XFCE Wayland no" [ "$(estado ESCRITORIO_COMPATIBLE XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=XFCE)" = no ]
+comprobar "escritorio: Plasma (Xorg) no" [ "$(estado ESCRITORIO_COMPATIBLE XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=KDE)" = no ]
+comprobar "escritorio: GNOME no" [ "$(estado ESCRITORIO_COMPATIBLE XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=GNOME)" = no ]
+mkdir -p "$dest/etc/runlevels/default" "$dest/usr/share/xsessions"
+ln -sfn /etc/init.d/gdm "$dest/etc/runlevels/default/gdm"
+comprobar "escritorio: con GDM no, aunque la sesión diga XFCE" [ "$(esc XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE)" = "no gdm" ]
+rm -f "$dest/etc/runlevels/default/gdm"
+: > "$dest/usr/share/xsessions/lxqt.desktop"
+comprobar "escritorio: sin sesión (consola), LXQt instalado sirve" [ "$(esc)" = "si LXQt" ]
+: > "$dest/usr/share/xsessions/plasmax11.desktop"
+comprobar "escritorio: sin sesión, con Plasma instalado no" [ "$(estado ESCRITORIO_COMPATIBLE)" = no ]
+rm -rf "$dest/usr/share/xsessions"
+
+# Secure Boot y el USB de la Completa.
+mkdir -p "$TMP/efi/efivars"
+printf '\007\000\000\000\001' > "$TMP/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+comprobar "Secure Boot encendido" [ "$(estado SECURE_BOOT)" = si ]
+printf '\007\000\000\000\000' > "$TMP/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c"
+comprobar "Secure Boot apagado" [ "$(estado SECURE_BOOT)" = no ]
+comprobar "sin USB de la Completa" [ -z "$(estado USB_COMPLETA)" ]
+USB="$TMP/medios/persona/LAZARO"
+mkdir -p "$USB/nvidia" "$USB/apks/x86_64"
+: > "$USB/nvidia/lazaro-nvidia-raiz-$VA.tar.zst"
+comprobar "encuentra el USB de la Completa" [ "$(estado USB_COMPLETA)" = "$USB" ]
+
+# --motivo: solo si la vuelta atrás es lo último y NVIDIA no está cargado.
+REG="$dest/var/log/lazaro-nvidia.log"
+mkdir -p "${REG%/*}"
+motivo() { env PATH="$PATH_PRUEBA" LAZARO_SYS="$TMP/sys" LAZARO_DESTINO="$dest" sh "$PROG" --motivo; }
+printf '2026-12-10 10:00:00 activado %s\n2026-12-15 08:01:02 vuelta atrás: el módulo de NVIDIA no cargó\nVuelve nouveau en el próximo arranque.\n' "$VA" > "$REG"
+comprobar "motivo: la última vuelta atrás, con su fecha" [ "$(motivo)" = "$(printf '2026-12-15 08:01:02\tel módulo de NVIDIA no cargó')" ]
+comprobar "estado: trae el motivo" [ "$(estado ULTIMA_VUELTA_ATRAS)" = "el módulo de NVIDIA no cargó" ]
+# Lo que hace lazaro-nvidia.initd al volver: --desactivar con AUTO=1.
+mkdir -p "$dest/etc/modprobe.d"
+LAZARO_NVIDIA_AUTO=1 LAZARO_DESTINO="$dest" sh "$PROG" --desactivar >/dev/null
+comprobar "motivo: la desactivación automática no lo tapa" [ -n "$(motivo)" ]
+comprobar "el servicio de arranque desactiva con AUTO=1" grep -q 'LAZARO_NVIDIA_AUTO=1 "$p" --desactivar' "$DIR/live/usr/share/lazaro/nvidia/lazaro-nvidia.initd"
+mkdir -p "$TMP/sys/module/nvidia"
+comprobar "motivo: con NVIDIA cargado, nada" [ -z "$(motivo)" ]
+rmdir "$TMP/sys/module/nvidia"
+LAZARO_DESTINO="$dest" sh "$PROG" --desactivar >/dev/null
+comprobar "motivo: después de desactivar a mano, nada" [ -z "$(motivo)" ]
+comprobar "desactivar a mano queda anotado" grep -q ' desactivado$' "$REG"
+
+# --activar anota y empieza con la cuenta de intentos en cero.
+mkdir -p "$dest/var/lib/lazaro-nvidia"
+echo 1 > "$dest/var/lib/lazaro-nvidia/intentos-xorg"
+mkdir -p "$dest/opt/lazaro-nvidia"
+[ -d "$dest/opt/lazaro-nvidia/raiz" ] || cp -a "$TMP/raiz-va" "$dest/opt/lazaro-nvidia/raiz"
+LAZARO_DESTINO="$dest" sh "$PROG" --activar >/dev/null
+comprobar "activar: borra la cuenta de intentos del Xorg" [ ! -e "$dest/var/lib/lazaro-nvidia/intentos-xorg" ]
+comprobar "activar: queda anotado" sh -c 'tail -n 1 "$1" | grep -q " activado $2$"' _ "$REG" "$VA"
+LAZARO_DESTINO="$dest" sh "$PROG" --desactivar >/dev/null
+
+# --desde-usb en un sistema de mentira.
+rm -rf "$dest"
+mkdir -p "$dest/opt" "$dest/etc" "$dest/lib/apk/db" "$dest/usr/share/kernel/lts" "$dest/lib/modules/6.18.66-0-lts" "$dest/usr/src/nvidia-open-$VA"
+echo 3.25.1 > "$dest/etc/alpine-release"
+echo 6.18.66-0-lts > "$dest/usr/share/kernel/lts/kernel.release"
+: > "$dest/lib/modules/6.18.66-0-lts/modules.dep"
+printf 'C:Q1\nP:linux-lts\nV:6.18.66-r0\n\nC:Q2\nP:nvidia-open-src\nV:%s-r0\n\n' "$VA" > "$dest/lib/apk/db/installed"
+: > "$dest/usr/src/nvidia-open-$VA/AKMBUILD"
+echo 3.25.0 > "$USB/.alpine-release"
+tar -C "$TMP/raiz-va" -cf "$USB/nvidia/lazaro-nvidia-raiz-$VA.tar.zst" .
+echo "$VA" > "$F/akms-version"
+desde_usb() { # [VARIABLES...]
+	rm -f "$F/modver" "$F/apk.log" "$F/akms.log"
+	rc=0
+	env PATH="$PATH_PRUEBA" LAZARO_SYS="$TMP/sys" LAZARO_PROC="$TMP/procx" LAZARO_DESTINO="$dest" \
+		LAZARO_CMDLINE=/dev/null LAZARO_CPUINFO="$CPU_SIN_IBT" LAZARO_ARCH=x86_64 LAZARO_NVIDIA_MINIMO=1 \
+		XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE DESKTOP_SESSION= "$@" sh "$PROG" --desde-usb "$USB" > "$TMP/salida" 2>&1 || rc=$?
+}
+sin_cambios() { [ ! -e "$dest/etc/modprobe.d/lazaro-nvidia.conf" ] && [ ! -e "$dest/opt/lazaro-nvidia/raiz" ] && [ ! -s "$F/apk.log" ]; }
+echo 3.24.2 > "$USB/.alpine-release"
+desde_usb
+comprobar "desde-usb: otra rama de Alpine, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=alpine "$2"' _ "$rc" "$TMP/salida"
+comprobar "desde-usb: otra rama de Alpine, sin cambios" sin_cambios
+echo 3.25.0 > "$USB/.alpine-release"
+desde_usb XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=GNOME
+comprobar "desde-usb: escritorio no compatible, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=escritorio "$2"' _ "$rc" "$TMP/salida"
+echo '01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GP106 [GeForce GTX 1060]" "" ""' > "$F/lspci-0000:01:00.0"
+desde_usb
+comprobar "desde-usb: GTX 1060 (sin rama lista), no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=rama "$2"' _ "$rc" "$TMP/salida"
+echo '01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GA106 [GeForce RTX 3060]" "" ""' > "$F/lspci-0000:01:00.0"
+desde_usb LAZARO_NVIDIA_MINIMO=999999999999
+comprobar "desde-usb: sin espacio, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=espacio "$2"' _ "$rc" "$TMP/salida"
+echo 6.18.70-0-lts > "$dest/usr/share/kernel/lts/kernel.release"
+desde_usb
+comprobar "desde-usb: kernel actualizado sin reiniciar, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=reiniciar "$2"' _ "$rc" "$TMP/salida"
+echo 6.18.66-0-lts > "$dest/usr/share/kernel/lts/kernel.release"
+echo "0000000000000000000000000000000000000000000000000000000000000000  lazaro-nvidia-raiz-$VA.tar.zst" > "$USB/nvidia/lazaro-nvidia-raiz-$VA.tar.zst.sha256"
+desde_usb
+comprobar "desde-usb: sysroot que no coincide con su .sha256, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=suma "$2"' _ "$rc" "$TMP/salida"
+comprobar "desde-usb: sysroot dañado, sin cambios" sin_cambios
+(cd "$USB/nvidia" && sha256sum "lazaro-nvidia-raiz-$VA.tar.zst" > "lazaro-nvidia-raiz-$VA.tar.zst.sha256")
+: > "$F/akms-falla"
+desde_usb
+rm -f "$F/akms-falla"
+comprobar "desde-usb: si no compila, falla" sh -c '[ "$1" != 0 ] && grep -qx ERROR=compilar "$2"' _ "$rc" "$TMP/salida"
+comprobar "desde-usb: si no compila, queda nouveau" [ ! -e "$dest/etc/modprobe.d/lazaro-nvidia.conf" ]
+comprobar "desde-usb: si no compila, queda anotado" grep -q ' falló la instalación$' "$dest/var/log/lazaro-nvidia.log"
+desde_usb
+comprobar "desde-usb: termina bien" sh -c '[ "$1" = 0 ]' _ "$rc"
+[ "$rc" = 0 ] || cat "$TMP/salida" >&2
+comprobar "desde-usb: cabeceras de la versión exacta del kernel" grep -q "build-base linux-lts-dev=6.18.66-r0" "$F/apk.log"
+comprobar "desde-usb: el módulo desde el USB" grep -q -- "--repository $USB/apks nvidia-open-src~$VA zstd" "$F/apk.log"
+comprobar "desde-usb: sysroot instalado" [ -x "$dest/opt/lazaro-nvidia/raiz/usr/bin/Xorg" ]
+comprobar "desde-usb: activado" grep -qx 'blacklist nouveau' "$dest/etc/modprobe.d/lazaro-nvidia.conf"
+comprobar "desde-usb: queda anotado" grep -q " instalado desde $USB$" "$dest/var/log/lazaro-nvidia.log"
+comprobar "desde-usb: avisa los pasos a la ventana" sh -c 'grep -qx PASO=paquetes "$1" && grep -qx PASO=compilar "$1" && grep -qx PASO=activar "$1"' _ "$TMP/salida"
+
+# --reparar
+reparar() {
+	rm -f "$F/modver" "$F/apk.log" "$F/akms.log"
+	rc=0
+	env PATH="$PATH_PRUEBA" LAZARO_SYS="$TMP/sys" LAZARO_PROC="$TMP/procx" LAZARO_DESTINO="$dest" "$@" \
+		sh "$PROG" --reparar > "$TMP/salida" 2>&1 || rc=$?
+}
+reparar
+comprobar "reparar: termina bien" [ "$rc" = 0 ]
+[ "$rc" = 0 ] || cat "$TMP/salida" >&2
+comprobar "reparar: vuelve a compilar con akms" grep -q "^install -k all -r $dest/usr/src/nvidia-open-$VA$" "$F/akms.log"
+comprobar "reparar: queda anotado" grep -q " reparado $VA$" "$dest/var/log/lazaro-nvidia.log"
+: > "$F/akms-falla"
+reparar
+rm -f "$F/akms-falla"
+comprobar "reparar: si no compila, falla" sh -c '[ "$1" != 0 ] && grep -qx ERROR=compilar "$2"' _ "$rc" "$TMP/salida"
+
+# --quitar-todo
+mkdir -p "$dest/lib/modules/6.18.66-0-lts/extra/nvidia" "$dest/etc/init.d"
+: > "$dest/lib/modules/6.18.66-0-lts/extra/nvidia/nvidia.ko"
+quitar() {
+	rm -f "$F/apk.log" "$F/akms.log"
+	rc=0
+	env PATH="$PATH_PRUEBA" LAZARO_SYS="$TMP/sys" LAZARO_PROC="$TMP/procx" LAZARO_DESTINO="$dest" "$@" \
+		sh "$PROG" --quitar-todo > "$TMP/salida" 2>&1 || rc=$?
+}
+LAZARO_DESTINO="$dest" sh "$PROG" --activar >/dev/null
+echo "x $dest/opt/lazaro-nvidia/raiz/dev devtmpfs rw 0 0" > "$TMP/procx/mounts"
+quitar
+comprobar "quitar-todo: con el sysroot montado, no borra" sh -c '[ "$1" != 0 ] && grep -qx ERROR=montado "$2" && [ -x "$3/opt/lazaro-nvidia/raiz/usr/bin/Xorg" ]' _ "$rc" "$TMP/salida" "$dest"
+: > "$TMP/procx/mounts"
+quitar
+comprobar "quitar-todo: termina bien" [ "$rc" = 0 ]
+comprobar "quitar-todo: sin sysroot" [ ! -e "$dest/opt/lazaro-nvidia" ]
+comprobar "quitar-todo: sin el módulo que compiló el instalador" [ ! -e "$dest/lib/modules/6.18.66-0-lts/extra/nvidia" ]
+comprobar "quitar-todo: sin servicios ni regla de udev" sh -c '[ ! -e "$1/etc/init.d/lazaro-nvidia" ] && [ ! -e "$1/etc/init.d/nvidia-persistenced" ] && [ ! -e "$1/etc/udev/rules.d/60-lazaro-nvidia.rules" ] && [ ! -e "$1/usr/libexec/lazaro/nvidia-raiz" ]' _ "$dest"
+comprobar "quitar-todo: nouveau vuelve" [ ! -e "$dest/etc/modprobe.d/lazaro-nvidia.conf" ]
+comprobar "quitar-todo: akms antes que apk" sh -c 'grep -q "^uninstall -k all nvidia-open/all$" "$1"' _ "$F/akms.log"
+comprobar "quitar-todo: quita los paquetes instalados" grep -qx "del --no-progress nvidia-open-src" "$F/apk.log"
+comprobar "quitar-todo: queda anotado" sh -c 'tail -n 1 "$1" | grep -q " quitado$"' _ "$dest/var/log/lazaro-nvidia.log"
+
 echo
 if [ "$fallos" -eq 0 ]; then echo "Todo bien ($n casos)."; else echo "$fallos de $n casos fallaron." >&2; exit 1; fi

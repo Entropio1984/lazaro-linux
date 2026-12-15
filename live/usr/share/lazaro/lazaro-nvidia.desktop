@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Controlador NVIDIA
+Name[en]=NVIDIA driver
+Name[pt_BR]=Driver NVIDIA
+GenericName=Controlador de la tarjeta gráfica NVIDIA
+GenericName[en]=NVIDIA graphics card driver
+GenericName[pt_BR]=Driver da placa de vídeo NVIDIA
+Comment=Revisa el estado de tu tarjeta NVIDIA, instala el controlador oficial o vuelve al libre sin riesgo
+Comment[en]=Check your NVIDIA card, install the official driver or go back to the free one safely
+Comment[pt_BR]=Veja o estado da sua placa NVIDIA, instale o driver oficial ou volte ao livre sem riscos
+Exec=lazaro-nvidia-ventana
+Icon=video-display
+Terminal=false
+Categories=System;Settings;HardwareSettings;
+Keywords=nvidia;controlador;driver;tarjeta;gráfica;video;nouveau;geforce;
+Keywords[en]=nvidia;driver;graphics;card;video;nouveau;geforce;
+Keywords[pt_BR]=nvidia;driver;placa;vídeo;gráfica;nouveau;geforce;

@@ -27,6 +27,9 @@ Claves:
   Requiere     Programas que deben existir para que el botón se muestre.
                Separados por espacios hacen falta todos; con | basta uno
                (por ejemplo: gnome-software|plasma-discover).
+  Condicion    Lo que tiene que tener el equipo para que el botón se vea.
+               Hoy solo: nvidia (una tarjeta NVIDIA en un equipo de 64
+               bits).
   Donde        instalado, live o ambos (por defecto): si el botón se ve en
                el sistema instalado, en la sesión de prueba o en los dos.
   Mostrar      ventana: en vez de abrir un programa, muestra en una ventana

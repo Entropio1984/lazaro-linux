@@ -546,6 +546,41 @@ equipo con las herramientas de Alpine.
   escritorio aparece igual. Queda escrito en `/var/log/lazaro-nvidia.log`.
 - **Con cada kernel nuevo:** akms vuelve a compilar el módulo solo.
 
+#### Después de instalar: la ventana Controlador NVIDIA
+
+En los equipos de 64 bits con tarjeta NVIDIA, la Bienvenida (*Tu equipo*)
+y el menú de aplicaciones traen **Controlador NVIDIA**. Muestra la
+tarjeta, qué controlador usa y, si no puede usar el oficial, por qué (un
+portátil con dos tarjetas, una Maxwell o Pascal, un escritorio Wayland...).
+
+<img src="docs/imagenes/nvidia.png" alt="Ventana Controlador NVIDIA: GeForce RTX 3060 con el controlador libre, lista para instalar el oficial desde el USB de la Completa" width="480">
+
+- **Instalar:** si instalaste sin el controlador oficial (desde la Ligera,
+  o con Plasma y después cambiaste a XFCE), conecta el **USB de la
+  Completa de 64 bits** (o elige su archivo `.iso` con **Elegir archivo
+  ISO…**) y pulsa **Instalar controlador NVIDIA**. Tarda unos minutos
+  (compila el módulo para tu kernel) y no necesita internet: el sysroot
+  de 520 MB solo viene en la Completa. Antes revisa que el USB sea de la
+  misma versión de Lázaro, que esté firmado con la llave de Lázaro y no
+  esté dañado, y que haya 1,5 GB libres. Si hay internet, instala además
+  la pieza de NVIDIA para los juegos de Flatpak.
+- **Si volvió solo al libre:** dice cuándo y por qué (por ejemplo, "el
+  módulo de NVIDIA no cargó") y ofrece **Reparar**, que vuelve a compilar
+  el módulo y lo activa.
+
+<img src="docs/imagenes/nvidia-vuelta.png" alt="La misma ventana cuando Lázaro volvió solo al controlador libre: el motivo, el botón Reparar y Borrar el controlador oficial" width="480">
+
+- **Volver al controlador libre:** desactiva el oficial sin borrarlo (se
+  puede volver a activar sin el USB). Marcando **Borrar también los
+  archivos**, o con el botón **Borrar el controlador oficial** cuando ya
+  no está en uso, quita todo y libera unos 520 MB.
+- En el modo seguro, ofrece **Resolución de pantalla**.
+
+Todo pide la contraseña y queda escrito en `/var/log/lazaro-nvidia.log`.
+Con la terminal: `lazaro-nvidia --estado` muestra lo mismo que la
+ventana; `doas lazaro-nvidia --desde-usb /media/<usuario>/<USB>`,
+`--reparar` y `--quitar-todo` hacen lo de los botones.
+
 #### Qué programas aprovechan la tarjeta
 
 - **Todo el escritorio:** imagen, resolución, varios monitores y el
@@ -667,7 +702,7 @@ Al iniciar sesión (también en la sesión de prueba) se abre la **Bienvenida**,
 todo lo que trae Lázaro: instalar (en la sesión de prueba), actualizar,
 controladores, tienda de aplicaciones, aplicaciones de Flathub, nubes
 (Google Drive, OneDrive y Dropbox), revisión del hardware, Liberar
-espacio, Cuentas de usuario, Memorias USB, Copias de seguridad, Afinador, Kernel Lázaro, Diagnóstico y cómo pedir ayuda. Toma los colores,
+espacio, Cuentas de usuario, Memorias USB, Copias de seguridad, Controlador NVIDIA (solo con tarjeta NVIDIA), Afinador, Kernel Lázaro, Diagnóstico y cómo pedir ayuda. Toma los colores,
 letras e iconos del escritorio que hayas elegido. Si no quieres verla en
 cada inicio, desmarca la casilla "Mostrar esta ventana al iniciar sesión";
 siempre queda en el menú como **Bienvenida**. La página de **Inicio** deja a mano

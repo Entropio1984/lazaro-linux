@@ -24,6 +24,32 @@
 #        DEBIAN-security y DEBIAN-updates, sin cambiar de versión). Lo
 #        llama "Actualizar el sistema" (lazaro-actualizar-raiz). Sin
 #        sysroot no hace nada.
+#   lazaro-nvidia --desde-usb CARPETA           (como root)
+#        instala y activa el controlador después de instalar Lázaro,
+#        desde el USB de la Completa de 64 bits (CARPETA: donde está
+#        montado, con apks/ y nvidia/). La ventana "Controlador NVIDIA"
+#        (lazaro-nvidia-ventana) lo usa también con un archivo .iso, que
+#        ella misma monta. Si algo falla, vuelve a nouveau.
+#   lazaro-nvidia --reparar                     (como root)
+#        vuelve a compilar el módulo (akms) para los kernels instalados,
+#        con sus cabeceras, y lo activa otra vez: para cuando un kernel
+#        nuevo dejó el equipo en nouveau.
+#   lazaro-nvidia --quitar-todo                 (como root)
+#        vuelve a nouveau y borra el sysroot, los módulos compilados, los
+#        paquetes del módulo y los servicios de NVIDIA.
+#   lazaro-nvidia --estado
+#        el estado de la tarjeta y del controlador, una línea CLAVE=valor
+#        por dato (el valor llega hasta el final de la línea: no es para
+#        eval). Como cualquier persona, sin contraseña.
+#   lazaro-nvidia --motivo
+#        "FECHA<tab>MOTIVO" de la última vuelta atrás automática a nouveau
+#        (lazaro-nvidia.initd), si es lo último que pasó y NVIDIA no está
+#        cargado; si no, nada.
+#
+# Lo que pasa queda en /var/log/lazaro-nvidia.log (activado, desactivado,
+# reparado, quitado, vuelta atrás). Cuando lazaro-nvidia.initd vuelve
+# solo a nouveau llama a --desactivar con LAZARO_NVIDIA_AUTO=1: así esa
+# desactivación no se anota encima del motivo.
 #
 # Uso:
 #   lazaro-nvidia --rama                 la tarjeta de este equipo
@@ -150,18 +176,6 @@ decidir() { # GENERACIONES OPTIMUS
 	EOF2
 }
 
-de_este_equipo() {
-	command -v lazaro-graficas >/dev/null 2>&1 \
-		|| die "falta lazaro-graficas (solo está en la sesión live): pasa la generación, por ejemplo: lazaro-nvidia --rama moderna"
-	tmp="$(mktemp)"
-	LAZARO_GRAFICAS="$tmp" lazaro-graficas --sin-cargar >/dev/null 2>&1 || true
-	GENERACION="" GENERACIONES="" OPTIMUS=""
-	# shellcheck disable=SC1090
-	. "$tmp"
-	rm -f "$tmp"
-	decidir "${GENERACIONES:-${GENERACION:-ninguna}}" "${OPTIMUS:-no}"
-}
-
 # --- Activar y desactivar --------------------------------------------------
 
 # Archivos de live/usr/share/lazaro/nvidia: junto a este programa, tanto en
@@ -175,6 +189,28 @@ SDDM_NV="$DESTINO/etc/sddm.conf.d/60-lazaro-nvidia.conf"
 NVML_DIR="$DESTINO/usr/local/lib"
 
 die() { echo "lazaro-nvidia: $*" >&2; exit 1; }
+
+# Para la ventana: "PASO=clave" (qué está haciendo) y "ERROR=clave" (por
+# qué no se pudo, antes del mensaje en castellano), que ella traduce.
+paso() { echo "PASO=$1"; }
+falla() { # CLAVE MENSAJE
+	echo "ERROR=$1"
+	shift
+	die "$*"
+}
+
+SYS="${LAZARO_SYS:-/sys}"
+PROC="${LAZARO_PROC:-/proc}"
+REGISTRO="${LAZARO_NVIDIA_LOG:-$DESTINO/var/log/lazaro-nvidia.log}"
+# La cuenta de arranques en los que el Xorg de NVIDIA no avisó
+# (lazaro-nvidia.initd).
+INTENTOS="$DESTINO/var/lib/lazaro-nvidia/intentos-xorg"
+
+# Mismo formato que anotar() de lazaro-nvidia.initd.
+anotar() {
+	mkdir -p "${REGISTRO%/*}" 2>/dev/null || true
+	echo "$(date '+%F %T') $*" >> "$REGISTRO" 2>/dev/null || true
+}
 
 # Versión del módulo instalado para el kernel en uso (vacía si no hay).
 version_modulo() {
@@ -229,26 +265,49 @@ rehacer_initramfs() {
 	mkinitfs "$(uname -r)" >/dev/null || echo "aviso: no se pudo rehacer el initramfs" >&2
 }
 
+# Los kernels instalados (las carpetas de /lib/modules con módulos; las
+# que dejó un kernel ya quitado no tienen modules.dep).
+kernels_instalados() {
+	for k in "$DESTINO"/lib/modules/*; do
+		[ -f "$k/modules.dep" ] && echo "${k##*/}"
+	done
+}
+
+# El initramfs de todos los kernels, no solo del que está en uso: si se
+# actualizó el kernel sin reiniciar, el que arranca la próxima vez es el
+# nuevo.
+rehacer_initramfs_todos() {
+	[ -z "$DESTINO" ] || return 0
+	command -v mkinitfs >/dev/null 2>&1 || return 0
+	for k in $(kernels_instalados); do
+		mkinitfs "$k" >/dev/null || echo "aviso: no se pudo rehacer el initramfs de $k" >&2
+	done
+}
+
+# Descomprime el sysroot de nvidia/construir-raiz.sh en $RAIZ_NV (el que
+# hubiera se reemplaza).
+instalar_raiz() { # SYSROOT.tar.zst
+	[ -r "$1" ] || die "no se puede leer $1"
+	command -v zstd >/dev/null 2>&1 || die "falta zstd (apk add zstd)"
+	echo "Instalando el sysroot en $RAIZ_NV..."
+	rm -rf "$RAIZ_NV.nuevo"
+	mkdir -p "$RAIZ_NV.nuevo"
+	zstd -dc "$1" | tar -xpf - -C "$RAIZ_NV.nuevo" || { rm -rf "$RAIZ_NV.nuevo"; die "no se pudo descomprimir $1"; }
+	if [ -d "$RAIZ_NV" ]; then
+		LAZARO_NVIDIA_RAIZ="$RAIZ_NV" "$DATOS/nvidia-raiz" desmontar 2>/dev/null || true
+		# rm -rf con /dev, /run o /tmp/.X11-unix todavía montados dentro
+		# borraría los del sistema.
+		! grep -qF " $RAIZ_NV/" "${LAZARO_PROC:-/proc}/mounts" 2>/dev/null \
+			|| { rm -rf "$RAIZ_NV.nuevo"; die "siguen montadas carpetas dentro de $RAIZ_NV (cierra la pantalla de inicio y nvidia-persistenced, o reinicia, y vuelve a intentarlo)"; }
+		rm -rf "$RAIZ_NV"
+	fi
+	mv "$RAIZ_NV.nuevo" "$RAIZ_NV"
+}
+
 activar() {
 	[ -n "$DESTINO" ] || [ "$(id -u)" -eq 0 ] || die "hay que ejecutarlo como root"
 	[ -x "$DATOS/nvidia-raiz" ] || die "no están los archivos de $DATOS"
-	if [ -n "${1:-}" ]; then
-		[ -r "$1" ] || die "no se puede leer $1"
-		command -v zstd >/dev/null 2>&1 || die "falta zstd (apk add zstd)"
-		echo "Instalando el sysroot en $RAIZ_NV..."
-		rm -rf "$RAIZ_NV.nuevo"
-		mkdir -p "$RAIZ_NV.nuevo"
-		zstd -dc "$1" | tar -xpf - -C "$RAIZ_NV.nuevo" || { rm -rf "$RAIZ_NV.nuevo"; die "no se pudo descomprimir $1"; }
-		if [ -d "$RAIZ_NV" ]; then
-			LAZARO_NVIDIA_RAIZ="$RAIZ_NV" "$DATOS/nvidia-raiz" desmontar 2>/dev/null || true
-			# rm -rf con /dev, /run o /tmp/.X11-unix todavía montados dentro
-			# borraría los del sistema.
-			! grep -qF " $RAIZ_NV/" "${LAZARO_PROC:-/proc}/mounts" 2>/dev/null \
-				|| { rm -rf "$RAIZ_NV.nuevo"; die "siguen montadas carpetas dentro de $RAIZ_NV (cierra la pantalla de inicio y nvidia-persistenced, o reinicia, y vuelve a intentarlo)"; }
-			rm -rf "$RAIZ_NV"
-		fi
-		mv "$RAIZ_NV.nuevo" "$RAIZ_NV"
-	fi
+	[ -z "${1:-}" ] || instalar_raiz "$1"
 	[ -x "$RAIZ_NV/usr/bin/Xorg" ] || die "no hay sysroot en $RAIZ_NV: pasa el archivo .tar.zst"
 	v_raiz=$(sed -n 's/^VERSION=//p' "$RAIZ_NV/etc/lazaro-nvidia" 2>/dev/null)
 	if [ -z "$DESTINO" ]; then
@@ -282,6 +341,10 @@ activar() {
 		ln -sf "/etc/init.d/$s" "$DESTINO/etc/runlevels/default/$s"
 	done
 	rehacer_initramfs
+	# Las vueltas atrás de antes no cuentan contra esta activación: el
+	# vigía de lazaro-nvidia.initd empieza con sus dos arranques de margen.
+	rm -f "$INTENTOS" "$INTENTOS.vigia"
+	anotar "activado $v_raiz"
 	echo "NVIDIA $v_raiz activado. Reinicia para usarlo; si no arranca el escritorio, lazaro-nvidia --desactivar vuelve a nouveau."
 }
 
@@ -294,6 +357,9 @@ desactivar() {
 	rm -f "$LIGHTDM_NV" "${LIGHTDM_NV%/*}/50-lazaro-nvidia.conf" "$SDDM_NV" "$MODPROBE_NV"
 	quitar_nvml
 	rehacer_initramfs
+	# Cuando vuelve solo (lazaro-nvidia.initd ya anotó "vuelta atrás: …"),
+	# no se anota: taparía el motivo que muestra la ventana.
+	[ "${LAZARO_NVIDIA_AUTO:-}" = 1 ] || anotar "desactivado"
 	echo "Vuelve nouveau en el próximo arranque. El sysroot ($RAIZ_NV) y el módulo siguen instalados."
 }
 
@@ -427,6 +493,396 @@ usuario_persistenced() {
 	grep -q '^nvidia-persistenced:' "$RAIZ_NV/etc/passwd" 2>/dev/null
 }
 
+# --- Estado, para la ventana "Controlador NVIDIA" --------------------------
+
+# La generación y los chips de las NVIDIA, de lazaro-graficas (como en la
+# sesión live). Sin lazaro-graficas: GENERACION vacía.
+leer_graficas() {
+	GENERACION="" GENERACIONES="" CHIPS="" OPTIMUS=""
+	command -v lazaro-graficas >/dev/null 2>&1 || return 0
+	tmp="$(mktemp)"
+	LAZARO_GRAFICAS="$tmp" lazaro-graficas --sin-cargar >/dev/null 2>&1 || true
+	# shellcheck disable=SC1090
+	. "$tmp"
+	rm -f "$tmp"
+}
+
+de_este_equipo() {
+	command -v lazaro-graficas >/dev/null 2>&1 \
+		|| die "falta lazaro-graficas: pasa la generación, por ejemplo: lazaro-nvidia --rama moderna"
+	leer_graficas
+	decidir "${GENERACIONES:-${GENERACION:-ninguna}}" "${OPTIMUS:-no}"
+}
+
+# Nombre de la tarjeta en la ranura $1: el de lspci ("GA106 [GeForce RTX
+# 3060]" → "GeForce RTX 3060") o, con el controlador de NVIDIA cargado,
+# el que da él.
+modelo_de() {
+	md_m=""
+	if command -v lspci >/dev/null 2>&1; then
+		md_m=$(lspci -mm -s "$1" 2>/dev/null | awk -F'"' 'NR == 1 { print $6 }')
+		case "$md_m" in *"["*"]"*) md_m=$(echo "$md_m" | sed 's/.*\[\(.*\)\].*/\1/') ;; esac
+	fi
+	if [ -z "$md_m" ]; then
+		md_m=$(sed -n 's/^Model:[[:space:]]*//p' "$PROC/driver/nvidia/gpus/$1/information" 2>/dev/null | head -n 1)
+	fi
+	echo "$md_m"
+}
+
+# Secure Boot encendido: el quinto byte de la variable SecureBoot es 1.
+secure_boot() {
+	for sb_f in "${LAZARO_EFI:-/sys/firmware/efi}"/efivars/SecureBoot-*; do
+		[ -r "$sb_f" ] || continue
+		[ "$(od -An -tu1 -j4 -N1 "$sb_f" 2>/dev/null | tr -d ' ')" = 1 ] && { echo si; return; }
+	done
+	echo no
+}
+
+# ¿Puede la sesión gráfica usar el controlador oficial? Solo Xorg con
+# XFCE, MATE, LXQt o IceWM (docs/nvidia/ARQUITECTURA.md, 4.6; decisión de
+# Julián del 4 de diciembre de 2026): GNOME, Plasma, Sway y XFCE Wayland
+# componen desde un programa musl y siguen con nouveau. Mira las
+# variables de la sesión (la ventana se las pasa a la parte de
+# administrador, porque pkexec las borra) y, sin ellas, las sesiones
+# instaladas. GDM (GNOME) y greetd (Sway) nunca. Imprime "si|no NOMBRE".
+escritorio() {
+	for dm in gdm greetd; do
+		# -L: el enlace apunta a /etc/init.d, que en las pruebas no está.
+		if [ -L "$DESTINO/etc/runlevels/default/$dm" ] || [ -e "$DESTINO/etc/runlevels/default/$dm" ]; then
+			echo "no $dm"; return 0
+		fi
+	done
+	tipo=$(printf '%s' "${XDG_SESSION_TYPE:-}" | tr 'A-Z' 'a-z')
+	# IceWM (icewm-session, icewm-lxde) a veces no pone XDG_CURRENT_DESKTOP:
+	# entonces vale DESKTOP_SESSION.
+	nombre=$(printf '%s' "${XDG_CURRENT_DESKTOP:-${DESKTOP_SESSION:-}}" | tr 'A-Z' 'a-z')
+	if [ -n "$tipo$nombre" ]; then
+		[ -n "$nombre" ] || nombre=$(printf '%s' "${DESKTOP_SESSION:-}" | tr 'A-Z' 'a-z')
+		if [ "$tipo" = wayland ]; then echo "no ${nombre:-wayland}"; return 0; fi
+		case "$nombre" in
+			*xfce*) echo "si XFCE" ;;
+			*mate*) echo "si MATE" ;;
+			*lxqt*) echo "si LXQt" ;;
+			*icewm*) echo "si IceWM" ;;
+			*) echo "no ${nombre:-?}" ;;
+		esac
+		return 0
+	fi
+	xs="$DESTINO/usr/share/xsessions"
+	ws="$DESTINO/usr/share/wayland-sessions"
+	for f in "$xs"/plasma*.desktop "$ws"/plasma*.desktop "$xs"/gnome*.desktop "$ws"/gnome*.desktop; do
+		[ -e "$f" ] && { echo "no Plasma/GNOME"; return 0; }
+	done
+	for s in xfce:XFCE mate:MATE lxqt:LXQt icewm:IceWM; do
+		for f in "$xs/${s%%:*}"*.desktop; do
+			[ -e "$f" ] && { echo "si ${s#*:}"; return 0; }
+		done
+	done
+	echo "no ?"
+}
+
+# Dónde está montado un USB de la Completa (con el sysroot de NVIDIA), o
+# nada. Busca en /media, /run/media y /mnt, dos niveles.
+MEDIOS="${LAZARO_NVIDIA_MEDIOS:-/media /run/media /mnt}"
+medio_completa() {
+	for mc_base in $MEDIOS; do
+		for mc_m in "$mc_base"/* "$mc_base"/*/*; do
+			for mc_f in "$mc_m"/nvidia/lazaro-nvidia-raiz-*.tar.zst; do
+				[ -f "$mc_f" ] && [ -d "$mc_m/apks" ] && { echo "$mc_m"; return 0; }
+			done
+		done
+	done
+	return 1
+}
+
+# Lo último que pasó en el registro: "FECHA<tab>MOTIVO" si fue una vuelta
+# atrás automática y NVIDIA sigue sin cargar.
+motivo() {
+	[ -r "$REGISTRO" ] || return 0
+	ultimo=$(grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:]{8} (vuelta atrás: |activado|desactivado|reparado|quitado|falló la instalación)' "$REGISTRO" | tail -n 1)
+	case "$ultimo" in
+		????-??-??" "??:??:??" vuelta atrás: "*) ;;
+		*) return 0 ;;
+	esac
+	[ ! -d "$SYS/module/nvidia" ] || return 0
+	printf '%s\t%s\n' "$(echo "$ultimo" | cut -c1-19)" "${ultimo#* vuelta atrás: }"
+}
+
+# Memoria y temperatura con el nvidia-smi del sysroot, sin chroot (que
+# pide root): con el cargador de glibc del propio sysroot. En otro
+# proceso y con tiempo límite; si no responde, nada.
+datos_smi() {
+	ld="$RAIZ_NV/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2"
+	smi="$RAIZ_NV/usr/bin/nvidia-smi"
+	[ -x "$smi" ] && [ -e "$ld" ] || return 0
+	timeout 3 "$ld" --library-path "$RAIZ_NV/usr/lib/x86_64-linux-gnu:$RAIZ_NV/lib/x86_64-linux-gnu" "$smi" \
+		--query-gpu=name,memory.total,memory.used,temperature.gpu --format=csv,noheader,nounits 2>/dev/null \
+		| head -n 1 | tr -d '\r' || true
+}
+
+estado() {
+	pci="" modelo="" ctl=ninguno
+	for dev in "$SYS"/bus/pci/devices/*; do
+		[ -r "$dev/class" ] || continue
+		case "$(cat "$dev/class")" in 0x0300*|0x0302*|0x0380*) ;; *) continue ;; esac
+		[ "$(cat "$dev/vendor" 2>/dev/null)" = 0x10de ] || continue
+		d=$(cat "$dev/device" 2>/dev/null || echo 0x0000)
+		pci="${pci:+$pci,}10de:${d#0x}"
+		[ -n "$modelo" ] || modelo=$(modelo_de "${dev##*/}")
+		drv=""
+		[ -L "$dev/driver" ] && drv=$(basename "$(readlink "$dev/driver")")
+		case "$drv" in
+			nvidia) ctl=nvidia ;;
+			nouveau) [ "$ctl" = nvidia ] || ctl=nouveau ;;
+			*) [ "$ctl" != ninguno ] || ctl=seguro ;;
+		esac
+	done
+	leer_graficas
+	if [ -z "$pci" ]; then
+		GENERACION=ninguna GENERACIONES=""
+	elif [ -z "${GENERACION:-}" ] || [ "$GENERACION" = ninguna ]; then
+		# Sin lazaro-graficas (o sin lspci) no se sabe la generación.
+		GENERACION=desconocida GENERACIONES=desconocida
+	fi
+	eval "$(decidir "${GENERACIONES:-$GENERACION}" "${OPTIMUS:-no}")"
+	esc=$(escritorio)
+	instalado=$(sed -n 's/^VERSION=//p' "$RAIZ_NV/etc/lazaro-nvidia" 2>/dev/null | head -n 1)
+	[ -x "$RAIZ_NV/usr/bin/Xorg" ] || instalado=""
+	config=no; [ ! -f "$MODPROBE_NV" ] || config=si
+	pendiente=""
+	if [ "$config" = si ] && [ "$ctl" != nvidia ] && [ -n "$pci" ]; then pendiente=activar; fi
+	if [ "$config" = no ] && [ "$ctl" = nvidia ]; then pendiente=desactivar; fi
+	montado=no; ! grep -qF " $RAIZ_NV/" "$PROC/mounts" 2>/dev/null || montado=si
+	vuelta=$(motivo)
+	smi=""; [ "$ctl" != nvidia ] || smi=$(datos_smi)
+	cat <<-EOF2
+	PCI_ID=$pci
+	MODELO=$modelo
+	GENERACION=$GENERACION
+	CHIPS=${CHIPS:-}
+	HIBRIDA=${OPTIMUS:-no}
+	ARQUITECTURA=$ARCH
+	CONTROLADOR_ACTIVO=$ctl
+	MODULO_CARGADO=$(cat "$SYS/module/nvidia/version" 2>/dev/null || true)
+	MODULO_INSTALADO=$(version_modulo)
+	RAMA_RECOMENDADA=$CONTROLADOR${RAMA:+/$RAMA}
+	VERSION_RECOMENDADA=$VERSION
+	PAQUETE_RECOMENDADO=$PAQUETE
+	ESTADO_RAMA=$ESTADO
+	MOTIVO_RAMA=$MOTIVO
+	ESCRITORIO_COMPATIBLE=${esc%% *}
+	ESCRITORIO_NOMBRE=${esc#* }
+	INSTALADO=$instalado
+	ACTIVO_CONFIG=$config
+	REINICIO_PENDIENTE=$pendiente
+	SYSROOT_MONTADO=$montado
+	USB_COMPLETA=$(medio_completa || true)
+	SECURE_BOOT=$(secure_boot)
+	VUELTA_ATRAS_FECHA=$(printf '%s' "$vuelta" | cut -f1)
+	ULTIMA_VUELTA_ATRAS=$(printf '%s' "$vuelta" | cut -f2-)
+	NVIDIA_SMI=$smi
+	EOF2
+}
+
+# --- Instalar después de instalar Lázaro (USB de la Completa) --------------
+
+root_o_prueba() {
+	[ -n "$DESTINO" ] || [ "$(id -u)" -eq 0 ] || die "hay que ejecutarlo como root"
+}
+
+# Rama de Alpine (3.25 de 3.25.1): un USB de la misma rama sirve aunque
+# alguno de los dos tenga otra versión puntual.
+rama_alpine() {
+	sed -n '1s/^v\{0,1\}\([0-9]*\.[0-9]*\).*/\1/p' "$1" 2>/dev/null
+}
+
+# Versión instalada de un paquete (de la base de datos de apk).
+version_instalada() { # PAQUETE
+	awk -v p="$1" '/^P:/ { n = substr($0, 3) } /^V:/ && n == p { print substr($0, 3); exit } /^$/ { n = "" }' \
+		"$DESTINO/lib/apk/db/installed" 2>/dev/null
+}
+
+# Cabeceras (linux-SABOR-dev) de la versión exacta de cada kernel
+# instalado, y build-base: akms las necesita, ahora y con cada kernel
+# nuevo. Con la versión fija, apk no puede cambiar el kernel por uno más
+# nuevo del repositorio.
+cabeceras() { # [REPOSITORIO]
+	c_paq="build-base"
+	for c_f in "$DESTINO"/usr/share/kernel/*/kernel.release; do
+		[ -f "$c_f" ] || continue
+		c_sabor=$(basename "$(dirname "$c_f")")
+		c_v=$(version_instalada "linux-$c_sabor")
+		c_paq="$c_paq linux-$c_sabor-dev${c_v:+=$c_v}"
+	done
+	# shellcheck disable=SC2086
+	apk add --no-progress ${1:+--repository "$1"} $c_paq </dev/null
+}
+
+# El kernel en uso tiene que ser el instalado (si se actualizó, primero
+# hay que reiniciar): el módulo se compila para él y --activar lo exige.
+kernel_al_dia() {
+	k_uso=$(uname -r)
+	k_sabor=${k_uso##*-}
+	k_f="$DESTINO/usr/share/kernel/$k_sabor/kernel.release"
+	[ ! -f "$k_f" ] || [ "$(cat "$k_f")" = "$k_uso" ]
+}
+
+fuente_modulo() { # PAQUETE VERSION
+	for d in "$DESTINO/usr/src/${1%-src}-$2"; do
+		[ -f "$d/AKMBUILD" ] && { echo "$d"; return 0; }
+	done
+	return 1
+}
+
+compilar_modulo() { # PAQUETE VERSION
+	cm_src=$(fuente_modulo "$1" "$2") || falla modulo "no está el código del módulo $2 (paquete $1)"
+	# Al instalar el paquete, akms ya intenta compilarlo; si no quedó el
+	# de esta versión para el kernel en uso, otra vez, desde cero.
+	if [ "$(version_modulo)" != "$2" ]; then
+		akms install -k all -r "$cm_src" </dev/null || true
+	fi
+	[ "$(version_modulo)" = "$2" ] \
+		|| falla compilar "no se pudo compilar el módulo $2 para el kernel $(uname -r) (ver: akms status)"
+}
+
+desde_usb() { # CARPETA
+	root_o_prueba
+	m="${1:-}"
+	[ -n "$m" ] && [ -d "$m" ] || falla uso "falta la carpeta del USB de la Completa"
+	[ "$ARCH" = x86_64 ] || falla arquitectura "el controlador de NVIDIA es solo para 64 bits"
+
+	paso revisar
+	tabla=$(de_este_equipo) || falla rama "no se pudo saber qué tarjeta tiene el equipo"
+	eval "$tabla"
+	[ "$CONTROLADOR" = propietario ] && [ -n "$PAQUETE" ] && [ "$ESTADO" = probada ] \
+		|| falla rama "esta tarjeta no tiene un controlador oficial listo en Lázaro ($MOTIVO)"
+	esc=$(escritorio)
+	[ "${esc%% *}" = si ] || falla escritorio "el controlador oficial solo funciona con XFCE, MATE, LXQt o IceWM (este equipo: ${esc#* })"
+
+	# El mismo Alpine: el sysroot y los paquetes del USB son para esa rama.
+	r_usb=$(rama_alpine "$m/.alpine-release")
+	r_eq=$(rama_alpine "$DESTINO/etc/alpine-release")
+	[ -n "$r_usb" ] && [ "$r_usb" = "$r_eq" ] \
+		|| falla alpine "el USB es de Alpine ${r_usb:-?} y este equipo de Alpine ${r_eq:-?}: usa una Completa de la misma versión"
+
+	# El sysroot de la versión que espera este programa (la 470 usa el de
+	# la actual y le cambia el espacio de usuario).
+	tar="$m/nvidia/lazaro-nvidia-raiz-$VERSION_ACTUAL.tar.zst"
+	[ -f "$tar" ] || falla usb "el USB no trae el controlador $VERSION_ACTUAL (lazaro-nvidia-raiz-$VERSION_ACTUAL.tar.zst): usa una Completa más nueva"
+	if [ -f "$tar.sha256" ]; then
+		paso suma
+		esperada=$(awk 'NR == 1 { print $1 }' "$tar.sha256")
+		[ "$(sha256sum "$tar" | awk '{ print $1 }')" = "$esperada" ] \
+			|| falla suma "el sysroot del USB está dañado (no coincide con su .sha256)"
+	fi
+	run=""
+	if [ "$RAMA" = 470 ]; then
+		run="$m/nvidia/NVIDIA-Linux-x86_64-$VERSION_470.run"
+		[ -f "$run" ] || run=""   # sin él, --espacio-usuario lo descarga
+	fi
+
+	# Espacio: el sysroot descomprimido, build-base, cabeceras y initramfs.
+	libre=$(df -Pk "$DESTINO/opt" 2>/dev/null | awk 'NR == 2 { print $4 }')
+	[ -n "$libre" ] && [ "$libre" -ge "${LAZARO_NVIDIA_MINIMO:-1500000}" ] \
+		|| falla espacio "hace falta 1,5 GB libres en el disco"
+	kernel_al_dia || falla reiniciar "el kernel se actualizó: reinicia el equipo y vuelve a intentarlo"
+
+	# Desde aquí se cambia el sistema: si algo falla, vuelve a nouveau.
+	rc=0
+	( instalar_desde "$m" "$tar" "$run" ) || rc=$?
+	if [ "$rc" != 0 ]; then
+		anotar "falló la instalación"
+		LAZARO_NVIDIA_AUTO=1 desactivar >/dev/null 2>&1 || true
+		exit "$rc"
+	fi
+	anotar "instalado desde $m"
+}
+
+instalar_desde() { # CARPETA TAR RUN
+	paso paquetes
+	cabeceras "$1/apks" || falla cabeceras "no se pudieron instalar las cabeceras del kernel $(uname -r) (si actualizaste el kernel, conecta internet)"
+	# shellcheck disable=SC2086
+	apk add --no-progress --repository "$1/apks" "$PAQUETE~$VERSION" zstd </dev/null \
+		|| falla paquetes "no se pudo instalar $PAQUETE $VERSION desde el USB"
+	paso compilar
+	compilar_modulo "$PAQUETE" "$VERSION"
+	paso sysroot
+	instalar_raiz "$2"
+	if [ "$RAMA" = 470 ]; then
+		paso espacio-usuario
+		espacio_usuario "$VERSION_470" "$3" || exit 1
+	fi
+	paso activar
+	activar ""
+	rehacer_initramfs_todos
+}
+
+reparar() {
+	root_o_prueba
+	[ -x "$RAIZ_NV/usr/bin/Xorg" ] || falla sysroot "no hay controlador de NVIDIA instalado ($RAIZ_NV)"
+	r_v=$(sed -n 's/^VERSION=//p' "$RAIZ_NV/etc/lazaro-nvidia" 2>/dev/null | head -n 1)
+	r_paq=nvidia-open-src
+	[ "$r_v" != "$VERSION_470" ] || r_paq=nvidia-470-src
+	kernel_al_dia || falla reiniciar "el kernel se actualizó: reinicia el equipo y vuelve a intentarlo"
+	paso paquetes
+	cabeceras || echo "aviso: no se pudieron instalar las cabeceras del kernel (¿hay internet?)" >&2
+	paso compilar
+	compilar_modulo "$r_paq" "$r_v"
+	paso activar
+	activar ""
+	rehacer_initramfs_todos
+	anotar "reparado $r_v"
+}
+
+quitar_todo() {
+	root_o_prueba
+	paso desactivar
+	desactivar
+	# rm -rf con /dev, /run o /tmp/.X11-unix montados dentro borraría los
+	# del sistema: primero se intenta soltarlos.
+	if [ -d "$RAIZ_NV" ] && [ -x "$DATOS/nvidia-raiz" ]; then
+		LAZARO_NVIDIA_RAIZ="$RAIZ_NV" "$DATOS/nvidia-raiz" desmontar 2>/dev/null || true
+	fi
+	! grep -qF " $RAIZ_NV/" "$PROC/mounts" 2>/dev/null \
+		|| falla montado "el controlador de NVIDIA sigue en uso: reinicia el equipo y vuelve a intentarlo"
+	paso borrar
+	# Primero akms (que no quede registro de módulos que ya no están),
+	# después los paquetes.
+	if command -v akms >/dev/null 2>&1; then
+		for mod in nvidia-open nvidia-470; do
+			akms uninstall -k all "$mod/all" </dev/null >/dev/null 2>&1 || true
+			akms unbuild -f -k all "$mod/all" </dev/null >/dev/null 2>&1 || true
+		done
+	fi
+	quitar=""
+	for p in nvidia-open-src nvidia-open-firmware nvidia-470-src; do
+		[ -z "$(version_instalada "$p")" ] || quitar="$quitar $p"
+	done
+	if [ -n "$quitar" ]; then
+		# shellcheck disable=SC2086
+		apk del --no-progress $quitar </dev/null || echo "aviso: no se pudieron quitar$quitar" >&2
+	fi
+	# Los módulos que compiló el instalador (akms no podía en el chroot).
+	for k in "$DESTINO"/lib/modules/*; do
+		[ -d "$k/extra/nvidia" ] || continue
+		rm -rf "$k/extra/nvidia"
+	done
+	rm -rf "$RAIZ_NV" "$DESTINO/opt/lazaro-nvidia/raiz.nuevo"
+	rmdir "$DESTINO/opt/lazaro-nvidia" 2>/dev/null || true
+	rm -f "$INTENTOS" "$INTENTOS.vigia" \
+		"$DESTINO/etc/init.d/lazaro-nvidia" "$DESTINO/etc/init.d/nvidia-persistenced" \
+		"$DESTINO/etc/udev/rules.d/60-lazaro-nvidia.rules" \
+		"$DESTINO/usr/libexec/lazaro/nvidia-raiz" "$DESTINO/usr/libexec/lazaro/nvidia-xorg" \
+		"$DESTINO/usr/libexec/lazaro/nvidia-listo"
+	# depmod de cada kernel (depmod -a solo hace el que está en uso).
+	if [ -z "$DESTINO" ] && command -v depmod >/dev/null 2>&1; then
+		for k in $(kernels_instalados); do depmod "$k" 2>/dev/null || true; done
+	fi
+	rehacer_initramfs_todos
+	anotar "quitado"
+	echo "Controlador de NVIDIA quitado: queda nouveau."
+}
+
 case "${1:-}" in
 	--rama)
 		if [ $# -ge 2 ]; then decidir "$2" "${3:-no}"; else de_este_equipo; fi ;;
@@ -434,5 +890,10 @@ case "${1:-}" in
 	--desactivar) desactivar ;;
 	--espacio-usuario) espacio_usuario "${2:-}" "${3:-}" ;;
 	--parches) parches ;;
-	*) echo "uso: $0 --rama [GENERACION [OPTIMUS]] | --activar [SYSROOT.tar.zst] | --desactivar | --espacio-usuario VERSION [ARCHIVO.run] | --parches" >&2; exit 2 ;;
+	--estado) estado ;;
+	--motivo) motivo ;;
+	--desde-usb) desde_usb "${2:-}" ;;
+	--reparar) reparar ;;
+	--quitar-todo) quitar_todo ;;
+	*) echo "uso: $0 --rama [GENERACION [OPTIMUS]] | --activar [SYSROOT.tar.zst] | --desactivar | --espacio-usuario VERSION [ARCHIVO.run] | --parches | --estado | --motivo | --desde-usb CARPETA | --reparar | --quitar-todo" >&2; exit 2 ;;
 esac

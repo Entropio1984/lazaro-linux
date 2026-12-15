@@ -61,7 +61,7 @@ RUTA = os.pathsep.join(
 
 CLAVES = {
     "nombre", "descripcion", "icono", "seccion", "orden", "ejecutar",
-    "requiere", "donde", "mostrar", "boton", "portada",
+    "requiere", "condicion", "donde", "mostrar", "boton", "portada",
 }
 OBLIGATORIAS = ("nombre", "descripcion", "seccion", "ejecutar")
 
@@ -75,6 +75,43 @@ def es_live():
 
 def existe(programa):
     return shutil.which(programa, path=RUTA) is not None
+
+
+# Condicion=: lo que tiene que tener el equipo para que el botón se vea.
+# Se mira directo en /sys, sin correr programas (la Bienvenida se abre al
+# iniciar sesión). LAZARO_BIENVENIDA_SYS y LAZARO_BIENVENIDA_ARCH: para
+# las pruebas.
+def hay_nvidia():
+    """Una tarjeta NVIDIA (vendor 0x10de, clase de video) en un equipo de
+    64 bits: el controlador oficial solo existe para x86_64."""
+    if (os.environ.get("LAZARO_BIENVENIDA_ARCH") or os.uname().machine) != "x86_64":
+        return False
+    base = os.path.join(os.environ.get("LAZARO_BIENVENIDA_SYS", "/sys"), "bus", "pci", "devices")
+    try:
+        dispositivos = os.listdir(base)
+    except OSError:
+        return False
+    for d in dispositivos:
+        try:
+            with open(os.path.join(base, d, "vendor"), encoding="ascii") as f:
+                vendor = f.read().strip()
+            with open(os.path.join(base, d, "class"), encoding="ascii") as f:
+                clase = f.read().strip()
+        except (OSError, UnicodeError):
+            continue
+        if vendor == "0x10de" and clase.startswith(("0x0300", "0x0302", "0x0380")):
+            return True
+    return False
+
+
+CONDICIONES = {"nvidia": hay_nvidia}
+_condiciones_vistas = {}
+
+
+def se_cumple(condicion):
+    if condicion not in _condiciones_vistas:
+        _condiciones_vistas[condicion] = CONDICIONES[condicion]()
+    return _condiciones_vistas[condicion]
 
 
 def archivo_de_datos(nombre):
@@ -135,6 +172,11 @@ def leer_funciones():
         if donde not in ("ambos", "live", "instalado"):
             errores.append("%s: Donde debe ser ambos, live o instalado" % ruta)
             mal = True
+        for c in datos.get("condicion", "").split():
+            if c not in CONDICIONES:
+                errores.append("%s: Condicion desconocida: %s (se puede: %s)"
+                               % (ruta, c, ", ".join(sorted(CONDICIONES))))
+                mal = True
         mostrar = datos.get("mostrar", "").strip().lower()
         if mostrar not in ("", "ventana"):
             errores.append("%s: Mostrar solo acepta: ventana" % ruta)
@@ -158,6 +200,7 @@ def leer_funciones():
             "orden": orden,
             "ejecutar": datos["ejecutar"].strip(),
             "requiere": datos.get("requiere", "").split(),
+            "condicion": datos.get("condicion", "").split(),
             "donde": donde,
             "mostrar": mostrar,
             "boton": _(datos.get("boton", "Abrir").strip() or "Abrir"),
@@ -173,6 +216,8 @@ def visible(funcion, live):
     if funcion["donde"] == "live" and not live:
         return False
     if funcion["donde"] == "instalado" and live:
+        return False
+    if not all(se_cumple(c) for c in funcion.get("condicion", [])):
         return False
     # Requiere=a b|c: hace falta "a" y además "b" o "c".
     return all(any(existe(p) for p in grupo.split("|")) for grupo in funcion["requiere"])

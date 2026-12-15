@@ -31,7 +31,7 @@ for p in python3 sh; do ln -s "$(command -v "$p")" "$TMP/vacio/$p"; done
 falsos="lazaro-abrir-instalador lazaro-manual alpine-update-root.sh lazaro-actualizador lazaro-controladores
 	lazaro-afinador lazaro-kernel lazaro-diagnostico lazaro-flatpak lazaro-nubes zenity xdg-open
 	gtk-pipe-viewer mpv resolucion-modo-seguro lazaro-espejo lazaro-impresoras
-	lazaro-espacio lazaro-usuarios lazaro-usb lazaro-respaldos"
+	lazaro-espacio lazaro-usuarios lazaro-usb lazaro-respaldos lazaro-nvidia lazaro-nvidia-ventana"
 for p in $falsos; do printf '#!/bin/sh\n' > "$TMP/bin/$p"; chmod +x "$TMP/bin/$p"; done
 
 correr() { # DONDE PATH ORDEN
@@ -275,6 +275,27 @@ if [ "$(id -u)" != 0 ]; then
 else
 	echo "(como administrador no se prueba instalar Lázaro Nubes: su instalador no corre como root)"
 fi
+
+# Condicion=nvidia: el botón del controlador NVIDIA solo con una tarjeta
+# NVIDIA y en 64 bits (mirando /sys, aquí uno de mentira).
+SYSF="$TMP/sys/bus/pci/devices"
+mkdir -p "$SYSF/0000:00:02.0"
+echo 0x8086 > "$SYSF/0000:00:02.0/vendor"; echo 0x030000 > "$SYSF/0000:00:02.0/class"
+nv() { LAZARO_BIENVENIDA_SYS="$TMP/sys" LAZARO_BIENVENIDA_ARCH="${1:-x86_64}" correr instalado "$TMP/bin:$TMP/vacio" --listar; }
+es "NVIDIA: sin tarjeta NVIDIA no se ve el botón" 'nv | grep -q "	Controlador NVIDIA	oculta	"'
+mkdir -p "$SYSF/0000:01:00.0"
+echo 0x10de > "$SYSF/0000:01:00.0/vendor"; echo 0x030000 > "$SYSF/0000:01:00.0/class"
+es "NVIDIA: con una NVIDIA en 64 bits se ve" 'nv | grep -q "	Controlador NVIDIA	visible	"'
+es "NVIDIA: en 32 bits no se ve" 'nv x86 | grep -q "	Controlador NVIDIA	oculta	"'
+echo 0x030200 > "$SYSF/0000:01:00.0/class"
+es "NVIDIA: una NVIDIA de portátil (controlador 3D) también cuenta" 'nv | grep -q "	Controlador NVIDIA	visible	"'
+echo 0x040300 > "$SYSF/0000:01:00.0/class"
+es "NVIDIA: el sonido HDMI de NVIDIA no cuenta" 'nv | grep -q "	Controlador NVIDIA	oculta	"'
+es "NVIDIA: solo en el sistema instalado" 'LAZARO_BIENVENIDA_SYS="$TMP/sys" LAZARO_BIENVENIDA_ARCH=x86_64 correr live "$TMP/bin:$TMP/vacio" --listar | grep -q "	Controlador NVIDIA	oculta	"'
+# Una condición que no existe es un error al comprobar.
+mkdir -p "$TMP/cond/funciones"
+printf '[Funcion]\nNombre=X\nDescripcion=Y\nSeccion=Z\nEjecutar=sh\nCondicion=impresora\n' > "$TMP/cond/funciones/99-x.conf"
+es "Condicion desconocida: error" '! LAZARO_BIENVENIDA_DIR="$TMP/cond" PATH="$TMP/vacio" python3 "$PROG" --comprobar > "$TMP/cond.txt" 2>&1 && grep -q "Condicion desconocida: impresora" "$TMP/cond.txt"'
 
 echo
 if [ "$fallos" -gt 0 ]; then

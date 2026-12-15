@@ -448,5 +448,7 @@ section_lazaro_nvidia() {
 build_lazaro_nvidia() {
 	mkdir -p "$DESTDIR/nvidia"
 	cp "$LAZARO_NVIDIA_RAIZ" "$DESTDIR/nvidia/"
+	# La suma va al lado: lazaro-nvidia --desde-usb la comprueba (USB dañado).
+	[ ! -f "$LAZARO_NVIDIA_RAIZ.sha256" ] || cp "$LAZARO_NVIDIA_RAIZ.sha256" "$DESTDIR/nvidia/"
 	[ ! -f "${LAZARO_NVIDIA_470_RUN:-}" ] || cp "$LAZARO_NVIDIA_470_RUN" "$DESTDIR/nvidia/"
 }
