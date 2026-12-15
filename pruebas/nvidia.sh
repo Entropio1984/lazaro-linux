@@ -458,11 +458,23 @@ printf 'C:Q1\nP:linux-lts\nV:6.18.66-r0\n\nC:Q2\nP:nvidia-open-src\nV:%s-r0\n\n'
 echo 3.25.0 > "$USB/.alpine-release"
 tar -C "$TMP/raiz-va" -cf "$USB/nvidia/lazaro-nvidia-raiz-$VA.tar.zst" .
 echo "$VA" > "$F/akms-version"
+# La lista de sumas firmada (repo/firmar-usb.py) con una llave en la que
+# confía el equipo (LAZARO_APK_KEYS) y otra que no.
+mkdir -p "$TMP/llaves"
+openssl genrsa -out "$TMP/llave.rsa" 2048 2>/dev/null
+openssl rsa -in "$TMP/llave.rsa" -pubout -out "$TMP/llaves/lazaro.rsa.pub" 2>/dev/null
+openssl genrsa -out "$TMP/ajena.rsa" 2048 2>/dev/null
+firmar_sumas() { # LLAVE
+	(cd "$USB/nvidia" && sha256sum "lazaro-nvidia-raiz-$VA.tar.zst" > SHA256SUMS)
+	openssl dgst -sha256 -sign "$1" -out "$USB/nvidia/SHA256SUMS.sig" "$USB/nvidia/SHA256SUMS"
+}
+firmar_sumas "$TMP/llave.rsa"
 desde_usb() { # [VARIABLES...]
 	rm -f "$F/modver" "$F/apk.log" "$F/akms.log"
 	rc=0
 	env PATH="$PATH_PRUEBA" LAZARO_SYS="$TMP/sys" LAZARO_PROC="$TMP/procx" LAZARO_DESTINO="$dest" \
 		LAZARO_CMDLINE=/dev/null LAZARO_CPUINFO="$CPU_SIN_IBT" LAZARO_ARCH=x86_64 LAZARO_NVIDIA_MINIMO=1 \
+		LAZARO_APK_KEYS="$TMP/llaves" LAZARO_NVIDIA_CANDADO="$TMP/candado" \
 		XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE DESKTOP_SESSION= "$@" sh "$PROG" --desde-usb "$USB" > "$TMP/salida" 2>&1 || rc=$?
 }
 sin_cambios() { [ ! -e "$dest/etc/modprobe.d/lazaro-nvidia.conf" ] && [ ! -e "$dest/opt/lazaro-nvidia/raiz" ] && [ ! -s "$F/apk.log" ]; }
@@ -483,11 +495,36 @@ echo 6.18.70-0-lts > "$dest/usr/share/kernel/lts/kernel.release"
 desde_usb
 comprobar "desde-usb: kernel actualizado sin reiniciar, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=reiniciar "$2"' _ "$rc" "$TMP/salida"
 echo 6.18.66-0-lts > "$dest/usr/share/kernel/lts/kernel.release"
-echo "0000000000000000000000000000000000000000000000000000000000000000  lazaro-nvidia-raiz-$VA.tar.zst" > "$USB/nvidia/lazaro-nvidia-raiz-$VA.tar.zst.sha256"
+rm -f "$USB/nvidia/SHA256SUMS.sig"
 desde_usb
-comprobar "desde-usb: sysroot que no coincide con su .sha256, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=suma "$2"' _ "$rc" "$TMP/salida"
+comprobar "desde-usb: sin la lista de sumas firmada, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=firma "$2"' _ "$rc" "$TMP/salida"
+comprobar "desde-usb: sin firma, sin cambios" sin_cambios
+firmar_sumas "$TMP/ajena.rsa"
+desde_usb
+comprobar "desde-usb: sumas firmadas con otra llave, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=firma "$2"' _ "$rc" "$TMP/salida"
+firmar_sumas "$TMP/llave.rsa"
+echo "0000000000000000000000000000000000000000000000000000000000000000  otra.tar.zst" >> "$USB/nvidia/SHA256SUMS"
+desde_usb
+comprobar "desde-usb: sumas cambiadas después de firmar, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=firma "$2"' _ "$rc" "$TMP/salida"
+firmar_sumas "$TMP/llave.rsa"
+echo dañado >> "$USB/nvidia/lazaro-nvidia-raiz-$VA.tar.zst"
+desde_usb
+comprobar "desde-usb: sysroot que no coincide con su suma firmada, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=suma "$2"' _ "$rc" "$TMP/salida"
 comprobar "desde-usb: sysroot dañado, sin cambios" sin_cambios
-(cd "$USB/nvidia" && sha256sum "lazaro-nvidia-raiz-$VA.tar.zst" > "lazaro-nvidia-raiz-$VA.tar.zst.sha256")
+tar -C "$TMP/raiz-va" -cf "$USB/nvidia/lazaro-nvidia-raiz-$VA.tar.zst" .
+firmar_sumas "$TMP/llave.rsa"
+# Otra ventana o terminal ya está cambiando el controlador.
+if command -v flock >/dev/null 2>&1; then
+	: > "$TMP/candado"
+	mkfifo "$TMP/candado-listo" "$TMP/candado-suelta"
+	( exec 8>>"$TMP/candado"; flock 8; echo > "$TMP/candado-listo"; read -r _ < "$TMP/candado-suelta" ) &
+	read -r _ < "$TMP/candado-listo"
+	desde_usb
+	echo > "$TMP/candado-suelta"
+	wait
+	comprobar "desde-usb: con el candado tomado, 75 sin cambios" sh -c '[ "$1" = 75 ] && grep -qx ERROR=candado "$2"' _ "$rc" "$TMP/salida"
+	comprobar "desde-usb: candado ocupado, sin cambios" sin_cambios
+fi
 : > "$F/akms-falla"
 desde_usb
 rm -f "$F/akms-falla"
@@ -508,7 +545,7 @@ comprobar "desde-usb: avisa los pasos a la ventana" sh -c 'grep -qx PASO=paquete
 reparar() {
 	rm -f "$F/modver" "$F/apk.log" "$F/akms.log"
 	rc=0
-	env PATH="$PATH_PRUEBA" LAZARO_SYS="$TMP/sys" LAZARO_PROC="$TMP/procx" LAZARO_DESTINO="$dest" "$@" \
+	env PATH="$PATH_PRUEBA" LAZARO_SYS="$TMP/sys" LAZARO_PROC="$TMP/procx" LAZARO_DESTINO="$dest" LAZARO_NVIDIA_CANDADO="$TMP/candado" "$@" \
 		sh "$PROG" --reparar > "$TMP/salida" 2>&1 || rc=$?
 }
 reparar
@@ -527,14 +564,21 @@ mkdir -p "$dest/lib/modules/6.18.66-0-lts/extra/nvidia" "$dest/etc/init.d"
 quitar() {
 	rm -f "$F/apk.log" "$F/akms.log"
 	rc=0
-	env PATH="$PATH_PRUEBA" LAZARO_SYS="$TMP/sys" LAZARO_PROC="$TMP/procx" LAZARO_DESTINO="$dest" "$@" \
+	env PATH="$PATH_PRUEBA" LAZARO_SYS="$TMP/sys" LAZARO_PROC="$TMP/procx" LAZARO_DESTINO="$dest" LAZARO_NVIDIA_CANDADO="$TMP/candado" "$@" \
 		sh "$PROG" --quitar-todo > "$TMP/salida" 2>&1 || rc=$?
 }
 LAZARO_DESTINO="$dest" sh "$PROG" --activar >/dev/null
 echo "x $dest/opt/lazaro-nvidia/raiz/dev devtmpfs rw 0 0" > "$TMP/procx/mounts"
 quitar
 comprobar "quitar-todo: con el sysroot montado, no borra" sh -c '[ "$1" != 0 ] && grep -qx ERROR=montado "$2" && [ -x "$3/opt/lazaro-nvidia/raiz/usr/bin/Xorg" ]' _ "$rc" "$TMP/salida" "$dest"
+comprobar "quitar-todo: con el sysroot montado, sigue activado" grep -qx 'blacklist nouveau' "$dest/etc/modprobe.d/lazaro-nvidia.conf"
 : > "$TMP/procx/mounts"
+echo 1 > "$F/apk-rc"
+quitar
+rm -f "$F/apk-rc"
+comprobar "quitar-todo: si apk no puede quitar, falla" sh -c '[ "$1" != 0 ] && grep -qx ERROR=quitar "$2"' _ "$rc" "$TMP/salida"
+comprobar "quitar-todo: si apk no puede quitar, el sysroot sigue" [ -x "$dest/opt/lazaro-nvidia/raiz/usr/bin/Xorg" ]
+comprobar "quitar-todo: si apk no puede quitar, no anota quitado" sh -c '! tail -n 1 "$1" | grep -q " quitado$"' _ "$dest/var/log/lazaro-nvidia.log"
 quitar
 comprobar "quitar-todo: termina bien" [ "$rc" = 0 ]
 comprobar "quitar-todo: sin sysroot" [ ! -e "$dest/opt/lazaro-nvidia" ]

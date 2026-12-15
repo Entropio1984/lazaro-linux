@@ -2198,6 +2198,18 @@ msgid "El controlador oficial sigue en uso: reinicia el equipo y vuelve a intent
 msgstr ""
 
 #: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El controlador del USB no está firmado con la llave de Lázaro (el USB es de una versión anterior o no es de Lázaro): no se puede instalar desde él."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se pudieron borrar los paquetes del controlador oficial. Quedó desactivado: después de reiniciar se usa el libre."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "Otra ventana o una terminal está cambiando el controlador NVIDIA: espera a que termine."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
 msgid "No se sabe quién pidió instalar el controlador."
 msgstr ""
 

@@ -3136,3 +3136,12 @@ msgstr "Veja qual driver sua placa NVIDIA usa, instale o oficial pelo pendrive d
 
 msgid "La ventana del controlador NVIDIA explica por qué volvió al controlador libre"
 msgstr "A janela do driver NVIDIA explica por que voltou ao driver livre"
+
+msgid "El controlador del USB no está firmado con la llave de Lázaro (el USB es de una versión anterior o no es de Lázaro): no se puede instalar desde él."
+msgstr "O driver do pendrive não está assinado com a chave do Lázaro (o pendrive é de uma versão anterior ou não é do Lázaro): não dá para instalar a partir dele."
+
+msgid "No se pudieron borrar los paquetes del controlador oficial. Quedó desactivado: después de reiniciar se usa el libre."
+msgstr "Não foi possível apagar os pacotes do driver oficial. Ele ficou desativado: depois de reiniciar é usado o livre."
+
+msgid "Otra ventana o una terminal está cambiando el controlador NVIDIA: espera a que termine."
+msgstr "Outra janela ou um terminal está mudando o driver NVIDIA: espere terminar."

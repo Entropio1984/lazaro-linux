@@ -560,9 +560,11 @@ portátil con dos tarjetas, una Maxwell o Pascal, un escritorio Wayland...).
   Completa de 64 bits** (o elige su archivo `.iso` con **Elegir archivo
   ISO…**) y pulsa **Instalar controlador NVIDIA**. Tarda unos minutos
   (compila el módulo para tu kernel) y no necesita internet: el sysroot
-  de 520 MB solo viene en la Completa. Antes revisa que el USB sea de la
-  misma versión de Lázaro, que esté firmado con la llave de Lázaro y no
-  esté dañado, y que haya 1,5 GB libres. Si hay internet, instala además
+  de 520 MB solo viene en la Completa. Antes revisa que el USB use la misma
+  versión de Alpine que el equipo (una Completa de la misma versión de
+  Lázaro siempre sirve), que el controlador venga firmado con la llave de
+  Lázaro (Completa 0.3 o más nueva) y no esté dañado, y que haya 1,5 GB
+  libres. Si hay internet, instala además
   la pieza de NVIDIA para los juegos de Flatpak.
 - **Si volvió solo al libre:** dice cuándo y por qué (por ejemplo, "el
   módulo de NVIDIA no cargó") y ofrece **Reparar**, que vuelve a compilar
@@ -579,7 +581,8 @@ portátil con dos tarjetas, una Maxwell o Pascal, un escritorio Wayland...).
 Todo pide la contraseña y queda escrito en `/var/log/lazaro-nvidia.log`.
 Con la terminal: `lazaro-nvidia --estado` muestra lo mismo que la
 ventana; `doas lazaro-nvidia --desde-usb /media/<usuario>/<USB>`,
-`--reparar` y `--quitar-todo` hacen lo de los botones.
+`--reparar` y `--quitar-todo` hacen lo de los botones (no corren a la vez
+que la ventana).
 
 #### Qué programas aprovechan la tarjeta
 

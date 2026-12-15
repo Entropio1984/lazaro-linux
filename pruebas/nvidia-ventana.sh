@@ -66,6 +66,7 @@ cat > "$TMP/motor" <<'EOF'
 #!/bin/sh
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 echo "$* | $XDG_SESSION_TYPE:$XDG_CURRENT_DESKTOP:$DESKTOP_SESSION" >> "$T/motor.log"
+echo "candado=${LAZARO_NVIDIA_CANDADO_TOMADO:-}" >> "$T/motor-candado.log"
 [ "$1" != --desde-usb ] || [ -d "$2/apks" ] || { echo "ERROR=usb"; exit 1; }
 echo "PASO=paquetes"
 echo "una línea del motor"
@@ -125,6 +126,7 @@ raiz --sesion x11:XFCE:xfce instalar
 es "instalar desde el USB: termina bien" '[ "$rc" = 0 ]'
 es "instalar: el motor recibe la carpeta del USB" 'grep -q "^--desde-usb $M/persona/LAZARO |" "$TMP/motor.log"'
 es "instalar: el motor recibe la sesión (pkexec la borra)" 'grep -q "| x11:XFCE:xfce$" "$TMP/motor.log"'
+es "instalar: el motor sabe que la ventana ya tiene el candado" 'grep -qx "candado=1" "$TMP/motor-candado.log"'
 es "instalar: los pasos del motor llegan traducidos a la ventana" 'grep -q "^#% 20 Instalando lo necesario" "$TMP/sal.txt" && ! grep -q "^PASO=" "$TMP/sal.txt"'
 es "instalar: pide la pieza GL.nvidia de la misma versión" 'grep -q "^install --system -y --noninteractive flathub runtime/org.freedesktop.Platform.GL.nvidia-620-73-04/x86_64/1.4$" "$TMP/flatpak.log"'
 es "instalar: termina en 100" 'tail -n 1 "$TMP/sal.txt" | grep -q "^#% 100 "'
@@ -178,17 +180,19 @@ es "volver al libre: --desactivar (los archivos se quedan)" '[ "$rc" = 0 ] && gr
 raiz quitar --borrar
 es "volver al libre y borrar: --quitar-todo" '[ "$rc" = 0 ] && grep -q "^--quitar-todo |" "$TMP/motor.log"'
 
-# 5. Dos a la vez no se pisan.
-python3 - "$TMP/candado" > "$TMP/candado.txt" 2>&1 <<'EOF' &
-import fcntl, sys, time
+# 5. Dos a la vez no se pisan. El otro suelta el candado recién cuando
+# esta termina (por las tuberías, sin esperas fijas).
+mkfifo "$TMP/tomado" "$TMP/suelta"
+python3 - "$TMP/candado" "$TMP/tomado" "$TMP/suelta" <<'EOF' &
+import fcntl, sys
 f = open(sys.argv[1], "w")
 fcntl.flock(f, fcntl.LOCK_EX)
-print("tomado", flush=True)
-time.sleep(5)
+open(sys.argv[2], "w").write("tomado\n")
+open(sys.argv[3]).read()
 EOF
-espera=0
-while [ "$espera" -lt 50 ] && ! grep -q tomado "$TMP/candado.txt" 2>/dev/null; do sleep 0.1; espera=$((espera + 1)); done
+read -r _ < "$TMP/tomado"
 raiz reparar
+echo > "$TMP/suelta"
 wait
 es "con otra ventana trabajando: código 75" '[ "$rc" = 75 ] && [ ! -e "$TMP/motor.log" ]'
 

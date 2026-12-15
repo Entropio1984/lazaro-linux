@@ -3136,3 +3136,12 @@ msgstr "See which driver your NVIDIA card uses, install the official one from th
 
 msgid "La ventana del controlador NVIDIA explica por qué volvió al controlador libre"
 msgstr "The NVIDIA driver window explains why it went back to the free driver"
+
+msgid "El controlador del USB no está firmado con la llave de Lázaro (el USB es de una versión anterior o no es de Lázaro): no se puede instalar desde él."
+msgstr "The driver on the USB is not signed with the Lázaro key (the USB is from an older version or not from Lázaro): it can't be used to install."
+
+msgid "No se pudieron borrar los paquetes del controlador oficial. Quedó desactivado: después de reiniciar se usa el libre."
+msgstr "The official driver packages couldn't be deleted. It was turned off: after restarting the free one is used."
+
+msgid "Otra ventana o una terminal está cambiando el controlador NVIDIA: espera a que termine."
+msgstr "Another window or a terminal is changing the NVIDIA driver: wait until it finishes."

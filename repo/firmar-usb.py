@@ -17,6 +17,12 @@ compilación (ni a los programas que baja, ni a los paquetes que instala).
 - Sin ella, firma con la llave de prueba de un solo uso que build.sh dejó
   junto a la ISO (llave-usb-prueba.rsa), en la que solo confía esa ISO.
 
+En la Completa de 64 bits firma además nvidia/: escribe nvidia/SHA256SUMS
+(la suma de cada archivo de esa carpeta, como el sysroot de NVIDIA, que no
+es un paquete y apk no revisa) y nvidia/SHA256SUMS.sig (openssl dgst
+-sha256 -sign con la misma llave). lazaro-nvidia --desde-usb no instala
+el sysroot sin esa firma.
+
 Quita las firmas viejas del índice, pone la nueva (como abuild-sign:
 .SIGN.RSA256.<llave>.pub, SHA-256), reemplaza el archivo dentro de la ISO con
 xorriso conservando el arranque (BIOS y UEFI), rehace el .sha256 y borra
@@ -135,6 +141,50 @@ def extraer(iso, ruta_iso, destino):
     return r.returncode == 0 and os.path.isfile(destino)
 
 
+def archivos_nvidia(iso):
+    """Los archivos de /nvidia de la ISO (la Completa de 64 bits), sin las
+    sumas: [] si no hay carpeta."""
+    r = subprocess.run(["xorriso", "-indev", iso, "-find", "/nvidia", "-type", "f"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        return []
+    archivos = []
+    for linea in r.stdout.splitlines():
+        linea = linea.strip()
+        if linea.startswith("'/nvidia/") and linea.endswith("'"):
+            ruta = linea[1:-1]
+            if "/" not in ruta[len("/nvidia/"):] and \
+                    os.path.basename(ruta) not in ("SHA256SUMS", "SHA256SUMS.sig"):
+                archivos.append(ruta)
+    return sorted(archivos)
+
+
+def sumas_nvidia(iso, llave, pub, tmp):
+    """nvidia/SHA256SUMS y su firma: [(archivo local, ruta en la ISO), ...]."""
+    archivos = archivos_nvidia(iso)
+    if not archivos:
+        return []
+    lineas = []
+    copia = os.path.join(tmp, "nvidia-archivo")
+    for ruta in archivos:
+        if not extraer(iso, ruta, copia):
+            die("no se pudo leer %s de la ISO" % ruta)
+        h = hashlib.sha256()
+        with open(copia, "rb") as f:
+            for bloque in iter(lambda: f.read(1 << 20), b""):
+                h.update(bloque)
+        os.unlink(copia)
+        lineas.append("%s  %s\n" % (h.hexdigest(), os.path.basename(ruta)))
+    sumas = os.path.join(tmp, "SHA256SUMS")
+    with open(sumas, "w") as f:
+        f.write("".join(lineas))
+    firma = sumas + ".sig"
+    correr("openssl", "dgst", "-sha256", "-sign", llave, "-out", firma, sumas)
+    correr("openssl", "dgst", "-sha256", "-verify", pub, "-signature", firma, sumas,
+           stdout=subprocess.DEVNULL)
+    return [(sumas, "/nvidia/SHA256SUMS"), (firma, "/nvidia/SHA256SUMS.sig")]
+
+
 def firmar_iso(iso, llave, pub, nombre):
     with tempfile.TemporaryDirectory() as tmp:
         original = os.path.join(tmp, "APKINDEX.tar.gz")
@@ -150,6 +200,11 @@ def firmar_iso(iso, llave, pub, nombre):
         with open(ruta_nuevo, "wb") as f:
             f.write(nuevo)
 
+        extra = sumas_nvidia(iso, llave, pub, tmp)
+        mapas = []
+        for local, ruta in extra:
+            mapas += ["-map", local, ruta]
+
         vol = volumen(iso)
         # Una carpeta propia junto a la ISO (mismo disco, para os.replace):
         # dos firmas a la vez no se pisan la copia.
@@ -161,7 +216,7 @@ def firmar_iso(iso, llave, pub, nombre):
             # el MBR híbrido y la partición EFI).
             r = subprocess.run(["xorriso", "-indev", iso, "-outdev", salida,
                                 "-boot_image", "any", "replay",
-                                "-map", ruta_nuevo, dentro],
+                                "-map", ruta_nuevo, dentro] + mapas,
                                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
             if r.returncode != 0:
                 error = r.stderr.decode("utf-8", "replace").splitlines()[-15:]
@@ -172,6 +227,11 @@ def firmar_iso(iso, llave, pub, nombre):
             revisado = os.path.join(tmp, "revisado.tar.gz")
             if not extraer(salida, dentro, revisado) or open(revisado, "rb").read() != nuevo:
                 die("el índice dentro de la ISO firmada no es el esperado")
+            for local, ruta in extra:
+                os.unlink(revisado)
+                if not extraer(salida, ruta, revisado) or \
+                        open(revisado, "rb").read() != open(local, "rb").read():
+                    die("%s dentro de la ISO firmada no es el esperado" % ruta)
             os.replace(salida, iso)
         finally:
             # Pase lo que pase, sin dejar la copia a medias (en la Completa,
@@ -184,7 +244,8 @@ def firmar_iso(iso, llave, pub, nombre):
             h.update(bloque)
     with open(iso + ".sha256", "w") as f:
         f.write("%s  %s\n" % (h.hexdigest(), os.path.basename(iso)))
-    print("firmar-usb: %s firmado con %s (%s)" % (os.path.basename(iso), nombre, dentro))
+    print("firmar-usb: %s firmado con %s (%s%s)" % (
+        os.path.basename(iso), nombre, dentro, ", nvidia/SHA256SUMS" if extra else ""))
 
 
 def main(isos):

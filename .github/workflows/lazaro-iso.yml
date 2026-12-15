@@ -629,7 +629,7 @@ jobs:
       # lazaro-nvidia: qué controlador de NVIDIA le toca a cada generación
       # (docs/nvidia/ARQUITECTURA.md), también con el busybox de Alpine.
       - run: sh pruebas/nvidia.sh
-      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh pruebas/nvidia.sh
+      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 openssl && sh pruebas/nvidia.sh'
       # Controlador NVIDIA (la ventana): su parte de administrador con un
       # motor, mount y flatpak de mentira, los avisos y que llegue a todos.
       - run: sh pruebas/nvidia-ventana.sh

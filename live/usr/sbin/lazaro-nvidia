@@ -46,6 +46,9 @@
 #        (lazaro-nvidia.initd), si es lo último que pasó y NVIDIA no está
 #        cargado; si no, nada.
 #
+# --desde-usb, --reparar y --quitar-todo toman /run/lazaro-nvidia.lock,
+# el mismo candado que la ventana: si otra los está usando, salen con 75.
+#
 # Lo que pasa queda en /var/log/lazaro-nvidia.log (activado, desactivado,
 # reparado, quitado, vuelta atrás). Cuando lazaro-nvidia.initd vuelve
 # solo a nouveau llama a --desactivar con LAZARO_NVIDIA_AUTO=1: así esa
@@ -205,6 +208,20 @@ REGISTRO="${LAZARO_NVIDIA_LOG:-$DESTINO/var/log/lazaro-nvidia.log}"
 # La cuenta de arranques en los que el Xorg de NVIDIA no avisó
 # (lazaro-nvidia.initd).
 INTENTOS="$DESTINO/var/lib/lazaro-nvidia/intentos-xorg"
+
+# Un solo cambio a la vez: la ventana y la terminal usan el mismo candado.
+# La ventana ya lo tiene cuando llama al motor (LAZARO_NVIDIA_CANDADO_TOMADO=1).
+candado() {
+	[ "${LAZARO_NVIDIA_CANDADO_TOMADO:-}" != 1 ] || return 0
+	command -v flock >/dev/null 2>&1 || return 0
+	exec 9>>"${LAZARO_NVIDIA_CANDADO:-/run/lazaro-nvidia.lock}" \
+		|| falla candado "no se pudo abrir el candado"
+	if ! flock -n 9; then
+		echo "ERROR=candado"
+		echo "lazaro-nvidia: otra ventana o terminal está cambiando el controlador: espera a que termine" >&2
+		exit 75
+	fi
+}
 
 # Mismo formato que anotar() de lazaro-nvidia.initd.
 anotar() {
@@ -497,18 +514,24 @@ usuario_persistenced() {
 
 # La generación y los chips de las NVIDIA, de lazaro-graficas (como en la
 # sesión live). Sin lazaro-graficas: GENERACION vacía.
+# Se busca también fuera del PATH: la sesión del escritorio no siempre
+# tiene /usr/local/sbin.
+graficas() {
+	PATH="$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin" command -v lazaro-graficas 2>/dev/null
+}
+
 leer_graficas() {
 	GENERACION="" GENERACIONES="" CHIPS="" OPTIMUS=""
-	command -v lazaro-graficas >/dev/null 2>&1 || return 0
+	g_prog=$(graficas) || return 0
 	tmp="$(mktemp)"
-	LAZARO_GRAFICAS="$tmp" lazaro-graficas --sin-cargar >/dev/null 2>&1 || true
+	LAZARO_GRAFICAS="$tmp" "$g_prog" --sin-cargar >/dev/null 2>&1 || true
 	# shellcheck disable=SC1090
 	. "$tmp"
 	rm -f "$tmp"
 }
 
 de_este_equipo() {
-	command -v lazaro-graficas >/dev/null 2>&1 \
+	graficas >/dev/null \
 		|| die "falta lazaro-graficas: pasa la generación, por ejemplo: lazaro-nvidia --rama moderna"
 	leer_graficas
 	decidir "${GENERACIONES:-${GENERACION:-ninguna}}" "${OPTIMUS:-no}"
@@ -745,6 +768,55 @@ compilar_modulo() { # PAQUETE VERSION
 		|| falla compilar "no se pudo compilar el módulo $2 para el kernel $(uname -r) (ver: akms status)"
 }
 
+# Si FIRMA es la firma RSA-SHA256 (PKCS#1 v1.5, la de openssl dgst -sign)
+# de ARCHIVO con una de las llaves en las que confía apk
+# (/etc/apk/keys). Sin openssl en el sistema: Python, que ya está.
+firma_valida() { # ARCHIVO FIRMA
+	python3 -I -c '
+import base64, glob, hashlib, os, sys
+
+def der(b, i):
+    tag, n = b[i], b[i + 1]
+    i += 2
+    if n & 0x80:
+        k = n & 0x7F
+        n = int.from_bytes(b[i:i + k], "big")
+        i += k
+    return tag, b[i:i + n], i + n
+
+def llave(texto):
+    b64 = "".join(l for l in texto.splitlines() if l and not l.startswith("-----"))
+    b = base64.b64decode(b64)
+    _, spki, _ = der(b, 0)
+    if "BEGIN RSA PUBLIC KEY" in texto:
+        rsa = spki
+    else:
+        _, _, i = der(spki, 0)
+        _, bits, _ = der(spki, i)
+        _, rsa, _ = der(bits, 1)
+    _, n, i = der(rsa, 0)
+    _, e, _ = der(rsa, i)
+    return int.from_bytes(n, "big"), int.from_bytes(e, "big")
+
+datos = open(sys.argv[1], "rb").read()
+firma = open(sys.argv[2], "rb").read()
+resumen = hashlib.sha256(datos).digest()
+for ruta in sorted(glob.glob(os.path.join(sys.argv[3], "*.pub"))):
+    try:
+        n, e = llave(open(ruta).read())
+    except (OSError, ValueError, IndexError, UnicodeDecodeError):
+        continue
+    k = (n.bit_length() + 7) // 8
+    if len(firma) != k or k < 64:
+        continue
+    m = pow(int.from_bytes(firma, "big"), e, n).to_bytes(k, "big")
+    info = bytes.fromhex("3031300d060960864801650304020105000420") + resumen
+    if m == b"\x00\x01" + b"\xff" * (k - 3 - len(info)) + b"\x00" + info:
+        sys.exit(0)
+sys.exit(1)
+' "$1" "$2" "${LAZARO_APK_KEYS:-$DESTINO/etc/apk/keys}" 2>/dev/null
+}
+
 desde_usb() { # CARPETA
 	root_o_prueba
 	m="${1:-}"
@@ -769,12 +841,16 @@ desde_usb() { # CARPETA
 	# la actual y le cambia el espacio de usuario).
 	tar="$m/nvidia/lazaro-nvidia-raiz-$VERSION_ACTUAL.tar.zst"
 	[ -f "$tar" ] || falla usb "el USB no trae el controlador $VERSION_ACTUAL (lazaro-nvidia-raiz-$VERSION_ACTUAL.tar.zst): usa una Completa más nueva"
-	if [ -f "$tar.sha256" ]; then
-		paso suma
-		esperada=$(awk 'NR == 1 { print $1 }' "$tar.sha256")
-		[ "$(sha256sum "$tar" | awk '{ print $1 }')" = "$esperada" ] \
-			|| falla suma "el sysroot del USB está dañado (no coincide con su .sha256)"
-	fi
+	# El sysroot no es un paquete: apk no lo revisa. nvidia/SHA256SUMS va
+	# firmado con la llave de Lázaro (repo/firmar-usb.py), y la suma del
+	# sysroot tiene que estar ahí.
+	paso suma
+	sumas="$m/nvidia/SHA256SUMS"
+	[ -f "$sumas" ] && [ -f "$sumas.sig" ] && firma_valida "$sumas" "$sumas.sig" \
+		|| falla firma "el USB no trae la lista de sumas del controlador firmada con la llave de Lázaro"
+	esperada=$(awk -v f="${tar##*/}" '$2 == f || $2 == "*" f { print $1; exit }' "$sumas")
+	[ -n "$esperada" ] && [ "$(sha256sum < "$tar" | awk '{ print $1 }')" = "$esperada" ] \
+		|| falla suma "el sysroot del USB está dañado (no coincide con su suma firmada)"
 	run=""
 	if [ "$RAMA" = 470 ]; then
 		run="$m/nvidia/NVIDIA-Linux-x86_64-$VERSION_470.run"
@@ -836,15 +912,16 @@ reparar() {
 
 quitar_todo() {
 	root_o_prueba
-	paso desactivar
-	desactivar
 	# rm -rf con /dev, /run o /tmp/.X11-unix montados dentro borraría los
-	# del sistema: primero se intenta soltarlos.
+	# del sistema: primero se intenta soltarlos. Si siguen (NVIDIA en uso),
+	# no se toca nada, ni siquiera la configuración.
 	if [ -d "$RAIZ_NV" ] && [ -x "$DATOS/nvidia-raiz" ]; then
 		LAZARO_NVIDIA_RAIZ="$RAIZ_NV" "$DATOS/nvidia-raiz" desmontar 2>/dev/null || true
 	fi
 	! grep -qF " $RAIZ_NV/" "$PROC/mounts" 2>/dev/null \
 		|| falla montado "el controlador de NVIDIA sigue en uso: reinicia el equipo y vuelve a intentarlo"
+	paso desactivar
+	desactivar
 	paso borrar
 	# Primero akms (que no quede registro de módulos que ya no están),
 	# después los paquetes.
@@ -860,7 +937,8 @@ quitar_todo() {
 	done
 	if [ -n "$quitar" ]; then
 		# shellcheck disable=SC2086
-		apk del --no-progress $quitar </dev/null || echo "aviso: no se pudieron quitar$quitar" >&2
+		apk del --no-progress $quitar </dev/null \
+			|| falla quitar "no se pudieron quitar los paquetes$quitar: el controlador queda desactivado (nouveau) y sus archivos siguen ahí"
 	fi
 	# Los módulos que compiló el instalador (akms no podía en el chroot).
 	for k in "$DESTINO"/lib/modules/*; do
@@ -892,8 +970,8 @@ case "${1:-}" in
 	--parches) parches ;;
 	--estado) estado ;;
 	--motivo) motivo ;;
-	--desde-usb) desde_usb "${2:-}" ;;
-	--reparar) reparar ;;
-	--quitar-todo) quitar_todo ;;
+	--desde-usb) root_o_prueba; candado; desde_usb "${2:-}" ;;
+	--reparar) root_o_prueba; candado; reparar ;;
+	--quitar-todo) root_o_prueba; candado; quitar_todo ;;
 	*) echo "uso: $0 --rama [GENERACION [OPTIMUS]] | --activar [SYSROOT.tar.zst] | --desactivar | --espacio-usuario VERSION [ARCHIVO.run] | --parches | --estado | --motivo | --desde-usb CARPETA | --reparar | --quitar-todo" >&2; exit 2 ;;
 esac

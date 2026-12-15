@@ -111,6 +111,10 @@ pax += b"\0" * (-len(pax) % 512)
 assert not pax[:100].split(b"\0")[0].startswith(b".SIGN.")
 open(os.path.join(d, "raiz/apks/x86_64/APKINDEX.tar.gz"), "wb").write(gzip.compress(pax) + z.unused_data)
 PY
+	# Como la Completa de 64 bits: nvidia/ con el sysroot y el .run de la 470.
+	mkdir -p "$ISO/raiz/nvidia"
+	echo sysroot > "$ISO/raiz/nvidia/lazaro-nvidia-raiz-620.73.04.tar.zst"
+	echo run > "$ISO/raiz/nvidia/NVIDIA-Linux-x86_64-470.256.02.run"
 	dd if=/dev/zero of="$ISO/raiz/boot/arranque.img" bs=2048 count=4 2>/dev/null
 	echo hola > "$ISO/raiz/apks/.boot_repository"
 	xorriso -as mkisofs -quiet -V "alpine-lazaro 0.3 x86_64" -R -J -b boot/arranque.img -no-emul-boot \
@@ -147,6 +151,21 @@ PY
 	es "el resto de los archivos sigue igual" \
 		'xorriso -osirrox on -indev "$ISO/salida/lazaro.iso" -extract /apks/.boot_repository "$ISO/br" >/dev/null 2>&1 && cmp -s "$ISO/br" "$ISO/raiz/apks/.boot_repository"'
 	es "el .sha256 es el de la ISO nueva" '(cd "$ISO/salida" && sha256sum -c lazaro.iso.sha256 >/dev/null 2>&1)'
+	sacar() { xorriso -osirrox on -indev "$ISO/salida/lazaro.iso" -extract "/nvidia/$1" "$ISO/$1" >/dev/null 2>&1; }
+	es "nvidia/: escribe SHA256SUMS y su firma" 'sacar SHA256SUMS && sacar SHA256SUMS.sig'
+	es "nvidia/SHA256SUMS: la suma de cada archivo" \
+		'[ "$(cat "$ISO/SHA256SUMS")" = "$(cd "$ISO/raiz/nvidia" && sha256sum NVIDIA-Linux-x86_64-470.256.02.run lazaro-nvidia-raiz-620.73.04.tar.zst)" ]'
+	es "nvidia/SHA256SUMS.sig: firmada con la misma llave" \
+		'openssl dgst -sha256 -verify "$ISO/salida/llave-usb-prueba.rsa.pub" -signature "$ISO/SHA256SUMS.sig" "$ISO/SHA256SUMS" >/dev/null'
+	# La comprobación de lazaro-nvidia --desde-usb (Python, sin openssl).
+	mkdir -p "$ISO/llaves"
+	cp "$ISO/salida/llave-usb-prueba.rsa.pub" "$ISO/llaves/"
+	sed -n '/^firma_valida()/,/^}/p' "$DIR/live/usr/sbin/lazaro-nvidia" > "$ISO/firma.sh"
+	es "lazaro-nvidia acepta esa firma" \
+		'(. "$ISO/firma.sh"; LAZARO_APK_KEYS="$ISO/llaves" DESTINO="" firma_valida "$ISO/SHA256SUMS" "$ISO/SHA256SUMS.sig")'
+	cp "$ISO/cache.rsa.pub" "$ISO/llaves/llave-usb-prueba.rsa.pub"
+	es "lazaro-nvidia la rechaza con otra llave" \
+		'! (. "$ISO/firma.sh"; LAZARO_APK_KEYS="$ISO/llaves" DESTINO="" firma_valida "$ISO/SHA256SUMS" "$ISO/SHA256SUMS.sig")'
 	es "borró la llave privada de prueba" '[ ! -e "$ISO/salida/llave-usb-prueba.rsa" ]'
 
 	# Si xorriso falla a mitad (p. ej. disco lleno), no queda la copia a

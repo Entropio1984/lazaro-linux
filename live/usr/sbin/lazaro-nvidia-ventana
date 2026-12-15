@@ -181,6 +181,12 @@ def error_motor(clave):
         "compilar": _("No se pudo preparar el controlador para tu kernel."),
         "sysroot": _("No hay un controlador oficial instalado."),
         "montado": _("El controlador oficial sigue en uso: reinicia el equipo y vuelve a intentarlo."),
+        "firma": _("El controlador del USB no está firmado con la llave de Lázaro (el USB es de una versión "
+                   "anterior o no es de Lázaro): no se puede instalar desde él."),
+        "quitar": _("No se pudieron borrar los paquetes del controlador oficial. Quedó desactivado: después "
+                    "de reiniciar se usa el libre."),
+        "candado": _("Otra ventana o una terminal está cambiando el controlador NVIDIA: espera a que "
+                     "termine."),
         "arquitectura": _("El controlador oficial de NVIDIA solo existe para equipos de 64 bits."),
     }.get(clave, "")
 
@@ -355,6 +361,9 @@ def correr_motor(argumentos, entorno_extra=None):
     ventana; lo demás queda en el registro (y como detalle si falla)."""
     entorno = dict(os.environ)
     entorno.update(entorno_extra or {})
+    # La ventana ya tiene el candado del controlador (raiz()): el motor no
+    # lo vuelve a pedir.
+    entorno["LAZARO_NVIDIA_CANDADO_TOMADO"] = "1"
     orden = [motor()] + argumentos
     registrar("$ " + " ".join(shlex.quote(o) for o in orden))
     error = ""
