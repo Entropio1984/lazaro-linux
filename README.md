@@ -565,7 +565,8 @@ portátil con dos tarjetas, una Maxwell o Pascal, un escritorio Wayland...).
   Lázaro siempre sirve), que el controlador venga firmado con la llave de
   Lázaro (Completa 0.3 o más nueva) y no esté dañado, y que haya 1,5 GB
   libres. Si hay internet, instala además
-  la pieza de NVIDIA para los juegos de Flatpak.
+  la pieza de NVIDIA para los juegos de Flatpak; si no, la ventana ofrece
+  después **Instalar la pieza para Flatpak**.
 - **Si volvió solo al libre:** dice cuándo y por qué (por ejemplo, "el
   módulo de NVIDIA no cargó") y ofrece **Reparar**, que vuelve a compilar
   el módulo y lo activa.

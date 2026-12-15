@@ -531,6 +531,30 @@ rm -f "$F/akms-falla"
 comprobar "desde-usb: si no compila, falla" sh -c '[ "$1" != 0 ] && grep -qx ERROR=compilar "$2"' _ "$rc" "$TMP/salida"
 comprobar "desde-usb: si no compila, queda nouveau" [ ! -e "$dest/etc/modprobe.d/lazaro-nvidia.conf" ]
 comprobar "desde-usb: si no compila, queda anotado" grep -q ' falló la instalación$' "$dest/var/log/lazaro-nvidia.log"
+# Sin /opt (todavía no hubo nada ahí): cuenta el disco de /.
+rmdir "$dest/opt"
+desde_usb
+comprobar "desde-usb: sin /opt, termina bien" sh -c '[ "$1" = 0 ]' _ "$rc"
+[ "$rc" = 0 ] || cat "$TMP/salida" >&2
+rm -rf "$dest/opt/lazaro-nvidia"
+VERSION_470=$(sed -n 's/^VERSION_470=\([0-9.]*\).*/\1/p' "$PROG")
+# Kepler (470): si no se puede poner su espacio de usuario, no queda el
+# sysroot de la actual a medias.
+rm -f "$dest/etc/modprobe.d/lazaro-nvidia.conf"
+printf 'C:Q1\nP:linux-lts\nV:6.18.66-r0\n\nC:Q2\nP:nvidia-470-src\nV:%s-r0\n\n' "$VERSION_470" >> "$dest/lib/apk/db/installed"
+mkdir -p "$dest/usr/src/nvidia-470-$VERSION_470"
+: > "$dest/usr/src/nvidia-470-$VERSION_470/AKMBUILD"
+echo "$VERSION_470" > "$F/akms-version"
+echo '01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GK107 [GeForce GT 740]" "" ""' > "$F/lspci-0000:01:00.0"
+# Un .run dañado en el USB (no coincide con su SHA-512): no se ejecuta.
+echo dañado > "$USB/nvidia/NVIDIA-Linux-x86_64-$VERSION_470.run"
+desde_usb
+rm -f "$USB/nvidia/NVIDIA-Linux-x86_64-$VERSION_470.run"
+echo '01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GA106 [GeForce RTX 3060]" "" ""' > "$F/lspci-0000:01:00.0"
+echo "$VA" > "$F/akms-version"
+comprobar "desde-usb: Kepler sin la 470, ERROR=espacio-usuario" sh -c '[ "$1" != 0 ] && grep -qx ERROR=espacio-usuario "$2"' _ "$rc" "$TMP/salida"
+comprobar "desde-usb: Kepler sin la 470, no deja el sysroot de la actual" [ ! -e "$dest/opt/lazaro-nvidia/raiz" ]
+comprobar "desde-usb: Kepler sin la 470, queda nouveau" [ ! -e "$dest/etc/modprobe.d/lazaro-nvidia.conf" ]
 desde_usb
 comprobar "desde-usb: termina bien" sh -c '[ "$1" = 0 ]' _ "$rc"
 [ "$rc" = 0 ] || cat "$TMP/salida" >&2
@@ -545,9 +569,19 @@ comprobar "desde-usb: avisa los pasos a la ventana" sh -c 'grep -qx PASO=paquete
 reparar() {
 	rm -f "$F/modver" "$F/apk.log" "$F/akms.log"
 	rc=0
-	env PATH="$PATH_PRUEBA" LAZARO_SYS="$TMP/sys" LAZARO_PROC="$TMP/procx" LAZARO_DESTINO="$dest" LAZARO_NVIDIA_CANDADO="$TMP/candado" "$@" \
+	env PATH="$PATH_PRUEBA" LAZARO_SYS="$TMP/sys" LAZARO_PROC="$TMP/procx" LAZARO_DESTINO="$dest" LAZARO_NVIDIA_CANDADO="$TMP/candado" \
+		XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE DESKTOP_SESSION= "$@" \
 		sh "$PROG" --reparar > "$TMP/salida" 2>&1 || rc=$?
 }
+reparar XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=XFCE
+comprobar "reparar: XFCE en Wayland, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=escritorio "$2" && [ ! -s "$3" ]' _ "$rc" "$TMP/salida" "$F/akms.log"
+reparar XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=GNOME
+comprobar "reparar: GNOME en Xorg, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=escritorio "$2" && [ ! -s "$3" ]' _ "$rc" "$TMP/salida" "$F/akms.log"
+cp "$dest/opt/lazaro-nvidia/raiz/etc/lazaro-nvidia" "$TMP/lazaro-nvidia.conf"
+: > "$dest/opt/lazaro-nvidia/raiz/etc/lazaro-nvidia"
+reparar
+cp "$TMP/lazaro-nvidia.conf" "$dest/opt/lazaro-nvidia/raiz/etc/lazaro-nvidia"
+comprobar "reparar: sin VERSION en el sysroot, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=sysroot "$2"' _ "$rc" "$TMP/salida"
 reparar
 comprobar "reparar: termina bien" [ "$rc" = 0 ]
 [ "$rc" = 0 ] || cat "$TMP/salida" >&2
@@ -586,7 +620,7 @@ comprobar "quitar-todo: sin el módulo que compiló el instalador" [ ! -e "$dest
 comprobar "quitar-todo: sin servicios ni regla de udev" sh -c '[ ! -e "$1/etc/init.d/lazaro-nvidia" ] && [ ! -e "$1/etc/init.d/nvidia-persistenced" ] && [ ! -e "$1/etc/udev/rules.d/60-lazaro-nvidia.rules" ] && [ ! -e "$1/usr/libexec/lazaro/nvidia-raiz" ]' _ "$dest"
 comprobar "quitar-todo: nouveau vuelve" [ ! -e "$dest/etc/modprobe.d/lazaro-nvidia.conf" ]
 comprobar "quitar-todo: akms antes que apk" sh -c 'grep -q "^uninstall -k all nvidia-open/all$" "$1"' _ "$F/akms.log"
-comprobar "quitar-todo: quita los paquetes instalados" grep -qx "del --no-progress nvidia-open-src" "$F/apk.log"
+comprobar "quitar-todo: quita los paquetes instalados" grep -qx "del --no-progress nvidia-open-src nvidia-470-src" "$F/apk.log"
 comprobar "quitar-todo: queda anotado" sh -c 'tail -n 1 "$1" | grep -q " quitado$"' _ "$dest/var/log/lazaro-nvidia.log"
 
 echo
