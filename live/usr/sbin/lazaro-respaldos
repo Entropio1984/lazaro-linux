@@ -696,11 +696,13 @@ def carpeta_de_copia(copia, rel):
 RESERVA_CASA = 200 * 10 ** 6
 
 
-def falta_restaurar(copia, rels, modo):
+def falta_restaurar(copia, rels, modo, formato="ext4"):
     """Cuánto ocupará de más en la carpeta personal lo que se trae. Al
     reemplazar, rsync escribe el archivo nuevo antes de borrar el viejo:
-    se suma también el más grande de los reemplazados."""
+    se suma también el más grande de los reemplazados. Lo que ya está
+    igual (tamaño y fecha) rsync no lo vuelve a escribir."""
     falta = mayor = 0
+    margen = 2 if formato in SIN_PERMISOS else 0
     vistos = set()
     for raiz in rels:
         for d, carpetas, archivos in os.walk(os.path.join(copia, raiz)):
@@ -722,7 +724,13 @@ def falta_restaurar(copia, rels, modo):
                 except OSError:
                     falta += st.st_size
                     continue
-                if modo == "reemplazar" and stat.S_ISREG(aqui.st_mode):
+                if modo != "reemplazar":
+                    continue
+                if not stat.S_ISREG(aqui.st_mode):
+                    # Un enlace u otra cosa con ese nombre: se borra y
+                    # llega el archivo entero.
+                    falta += st.st_size
+                elif aqui.st_size != st.st_size or abs(aqui.st_mtime - st.st_mtime) > margen + 0.999:
                     falta += max(0, st.st_size - aqui.st_size)
                     mayor = max(mayor, st.st_size)
     return falta + mayor
@@ -758,7 +766,7 @@ def restaurar(copia, modo, pedidas):
         if modo == "conservar":
             orden.append("--ignore-existing")
         decir("# " + _("Revisando cuánto espacio hace falta…"))
-        falta = falta_restaurar(copia, rels, modo)
+        falta = falta_restaurar(copia, rels, modo, formato)
         try:
             v = os.statvfs(CASA)
             libre = v.f_bavail * v.f_frsize
@@ -1317,7 +1325,11 @@ def ventana_principal():
             GLib.timeout_add(150, pulsar)
 
             def revisar():
-                a = analizar(rels, copia, d["formato"], lambda: estado["cancelar_revision"])
+                try:
+                    a = analizar(rels, copia, d["formato"], lambda: estado["cancelar_revision"])
+                except Exception as e:  # que la ventana nunca quede trabada
+                    registrar("error al revisar: %s" % e)
+                    a = {"error": str(e)}
                 GLib.idle_add(revisado, a)
 
             def revisado(a):
@@ -1325,6 +1337,14 @@ def ventana_principal():
                 ocupado(False)
                 resumen.set_text("")
                 if estado["cancelar_revision"]:
+                    return False
+                if "error" in a:
+                    aviso(_("No se pudo hacer la copia."), Gtk.MessageType.ERROR, a["error"])
+                    return False
+                if all(r in a["omitidas"] for r in rels):
+                    aviso(_("No se pudo hacer la copia."), Gtk.MessageType.ERROR,
+                          _("Este disco no acepta el nombre de ninguna de las carpetas elegidas (tienen letras "
+                            "como : ? * \" < > |). Cámbiales el nombre o usa un disco con formato ext4."))
                     return False
                 if a["falta"] > d["libre"]:
                     aviso(_("No cabe en el disco."), Gtk.MessageType.ERROR,
