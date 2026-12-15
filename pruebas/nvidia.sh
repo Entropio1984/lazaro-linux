@@ -573,8 +573,10 @@ reparar() {
 		XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=XFCE DESKTOP_SESSION= "$@" \
 		sh "$PROG" --reparar > "$TMP/salida" 2>&1 || rc=$?
 }
-reparar XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=GNOME
-comprobar "reparar: con GNOME o Wayland, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=escritorio "$2" && [ ! -s "$3" ]' _ "$rc" "$TMP/salida" "$F/akms.log"
+reparar XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=XFCE
+comprobar "reparar: XFCE en Wayland, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=escritorio "$2" && [ ! -s "$3" ]' _ "$rc" "$TMP/salida" "$F/akms.log"
+reparar XDG_SESSION_TYPE=x11 XDG_CURRENT_DESKTOP=GNOME
+comprobar "reparar: GNOME en Xorg, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=escritorio "$2" && [ ! -s "$3" ]' _ "$rc" "$TMP/salida" "$F/akms.log"
 cp "$dest/opt/lazaro-nvidia/raiz/etc/lazaro-nvidia" "$TMP/lazaro-nvidia.conf"
 : > "$dest/opt/lazaro-nvidia/raiz/etc/lazaro-nvidia"
 reparar

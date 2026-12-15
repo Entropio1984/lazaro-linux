@@ -134,6 +134,7 @@ es "instalar: termina en 100" 'tail -n 1 "$TMP/sal.txt" | grep -q "^#% 100 "'
 raiz instalar "$M/persona/LAZARO"
 rm -f "$TMP/flatpak-falla"
 es "sin internet para GL.nvidia: termina bien con un aviso" '[ "$rc" = 0 ] && grep -q "^AVISO=" "$TMP/sal.txt"'
+cp "$TMP/sal.txt" "$TMP/sal-sin-red.txt"
 raiz instalar "$TMP/iso"
 es "una carpeta fuera de los USB: no" '[ "$rc" = 1 ] && [ ! -e "$TMP/motor.log" ]'
 usb "$M/persona/OTRA" otra.rsa.pub
@@ -186,7 +187,7 @@ es "flatpak: instala GL.nvidia sin tocar el motor" '[ "$rc" = 0 ] && grep -q "^i
 raiz flatpak
 rm -f "$TMP/flatpak-falla"
 es "flatpak: sin internet, falla y lo dice" '[ "$rc" != 0 ] && grep -q "¿Hay internet?" "$TMP/sal.txt"'
-es "el aviso sin internet lleva al botón que se ve" 'grep -q "pulsa «Instalar la pieza para Flatpak»" "$PROG" && ! grep -q "vuelve a pulsar Reparar cuando tengas" "$PROG"'
+es "el aviso sin internet lleva al botón que se ve" 'grep "^AVISO=" "$TMP/sal-sin-red.txt" | grep -q "pulsa «Instalar la pieza para Flatpak»" && ! grep -q "Reparar cuando" "$TMP/sal-sin-red.txt"'
 
 # 5. Dos a la vez no se pisan. El otro suelta el candado recién cuando
 # esta termina (por las tuberías, sin esperas fijas).
