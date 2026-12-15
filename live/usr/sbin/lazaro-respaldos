@@ -64,7 +64,7 @@ except ImportError:
         return texto
 
 ID_APP = "io.github.entropio1984.lazaro.Respaldos"
-CASA = os.path.abspath(os.environ.get("LAZARO_RESPALDOS_CASA") or os.path.expanduser("~"))
+CASA = os.path.realpath(os.environ.get("LAZARO_RESPALDOS_CASA") or os.path.expanduser("~"))
 MOUNTS = os.environ.get("LAZARO_RESPALDOS_MOUNTS") or "/proc/mounts"
 MEDIOS = tuple(m.rstrip("/") + "/" for m in
                (os.environ.get("LAZARO_RESPALDOS_MEDIOS") or "/media:/run/media:/mnt").split(":") if m)
@@ -117,6 +117,14 @@ class Problema(Exception):
     def __init__(self, texto, codigo=1):
         super().__init__(texto)
         self.codigo = codigo
+
+
+class Cancelado(Exception):
+    """Cancelar antes o después de rsync (al revisar, al escribir)."""
+
+
+def al_cancelar(*_a):
+    raise Cancelado()
 
 
 def idioma():
@@ -332,7 +340,7 @@ def excluida(rel, es_carpeta):
     return any(fnmatch.fnmatchcase(nombre, p) for p in EXCLUIR_ARCHIVOS)
 
 
-def recorrer(rel_raiz, saltar=None):
+def recorrer(rel_raiz, saltar=None, parar=None):
     """Los archivos de una carpeta personal, como los copiaría rsync:
     sin lo excluido ni otros discos montados dentro. Da (rel, stat).
     saltar(rel): una carpeta por la que no hay que entrar."""
@@ -343,6 +351,8 @@ def recorrer(rel_raiz, saltar=None):
         return
     pendientes = [rel_raiz]
     while pendientes:
+        if parar and parar():
+            return
         rel_d = pendientes.pop()
         try:
             entradas = list(os.scandir(os.path.join(CASA, rel_d)))
@@ -370,7 +380,7 @@ def nombre_no_sirve(nombre):
         bool(RESERVADOS.match(nombre))
 
 
-def analizar(rels, carpeta_copia, formato):
+def analizar(rels, carpeta_copia, formato, parar=None):
     """Cuánto falta copiar (lo que no está o cambió de tamaño o fecha en
     la copia) y qué no se va a poder guardar en ese formato."""
     total = falta = 0
@@ -383,8 +393,13 @@ def analizar(rels, carpeta_copia, formato):
             malos.append(rel + "/")
             return True
         return False
+    omitidas = []
     for raiz in rels:
-        for rel, st in recorrer(raiz, saltar):
+        if formato in SIN_PERMISOS and any(nombre_no_sirve(p) for p in raiz.split("/")):
+            malos.append(raiz + "/")
+            omitidas.append(raiz)
+            continue
+        for rel, st in recorrer(raiz, saltar, parar):
             if not stat.S_ISREG(st.st_mode):
                 continue
             total += st.st_size
@@ -395,13 +410,13 @@ def analizar(rels, carpeta_copia, formato):
                 malos.append(rel)
                 continue
             try:
-                d = os.stat(os.path.join(carpeta_copia, rel))
-                if d.st_size == st.st_size and abs(d.st_mtime - st.st_mtime) <= margen + 0.999:
+                d = os.lstat(os.path.join(carpeta_copia, rel))
+                if stat.S_ISREG(d.st_mode) and d.st_size == st.st_size and abs(d.st_mtime - st.st_mtime) <= margen + 0.999:
                     continue
             except OSError:
                 pass
             falta += st.st_size
-    return {"total": total, "falta": falta, "grandes": grandes, "malos": malos}
+    return {"total": total, "falta": falta, "grandes": grandes, "malos": malos, "omitidas": omitidas}
 
 
 # --- Estado -------------------------------------------------------------------
@@ -474,8 +489,7 @@ def correr_rsync(orden, texto_avance):
             p.terminate()
         except OSError:
             pass
-    for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
-        signal.signal(s, al_parar)
+    previos = {s: signal.signal(s, al_parar) for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
     errores = []
 
     def leer_errores():
@@ -504,8 +518,10 @@ def correr_rsync(orden, texto_avance):
                 decir("#%% %d %s" % (pct, texto_avance % {"queda": queda}))
     rc = p.wait()
     hilo.join(5)
-    for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
-        signal.signal(s, signal.SIG_DFL)
+    for t in (p.stdout, p.stderr):
+        t.close()
+    for s, h in previos.items():
+        signal.signal(s, h)
     for e in errores:
         registrar("rsync: %s" % e)
     if parar["si"]:
@@ -571,6 +587,10 @@ def respaldar(punto, rels_o_rutas):
             decir("! " + _("No cabe en FAT32 (4 GB o más): %s (%s)") % (rel, tamano(n)))
         for rel in a["malos"][:20]:
             decir("! " + _("Nombre que este disco no acepta: %s") % rel)
+        rels = [rel for rel in rels if rel not in a["omitidas"]]
+        if not rels:
+            raise Problema(_("Este disco no acepta el nombre de ninguna de las carpetas elegidas (tienen letras "
+                             "como : ? * \" < > |). Cámbiales el nombre o usa un disco con formato ext4."))
         def sigue_conectado():
             # Si el disco se desconectó, la carpeta vacía donde estaba
             # montado ya es otro disco (el del equipo): ahí no se guarda.
@@ -596,23 +616,27 @@ def respaldar(punto, rels_o_rutas):
         # o más se saltan (ya se avisó): así rsync no termina con error por
         # ellos. Con lista y no con --max-size: el rsync 3.5 de Alpine
         # rechaza --max-size=4294967295 ("is too large").
-        saltar = a["malos"] + [rel for rel, _n in a["grandes"]]
+        saltar = [m for m in a["malos"] if m.rstrip("/") not in a["omitidas"]] + \
+            [rel for rel, _n in a["grandes"]]
         lista_malos = None
-        if saltar:
-            import tempfile
-            lista_malos = tempfile.NamedTemporaryFile("wb", prefix="lazaro-respaldos-", delete=False)
-            for rel in saltar:
-                lista_malos.write(b"/" + re.sub(rb"([\\*?\[])", rb"\\\1", os.fsencode(rel.rstrip("/"))) +
-                                  (b"/" if rel.endswith("/") else b"") + b"\0")
-            lista_malos.close()
-            orden += ["--from0", "--exclude-from=" + lista_malos.name]
-        orden += [os.path.join(CASA, ".", rel) for rel in rels] + [copia + "/"]
-        decir("#% 0 " + _("Copiando…"))
         try:
+            if saltar:
+                import tempfile
+                with tempfile.NamedTemporaryFile("wb", prefix="lazaro-respaldos-", delete=False) as f:
+                    lista_malos = f.name
+                    for rel in saltar:
+                        f.write(b"/" + re.sub(rb"([\\*?\[])", rb"\\\1", os.fsencode(rel.rstrip("/"))) +
+                                (b"/" if rel.endswith("/") else b"") + b"\0")
+                orden += ["--from0", "--exclude-from=" + lista_malos]
+            orden += [os.path.join(CASA, ".", rel) for rel in rels] + [copia + "/"]
+            decir("#% 0 " + _("Copiando…"))
             rc, errores = correr_rsync(orden, _("Copiando… (queda %(queda)s)"))
         finally:
             if lista_malos is not None:
-                os.unlink(lista_malos.name)
+                try:
+                    os.unlink(lista_malos)
+                except OSError:
+                    pass
         if rc == CANCELADO:
             registrar("detenida")
             raise Problema(_("Se detuvo la copia."), CANCELADO)
@@ -643,6 +667,9 @@ def respaldar(punto, rels_o_rutas):
             fallan = no_copiados(errores)
             for f in fallan[:20]:
                 decir("! " + _("No se copió: %s") % f)
+            if not fallan:
+                for e in errores[-6:]:
+                    decir("! " + e)
             registrar("terminada con %d archivos sin copiar" % len(fallan))
             return PARCIAL
         registrar("terminada bien")
@@ -651,13 +678,63 @@ def respaldar(punto, rels_o_rutas):
         cerrojo.close()
 
 
+def carpeta_de_copia(copia, rel):
+    """Una carpeta de la copia que se puede traer: de verdad una carpeta
+    (no un enlace) y adentro de la copia."""
+    if not relativa_segura(rel):
+        return False
+    ruta = copia
+    for parte in rel.split("/"):
+        ruta = os.path.join(ruta, parte)
+        if os.path.islink(ruta):
+            return False
+    return os.path.isdir(ruta) and dentro(ruta, copia)
+
+
+# Lo que se deja libre en la carpeta personal al restaurar, para que la
+# sesión no se quede sin espacio: 200 MB, o el 5 % en un disco chico.
+RESERVA_CASA = 200 * 10 ** 6
+
+
+def falta_restaurar(copia, rels, modo):
+    """Cuánto ocupará de más en la carpeta personal lo que se trae. Al
+    reemplazar, rsync escribe el archivo nuevo antes de borrar el viejo:
+    se suma también el más grande de los reemplazados."""
+    falta = mayor = 0
+    vistos = set()
+    for raiz in rels:
+        for d, carpetas, archivos in os.walk(os.path.join(copia, raiz)):
+            carpetas[:] = [c for c in carpetas if not os.path.islink(os.path.join(d, c))]
+            for a in archivos:
+                origen = os.path.join(d, a)
+                rel = os.path.relpath(origen, copia)
+                if rel in vistos:
+                    continue
+                vistos.add(rel)
+                try:
+                    st = os.lstat(origen)
+                except OSError:
+                    continue
+                if not stat.S_ISREG(st.st_mode):
+                    continue
+                try:
+                    aqui = os.lstat(os.path.join(CASA, rel))
+                except OSError:
+                    falta += st.st_size
+                    continue
+                if modo == "reemplazar" and stat.S_ISREG(aqui.st_mode):
+                    falta += max(0, st.st_size - aqui.st_size)
+                    mayor = max(mayor, st.st_size)
+    return falta + mayor
+
+
 def restaurar(copia, modo, pedidas):
     if modo not in ("conservar", "reemplazar"):
         raise Problema(_("Modo desconocido: %s") % modo, 2)
     meta = leer_meta(copia)
     if meta is None:
         raise Problema(_("Esa carpeta no es una copia de seguridad de Lázaro."))
-    rels = [c for c in meta["carpetas"] if os.path.isdir(os.path.join(copia, c))]
+    rels = [c for c in meta["carpetas"] if carpeta_de_copia(copia, c)]
     if pedidas:
         faltan = [c for c in pedidas if c not in rels]
         if faltan:
@@ -680,6 +757,18 @@ def restaurar(copia, modo, pedidas):
         orden.append("--safe-links")
         if modo == "conservar":
             orden.append("--ignore-existing")
+        decir("# " + _("Revisando cuánto espacio hace falta…"))
+        falta = falta_restaurar(copia, rels, modo)
+        try:
+            v = os.statvfs(CASA)
+            libre = v.f_bavail * v.f_frsize
+            reserva = min(RESERVA_CASA, v.f_blocks * v.f_frsize // 20)
+        except OSError:
+            libre = None
+        if libre is not None and falta + reserva > libre:
+            raise Problema(_("No hay espacio en tu carpeta personal: hay que traer %s y quedan %s libres. "
+                             "Libera espacio (por ejemplo con Liberar espacio) o restaura menos carpetas.")
+                           % (tamano(falta), tamano(libre)))
         orden += [os.path.join(copia, ".", rel) for rel in rels] + [CASA + "/"]
         decir("#% 0 " + _("Restaurando…"))
         rc, errores = correr_rsync(orden, _("Restaurando… (queda %(queda)s)"))
@@ -687,8 +776,12 @@ def restaurar(copia, modo, pedidas):
             registrar("restauración detenida")
             raise Problema(_("Se detuvo la restauración."), CANCELADO)
         if rc == 23:
-            for f in no_copiados(errores)[:20]:
+            fallan = no_copiados(errores)
+            for f in fallan[:20]:
                 decir("! " + _("No se restauró: %s") % f)
+            if not fallan:
+                for e in errores[-6:]:
+                    decir("! " + e)
             return PARCIAL
         if rc not in (0, 24):
             raise Problema(explicar_error(rc, errores))
@@ -699,15 +792,28 @@ def restaurar(copia, modo, pedidas):
 
 
 def orden_cli(argv):
+    # Cancelar también mientras revisa o termina de escribir (no solo
+    # mientras rsync copia).
+    for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(s, al_cancelar)
     try:
         if argv[0] == "--respaldar" and len(argv) >= 3:
             return respaldar(argv[1], argv[2:])
         if argv[0] == "--restaurar" and len(argv) >= 3:
             return restaurar(argv[1], argv[2], argv[3:])
+    except Cancelado:
+        registrar("detenida")
+        print(_("Se detuvo la copia.") if argv[0] == "--respaldar" else _("Se detuvo la restauración."),
+              flush=True)
+        return CANCELADO
     except Problema as e:
         registrar("problema: %s" % e)
         print(str(e), flush=True)
         return e.codigo
+    except OSError as e:
+        registrar("error: %s" % e)
+        print(_("No se pudo terminar: %s") % (e.strerror or e), flush=True)
+        return 1
     print("Uso: lazaro-respaldos --respaldar DISCO CARPETA... | --restaurar COPIA conservar|reemplazar "
           "[CARPETA...]", file=sys.stderr)
     return 2
@@ -740,7 +846,8 @@ def ventana_principal():
     from gi.repository import GdkPixbuf, Gio, GLib, Gtk, Pango
 
     estado = {"trabajando": False, "proceso": None, "destinos": [], "pesos": {}, "copias": [],
-              "extra": [], "copia_elegida": None}
+              "copia_elegida": None, "llenando": False, "casillas_de": None, "revisando": False,
+              "cancelar_revision": False}
 
     def etiqueta(texto, clases=(), **props):
         e = Gtk.Label(label=texto, xalign=0, wrap=True, **props)
@@ -981,53 +1088,77 @@ def ventana_principal():
                 return
             antes = combo.get_active_id()
             estado["destinos"] = nuevos
-            combo.remove_all()
-            for d in nuevos:
-                combo.append(d["punto"], _("%s — %s libres de %s (%s)") % (
-                    d["nombre"], tamano(d["libre"]), tamano(d["total"]), d["punto"]))
-            if antes and any(d["punto"] == antes for d in nuevos):
-                combo.set_active_id(antes)
-            elif nuevos:
-                # Mejor el que ya tiene una copia de esta persona.
-                propio = [d for d in nuevos if any(c["propia"] for c in d["copias"])]
-                combo.set_active_id((propio or nuevos)[0]["punto"])
+            # Redibujar la lista no cuenta como elegir otro disco: lo que
+            # la persona eligió en Restaurar se queda como estaba.
+            estado["llenando"] = True
+            try:
+                combo.remove_all()
+                for d in nuevos:
+                    combo.append(d["punto"], _("%s — %s libres de %s (%s)") % (
+                        d["nombre"], tamano(d["libre"]), tamano(d["total"]), d["punto"]))
+                if antes and any(d["punto"] == antes for d in nuevos):
+                    combo.set_active_id(antes)
+                elif nuevos:
+                    # Mejor el que ya tiene una copia de esta persona.
+                    propio = [d for d in nuevos if any(c["propia"] for c in d["copias"])]
+                    combo.set_active_id((propio or nuevos)[0]["punto"])
+            finally:
+                estado["llenando"] = False
             llenar_copias()
             botones()
 
-        def llenar_copias(*_a):
+        def disco_cambiado(*_a):
+            if not estado["llenando"]:
+                llenar_copias()
+                botones()
+
+        def llenar_copias(preferir=None):
             d = elegido()
+            antes = preferir or combo_c.get_active_id()
             estado["copias"] = list(d["copias"]) if d else []
             if estado["copia_elegida"] and estado["copia_elegida"]["ruta"] not in \
                     [c["ruta"] for c in estado["copias"]] and estado["copia_elegida"].get("a_mano"):
                 estado["copias"].append(estado["copia_elegida"])
-            combo_c.remove_all()
-            for c in estado["copias"]:
-                combo_c.append(c["ruta"], _("Copia de %s (%s) — %s") % (c["usuario"], c["equipo"],
-                                                                         fecha_corta(c["fecha"])))
-            if estado["copias"]:
-                propia = [c for c in estado["copias"] if c.get("a_mano")] or \
-                    [c for c in estado["copias"] if c["propia"]] or estado["copias"]
-                combo_c.set_active_id(propia[0]["ruta"])
-            else:
-                elegir_copia()
+            estado["llenando"] = True
+            try:
+                combo_c.remove_all()
+                for c in estado["copias"]:
+                    combo_c.append(c["ruta"], _("Copia de %s (%s) — %s") % (c["usuario"], c["equipo"],
+                                                                             fecha_corta(c["fecha"])))
+                if antes and any(c["ruta"] == antes for c in estado["copias"]):
+                    combo_c.set_active_id(antes)
+                elif estado["copias"]:
+                    propia = [c for c in estado["copias"] if c.get("a_mano")] or \
+                        [c for c in estado["copias"] if c["propia"]] or estado["copias"]
+                    combo_c.set_active_id(propia[0]["ruta"])
+            finally:
+                estado["llenando"] = False
+            elegir_copia()
             sin_copia.set_visible(not estado["copias"])
 
         def elegir_copia(*_a):
+            if estado["llenando"]:
+                return
             ruta = combo_c.get_active_id()
             estado["copia_elegida"] = next((c for c in estado["copias"] if c["ruta"] == ruta), None)
+            # La misma copia: se respetan las casillas que la persona quitó.
+            desmarcadas = set()
+            if ruta is not None and ruta == estado["casillas_de"]:
+                desmarcadas = {rel for rel, c in casillas_r.items() if not c.get_active()}
             for c in list(casillas_r.values()):
                 lista_r.remove(c)
             casillas_r.clear()
+            estado["casillas_de"] = ruta
             for rel in (estado["copia_elegida"] or {}).get("carpetas", []):
-                if os.path.isdir(os.path.join(estado["copia_elegida"]["ruta"], rel)):
-                    c = Gtk.CheckButton(label=rel, active=True)
+                if carpeta_de_copia(estado["copia_elegida"]["ruta"], rel):
+                    c = Gtk.CheckButton(label=rel, active=rel not in desmarcadas)
                     c.connect("toggled", lambda *_a: botones())
                     casillas_r[rel] = c
                     lista_r.pack_start(c, False, False, 0)
                     c.show()
             botones()
 
-        combo.connect("changed", lambda *_a: (llenar_copias(), botones()))
+        combo.connect("changed", disco_cambiado)
         combo_c.connect("changed", elegir_copia)
 
         def revisar_cada_tanto():
@@ -1051,7 +1182,14 @@ def ventana_principal():
                 aviso(_("Elige una carpeta dentro de tu carpeta personal."), Gtk.MessageType.WARNING,
                       _("Así, al restaurar, cada archivo vuelve a su lugar."))
                 return
-            agregar_casilla(os.path.relpath(os.path.realpath(ruta), os.path.realpath(CASA)), True)
+            rel = os.path.relpath(os.path.realpath(ruta), os.path.realpath(CASA))
+            partes = rel.split("/")
+            if any(excluida("/".join(partes[:i]), True) for i in range(1, len(partes) + 1)):
+                aviso(_("Esa carpeta no se guarda en las copias."), Gtk.MessageType.WARNING,
+                      _("Es la papelera o archivos temporales (caché, miniaturas) que los programas vuelven "
+                        "a crear solos."))
+                return
+            agregar_casilla(rel, True)
             botones()
 
         def buscar_copia():
@@ -1060,7 +1198,12 @@ def ventana_principal():
             dlg.add_button(_("Cancelar"), Gtk.ResponseType.CANCEL)
             dlg.add_button(_("Elegir"), Gtk.ResponseType.OK)
             d = elegido()
-            dlg.set_current_folder(d["punto"] if d else "/media")
+            inicio = "/media"
+            for m in ("/run/media/" + usuario(), "/media/" + usuario()):
+                if os.path.isdir(m):
+                    inicio = m
+                    break
+            dlg.set_current_folder(d["punto"] if d else inicio)
             r = dlg.run()
             ruta = dlg.get_filename() if r == Gtk.ResponseType.OK else None
             dlg.destroy()
@@ -1075,7 +1218,7 @@ def ventana_principal():
                  "fecha": str(meta.get("fecha") or ""), "carpetas": meta["carpetas"], "propia": False,
                  "a_mano": True}
             estado["copia_elegida"] = c
-            llenar_copias()
+            llenar_copias(preferir=ruta)
 
         def ocupado(si, cancelable=False):
             estado["trabajando"] = si
@@ -1096,7 +1239,7 @@ def ventana_principal():
             def trabajo():
                 sal, rc, p = "", 1, None
                 try:
-                    p = subprocess.Popen([sys.executable, os.path.abspath(sys.argv[0])] + argumentos,
+                    p = subprocess.Popen([sys.executable, os.path.realpath(__file__)] + argumentos,
                                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
                                          start_new_session=True)
                     estado["proceso"] = p
@@ -1111,6 +1254,8 @@ def ventana_principal():
                             GLib.idle_add(resumen.set_text, partes[1] if len(partes) > 1 else "")
                         elif linea.startswith("# "):
                             GLib.idle_add(resumen.set_text, linea[2:].strip())
+                        elif linea.startswith("! "):
+                            sal += "• " + linea[2:]
                         else:
                             sal += linea
                     rc = p.wait()
@@ -1131,6 +1276,7 @@ def ventana_principal():
             return False
 
         def cancelar():
+            estado["cancelar_revision"] = True
             p = estado["proceso"]
             if p is not None:
                 try:
@@ -1157,17 +1303,29 @@ def ventana_principal():
                 llenar(forzar=True)
                 aviso(_("El disco se desconectó: conéctalo de nuevo."), Gtk.MessageType.WARNING)
                 return
-            ocupado(True)
+            ocupado(True, cancelable=True)
+            estado["cancelar_revision"] = False
             resumen.set_text(_("Revisando qué falta copiar…"))
             copia = os.path.join(d["punto"], nombre_respaldo())
+            # Mientras revisa no hay porcentaje: la barra se mueve.
+            estado["revisando"] = True
+
+            def pulsar():
+                if estado["revisando"]:
+                    barra.pulse()
+                return estado["revisando"]
+            GLib.timeout_add(150, pulsar)
 
             def revisar():
-                a = analizar(rels, copia, d["formato"])
+                a = analizar(rels, copia, d["formato"], lambda: estado["cancelar_revision"])
                 GLib.idle_add(revisado, a)
 
             def revisado(a):
+                estado["revisando"] = False
                 ocupado(False)
                 resumen.set_text("")
+                if estado["cancelar_revision"]:
+                    return False
                 if a["falta"] > d["libre"]:
                     aviso(_("No cabe en el disco."), Gtk.MessageType.ERROR,
                           _("Hay que copiar %s y quedan %s libres: faltan %s. Elige menos carpetas o usa un "

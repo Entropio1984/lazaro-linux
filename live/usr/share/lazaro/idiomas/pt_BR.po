@@ -2863,3 +2863,21 @@ msgstr "O disco foi desconectado: conecte-o de novo."
 
 msgid "El disco se desconectó antes de terminar: conéctalo y vuelve a hacer la copia."
 msgstr "O disco foi desconectado antes de terminar: conecte-o e faça a cópia de novo."
+
+msgid "Este disco no acepta el nombre de ninguna de las carpetas elegidas (tienen letras como : ? * \" < > |). Cámbiales el nombre o usa un disco con formato ext4."
+msgstr "Este disco não aceita o nome de nenhuma das pastas escolhidas (têm caracteres como : ? * \" < > |). Mude o nome delas ou use um disco com formato ext4."
+
+msgid "Revisando cuánto espacio hace falta…"
+msgstr "Verificando quanto espaço é necessário…"
+
+msgid "No hay espacio en tu carpeta personal: hay que traer %s y quedan %s libres. Libera espacio (por ejemplo con Liberar espacio) o restaura menos carpetas."
+msgstr "Não há espaço na sua pasta pessoal: é preciso trazer %s e restam %s livres. Libere espaço (por exemplo com Liberar espaço) ou restaure menos pastas."
+
+msgid "No se pudo terminar: %s"
+msgstr "Não foi possível terminar: %s"
+
+msgid "Esa carpeta no se guarda en las copias."
+msgstr "Essa pasta não é salva nas cópias."
+
+msgid "Es la papelera o archivos temporales (caché, miniaturas) que los programas vuelven a crear solos."
+msgstr "É a lixeira ou arquivos temporários (cache, miniaturas) que os programas criam de novo sozinhos."

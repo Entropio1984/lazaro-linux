@@ -2138,11 +2138,11 @@ msgid "Revisando qué falta copiar…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
-msgid "El disco se desconectó: conéctalo de nuevo."
+msgid "Este disco no acepta el nombre de ninguna de las carpetas elegidas (tienen letras como : ? * \" < > |). Cámbiales el nombre o usa un disco con formato ext4."
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
-msgid "Copiando…"
+msgid "El disco se desconectó: conéctalo de nuevo."
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
@@ -2163,6 +2163,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
 msgid "Modo desconocido: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Revisando cuánto espacio hace falta…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
@@ -2202,7 +2206,19 @@ msgid "No cabe: hay que copiar %s y en el disco quedan %s libres (faltan %s)."
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
+msgid "Copiando…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
 msgid "La copia no tiene: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "No hay espacio en tu carpeta personal: hay que traer %s y quedan %s libres. Libera espacio (por ejemplo con Liberar espacio) o restaura menos carpetas."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "No se pudo terminar: %s"
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
@@ -2231,6 +2247,14 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
 msgid "Así, al restaurar, cada archivo vuelve a su lugar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Esa carpeta no se guarda en las copias."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Es la papelera o archivos temporales (caché, miniaturas) que los programas vuelven a crear solos."
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
@@ -2263,14 +2287,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
 msgid "Este disco es FAT32: los archivos de 4 GB o más no se pueden guardar."
-msgstr ""
-
-#: live/usr/sbin/lazaro-respaldos
-msgid "%s — %s libres de %s (%s)"
-msgstr ""
-
-#: live/usr/sbin/lazaro-respaldos
-msgid "Copia de %s (%s) — %s"
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
@@ -2319,6 +2335,14 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
 msgid "No cabe: elige menos carpetas o usa un disco más grande."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "%s — %s libres de %s (%s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Copia de %s (%s) — %s"
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
