@@ -182,8 +182,24 @@ sys.exit(g["orden_cli"](["--restaurar", sys.argv[2], "reemplazar"]))
 EOF
 es "no restaura si no cabe en la carpeta personal (y no toca nada)" \
 	'[ "$rc" = 1 ] && grep -q "No hay espacio en tu carpeta personal" "$TMP/sal.txt" && [ "$(cat "$C/Documentos/viejo/nota.txt")" = "cambiada otra vez" ]'
-es "reemplazar cuenta el archivo nuevo entero (rsync lo escribe antes de borrar el viejo)" \
-	'python3 -c "import runpy,sys; g=runpy.run_path(sys.argv[1]); sys.exit(not g[\"falta_restaurar\"](sys.argv[2], [\"Documentos\", \"Documentos/viejo\"], \"reemplazar\") >= 6)" "$PROG" "$K"'
+es "reemplazar no cuenta lo que ya está igual (rsync no lo vuelve a escribir)" \
+	'python3 -c "import runpy,sys; g=runpy.run_path(sys.argv[1]); sys.exit(g[\"falta_restaurar\"](sys.argv[2], [\"Imágenes\"], \"reemplazar\") != 0)" "$PROG" "$K"'
+ln -s carta.txt "$C/Documentos/enlace-local"
+mkdir -p "$TMP/solo-enlace/Documentos"
+printf '123456' > "$TMP/solo-enlace/Documentos/enlace-local"
+es "reemplazar cuenta entero lo que llega en lugar de un enlace" \
+	'python3 -c "import runpy,sys; g=runpy.run_path(sys.argv[1]); sys.exit(g[\"falta_restaurar\"](sys.argv[2], [\"Documentos\"], \"reemplazar\") != 6)" "$PROG" "$TMP/solo-enlace"'
+rm -f "$C/Documentos/enlace-local"
+# Copia con un solo archivo de 10 bytes que reemplaza uno de 4: crece 6 y
+# por un momento están los dos (10 más). Carpeta y subcarpeta, sin
+# contarlo dos veces: 16 justos.
+mkdir -p "$TMP/reemp/Documentos/sub"
+printf '0123456789' > "$TMP/reemp/Documentos/sub/r.bin"
+mkdir -p "$C/Documentos/sub"
+printf 'abcd' > "$C/Documentos/sub/r.bin"
+es "reemplazar cuenta el archivo nuevo entero (rsync lo escribe antes de borrar el viejo), sin contar dos veces" \
+	'python3 -c "import runpy,sys; g=runpy.run_path(sys.argv[1]); sys.exit(g[\"falta_restaurar\"](sys.argv[2], [\"Documentos\", \"Documentos/sub\"], \"reemplazar\") != 16)" "$PROG" "$TMP/reemp"'
+rm -rf "$C/Documentos/sub"
 mkdir -p "$TMP/falsa/Documentos"
 rc=0
 restaurar "$TMP/falsa" conservar > "$TMP/sal.txt" 2>&1 || rc=$?
@@ -233,8 +249,16 @@ for a; do case "\$a" in --exclude-from=*) tr '\\0' '\\n' < "\${a#--exclude-from=
 exit 0
 EOF
 chmod 755 "$TMP/anota/rsync"
+# (Con el disco de mentira diciendo que hay lugar: el /tmp de quien
+# corre las pruebas puede tener menos de 5 GB libres.)
 rc=0
-LAZARO_RESPALDOS_PATH="$TMP/anota" respaldar "$M/ana/MI DISCO" Videos > "$TMP/sal.txt" 2>&1 || rc=$?
+LAZARO_RESPALDOS_PATH="$TMP/anota" python3 - "$PROG" "$M/ana/MI DISCO" > "$TMP/sal.txt" 2>&1 <<'EOF' || rc=$?
+import runpy, sys
+g = runpy.run_path(sys.argv[1])["orden_cli"].__globals__
+destino = g["destino"]
+g["destino"] = lambda p: destino(p) and dict(destino(p), libre=10 ** 13)
+sys.exit(g["orden_cli"](["--respaldar", sys.argv[2], "Videos"]))
+EOF
 es "exFAT: el archivo grande sí se guarda" '[ "$rc" = 0 ] && grep -q "/Videos$" "$TMP/anota.txt" && ! grep -q pelicula "$TMP/anota.txt" && ! grep -q "^! " "$TMP/sal.txt"'
 mkdir -p "$C/Notas: 2026"
 echo nota > "$C/Notas: 2026/n.txt"

@@ -2298,6 +2298,10 @@ msgid "…y %d más."
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
+msgid "No se pudo hacer la copia."
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
 msgid "No cabe en el disco."
 msgstr ""
 
@@ -2395,10 +2399,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
 msgid "Lo que alcanzó a copiarse quedó guardado: la próxima vez sigue desde ahí, sin empezar de cero."
-msgstr ""
-
-#: live/usr/sbin/lazaro-respaldos
-msgid "No se pudo hacer la copia."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usb
