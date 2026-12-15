@@ -603,8 +603,10 @@ cp "$dest/opt/lazaro-nvidia/raiz/etc/lazaro-nvidia" "$TMP/lazaro-nvidia.conf"
 reparar
 cp "$TMP/lazaro-nvidia.conf" "$dest/opt/lazaro-nvidia/raiz/etc/lazaro-nvidia"
 comprobar "reparar: sin VERSION en el sysroot, no" sh -c '[ "$1" != 0 ] && grep -qx ERROR=sysroot "$2"' _ "$rc" "$TMP/salida"
-reparar
+rm -f "$F/mkinitfs.log"
+reparar LAZARO_NVIDIA_INITRAMFS_PRUEBA=1
 comprobar "reparar: termina bien" [ "$rc" = 0 ]
+comprobar "reparar: mkinitfs una sola vez por kernel" sh -c '[ "$(cat "$1")" = 6.18.66-0-lts ]' _ "$F/mkinitfs.log"
 [ "$rc" = 0 ] || cat "$TMP/salida" >&2
 comprobar "reparar: vuelve a compilar con akms" grep -q "^install -k all -r $dest/usr/src/nvidia-open-$VA$" "$F/akms.log"
 comprobar "reparar: queda anotado" grep -q " reparado $VA$" "$dest/var/log/lazaro-nvidia.log"
@@ -629,13 +631,17 @@ comprobar "quitar-todo: con el sysroot montado, no borra" sh -c '[ "$1" != 0 ] &
 comprobar "quitar-todo: con el sysroot montado, sigue activado" grep -qx 'blacklist nouveau' "$dest/etc/modprobe.d/lazaro-nvidia.conf"
 : > "$TMP/procx/mounts"
 echo 1 > "$F/apk-rc"
-quitar
+rm -f "$F/mkinitfs.log"
+quitar LAZARO_NVIDIA_INITRAMFS_PRUEBA=1
 rm -f "$F/apk-rc"
+comprobar "quitar-todo: si apk no puede quitar, el initramfs se rehace igual (sin la lista negra)" grep -qx "6.18.66-0-lts" "$F/mkinitfs.log"
 comprobar "quitar-todo: si apk no puede quitar, falla" sh -c '[ "$1" != 0 ] && grep -qx ERROR=quitar "$2"' _ "$rc" "$TMP/salida"
 comprobar "quitar-todo: si apk no puede quitar, el sysroot sigue" [ -x "$dest/opt/lazaro-nvidia/raiz/usr/bin/Xorg" ]
 comprobar "quitar-todo: si apk no puede quitar, no anota quitado" sh -c '! tail -n 1 "$1" | grep -q " quitado$"' _ "$dest/var/log/lazaro-nvidia.log"
-quitar
+rm -f "$F/mkinitfs.log"
+quitar LAZARO_NVIDIA_INITRAMFS_PRUEBA=1
 comprobar "quitar-todo: termina bien" [ "$rc" = 0 ]
+comprobar "quitar-todo: mkinitfs una sola vez por kernel" sh -c '[ "$(cat "$1")" = 6.18.66-0-lts ]' _ "$F/mkinitfs.log"
 comprobar "quitar-todo: sin sysroot" [ ! -e "$dest/opt/lazaro-nvidia" ]
 comprobar "quitar-todo: sin el módulo que compiló el instalador" [ ! -e "$dest/lib/modules/6.18.66-0-lts/extra/nvidia" ]
 comprobar "quitar-todo: sin servicios ni regla de udev" sh -c '[ ! -e "$1/etc/init.d/lazaro-nvidia" ] && [ ! -e "$1/etc/init.d/nvidia-persistenced" ] && [ ! -e "$1/etc/udev/rules.d/60-lazaro-nvidia.rules" ] && [ ! -e "$1/usr/libexec/lazaro/nvidia-raiz" ]' _ "$dest"

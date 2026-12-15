@@ -280,7 +280,9 @@ quitar_nvml() {
 SIN_INITRAMFS=""
 rehacer_initramfs() {
 	# nouveau tiene que quedar fuera también en el arranque temprano.
-	[ -z "$DESTINO" ] || return 0
+	# (Con LAZARO_DESTINO no se toca, salvo en pruebas con un mkinitfs
+	# de mentira: LAZARO_NVIDIA_INITRAMFS_PRUEBA=1.)
+	[ -z "$DESTINO" ] || [ "${LAZARO_NVIDIA_INITRAMFS_PRUEBA:-}" = 1 ] || return 0
 	[ "$SIN_INITRAMFS" != 1 ] || return 0
 	command -v mkinitfs >/dev/null 2>&1 || return 0
 	mkinitfs "$(uname -r)" >/dev/null || echo "aviso: no se pudo rehacer el initramfs" >&2
@@ -298,7 +300,7 @@ kernels_instalados() {
 # actualizó el kernel sin reiniciar, el que arranca la próxima vez es el
 # nuevo.
 rehacer_initramfs_todos() {
-	[ -z "$DESTINO" ] || return 0
+	[ -z "$DESTINO" ] || [ "${LAZARO_NVIDIA_INITRAMFS_PRUEBA:-}" = 1 ] || return 0
 	command -v mkinitfs >/dev/null 2>&1 || return 0
 	for k in $(kernels_instalados); do
 		mkinitfs "$k" >/dev/null || echo "aviso: no se pudo rehacer el initramfs de $k" >&2
@@ -985,9 +987,11 @@ quitar_todo() {
 		[ -z "$(version_instalada "$p")" ] || quitar="$quitar $p"
 	done
 	if [ -n "$quitar" ]; then
+		# Si falla, el initramfs igual tiene que quedar sin la lista
+		# negra de nouveau (desactivar no lo rehízo: SIN_INITRAMFS).
 		# shellcheck disable=SC2086
 		apk del --no-progress $quitar </dev/null \
-			|| falla quitar "no se pudieron quitar los paquetes$quitar: el controlador queda desactivado (nouveau) y sus archivos siguen ahí"
+			|| { rehacer_initramfs_todos; falla quitar "no se pudieron quitar los paquetes$quitar: el controlador queda desactivado (nouveau) y sus archivos siguen ahí"; }
 	fi
 	# Los módulos que compiló el instalador (akms no podía en el chroot).
 	for k in "$DESTINO"/lib/modules/*; do

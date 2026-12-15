@@ -259,7 +259,13 @@ casos.append(("instalado y en el libre: no se instala otra vez, se repara",
 casos.append(("instalado y activo: no se repara", not g["puede_reparar"](dict(inst, ACTIVO_CONFIG="si"))))
 casos.append(("en uso y sin GL.nvidia: se ofrece la pieza para Flatpak",
               g["falta_gl"](dict(inst, CONTROLADOR_ACTIVO="nvidia"))))
+casos.append(("recién pidió volver al libre (sin reiniciar): no se ofrece la pieza",
+              not g["falta_gl"](dict(inst, CONTROLADOR_ACTIVO="nvidia", REINICIO_PENDIENTE="desactivar"))))
 import os
+log = os.path.join(os.environ["T"], "registro-nuevo", "var", "log", "lazaro-nvidia.log")
+g["registrar"].__globals__["LOG"] = log
+g["registrar"]("prueba")
+casos.append(("el registro crea su carpeta si no existe", os.path.isfile(log)))
 open(os.path.join(os.environ["T"], "sin-flathub"), "w").close()
 casos.append(("en uso, sin GL.nvidia pero sin Flathub: no se ofrece la pieza",
               not g["falta_gl"](dict(inst, CONTROLADOR_ACTIVO="nvidia"))))
