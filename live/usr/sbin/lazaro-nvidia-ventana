@@ -1086,9 +1086,9 @@ def ventana_principal():
                 # puede decir que sigue el libre; con el modo seguro, no.
                 libre_antes = antes.get("CONTROLADOR_ACTIVO") == "nouveau" and antes.get("ACTIVO_CONFIG") != "si"
                 segundo = (_("No se cambió el controlador en uso. Los detalles están en «Detalles técnicos» y en "
-                             "/var/log/lazaro-nvidia.log.") if not libre_antes else
+                             "%s.") if not libre_antes else
                            _("El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» "
-                             "y en /var/log/lazaro-nvidia.log."))
+                             "y en %s.")) % LOG
                 aviso(lineas[-1] if lineas else _("No se pudo terminar."), Gtk.MessageType.ERROR, segundo)
             return False
 

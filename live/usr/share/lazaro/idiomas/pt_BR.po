@@ -1370,7 +1370,6 @@ msgstr "A loja de programas foi ativada (antes só mostrava o que já estava ins
 msgid "IceWM: liviano y moderno, para 1 GB"
 msgstr "IceWM: leve e moderno, para 1 GB"
 
-
 msgid "IceWM: la tecla Imprimir Pantalla abre el programa de capturas (se nota al volver a entrar)"
 msgstr "IceWM: a tecla Print Screen abre o programa de capturas (vale ao entrar de novo)"
 
@@ -3092,9 +3091,6 @@ msgstr "Driver em uso: %s"
 msgid "Borrar el controlador oficial (%s)"
 msgstr "Apagar o driver oficial (%s)"
 
-msgid "El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» y en /var/log/lazaro-nvidia.log."
-msgstr "O computador continua com o driver livre. Os detalhes estão em «Detalhes técnicos» e em /var/log/lazaro-nvidia.log."
-
 msgid "Listo: el controlador oficial quedó instalado."
 msgstr "Pronto: o driver oficial foi instalado."
 
@@ -3182,9 +3178,6 @@ msgstr "Voltando ao driver livre…"
 msgid "Borrando los archivos del controlador oficial…"
 msgstr "Apagando os arquivos do driver oficial…"
 
-msgid "No se cambió el controlador en uso. Los detalles están en «Detalles técnicos» y en /var/log/lazaro-nvidia.log."
-msgstr "O driver em uso não foi alterado. Os detalhes estão em «Detalhes técnicos» e em /var/log/lazaro-nvidia.log."
-
 msgid "Listo: los juegos y aplicaciones de Flatpak ya usan la tarjeta NVIDIA."
 msgstr "Pronto: os jogos e aplicativos Flatpak já usam a placa NVIDIA."
 
@@ -3196,3 +3189,9 @@ msgstr "O driver oficial não está instalado (ou falta a versão dele): use “
 
 msgid "Flatpak no tiene Flathub, de donde sale la pieza. Agrégalo con la tienda de aplicaciones o con «Aplicaciones de Flathub» en la Bienvenida."
 msgstr "O Flatpak não tem o Flathub, de onde vem a peça. Adicione-o pela loja de aplicativos ou com “Aplicativos do Flathub” nas Boas-vindas."
+
+msgid "No se cambió el controlador en uso. Los detalles están en «Detalles técnicos» y en %s."
+msgstr "O driver em uso não foi alterado. Os detalhes estão em «Detalhes técnicos» e em %s."
+
+msgid "El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» y en %s."
+msgstr "O computador continua com o driver livre. Os detalhes estão em «Detalhes técnicos» e em %s."

@@ -292,6 +292,14 @@ Con el paquete `nvidia-open-src` ya instalado (4.1) y `akms status` en
   descomprime el sysroot, copia `lazaro-nvidia` y sus archivos a
   `/usr/local`, ejecuta `lazaro-nvidia --activar` y rehace el initramfs.
   Si algo falla, queda nouveau.
+- Después de instalar, la ventana «Controlador NVIDIA» (`lazaro-nvidia
+  --desde-usb` y `--reparar`) instala las cabeceras del kernel en uso
+  (obligatorias: sin ellas no sigue) y, aparte, las de los otros kernels
+  instalados. Si el USB o los repositorios no traen las de otro kernel
+  (por ejemplo, el Kernel Lázaro sin internet), la instalación sigue con
+  un aviso: ese kernel queda sin el módulo de NVIDIA (al arrancar con él,
+  la vuelta atrás automática deja nouveau) hasta que haya internet y se
+  pulse «Reparar».
 - Vuelta atrás automática (`lazaro-nvidia.initd`): vuelve a nouveau en el
   mismo arranque si el módulo no carga, si no es de la misma versión que
   el sysroot, si falta el sysroot o si el Xorg del sysroot no avisa en 2

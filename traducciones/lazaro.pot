@@ -2390,14 +2390,6 @@ msgid "No se hizo nada: no se escribió la contraseña."
 msgstr ""
 
 #: live/usr/sbin/lazaro-nvidia-ventana
-msgid "No se cambió el controlador en uso. Los detalles están en «Detalles técnicos» y en /var/log/lazaro-nvidia.log."
-msgstr ""
-
-#: live/usr/sbin/lazaro-nvidia-ventana
-msgid "El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» y en /var/log/lazaro-nvidia.log."
-msgstr ""
-
-#: live/usr/sbin/lazaro-nvidia-ventana
 msgid "Elige el archivo .iso de la Completa"
 msgstr ""
 
@@ -2435,6 +2427,14 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-nvidia-ventana
 msgid "Borrar el controlador oficial (%s)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "No se cambió el controlador en uso. Los detalles están en «Detalles técnicos» y en %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-nvidia-ventana
+msgid "El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» y en %s."
 msgstr ""
 
 #: live/usr/sbin/lazaro-nvidia-ventana
