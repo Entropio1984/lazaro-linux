@@ -1051,7 +1051,10 @@ en el menú de aplicaciones:
   que la casilla del instalador.
 - **Eliminar:** guarda sus archivos en `/home/archivos-de-<usuario>` (para
   quien la elimina) o los borra. No se puede eliminar la cuenta propia, la
-  que tiene la sesión abierta ni la del último administrador.
+  que tiene la sesión abierta ni la del último administrador. También se
+  borra su contraseña de **Carpetas en red** y sus carpetas compartidas
+  dejan de compartirse: una cuenta nueva con el mismo nombre no hereda
+  nada.
 
 Las contraseñas nunca quedan escritas en ningún registro. Lo que se
 cambia queda en `/var/log/lazaro-usuarios.log` (lo junta el Diagnóstico).

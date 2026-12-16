@@ -464,6 +464,8 @@ done
 mkdir -p "$CASA/100%" "$CASA/Fotos "
 servidor "" agregar "$CASA/Fotos " Espacio lectura
 es "carpeta que termina en espacio: no (Samba lo recortaría y abriría otra)" '[ "$rc" = 2 ] && grep -q "termina en espacio" "$TMP/sal.txt"'
+servidor "" agregar "$CASA/Fotos /" Espacio lectura
+es "tampoco con una barra después del espacio" '[ "$rc" = 2 ] && grep -q "termina en espacio" "$TMP/sal.txt"'
 servidor "" agregar "" Vacia lectura
 es "sin carpeta: pide elegir una" '[ "$rc" = 2 ] && grep -q "Elige una carpeta" "$TMP/sal.txt"'
 servidor "" agregar "$CASA/100%" Cien lectura
@@ -489,8 +491,24 @@ json.dump(d, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
 EOP
 servidor "" quitar DeOtra
 es "no se puede quitar la carpeta de otra persona" '[ "$rc" = 2 ] && grep -q "DeOtra" "$JSON"'
+# «otra» no existe en este equipo: su cuenta se eliminó.
+es "Samba no deja entrar a la carpeta de una cuenta eliminada" '! LAZARO_DESTINO="$SRV" python3 "$PROG" --revisar-recurso DeOtra'
+python3 - "$JSON" <<'EOP'
+import json, os, pwd, sys
+d = json.load(open(sys.argv[1]))
+yo = pwd.getpwuid(os.getuid()).pw_name
+# La misma persona por nombre, pero con otro uid: una cuenta nueva con el
+# nombre de una eliminada.
+d["recursos"].append({"nombre": "Heredada", "ruta": "/home/x/y", "usuario": yo, "uid": os.getuid() + 7777, "permiso": "lectura", "invitado": False})
+d["con_clave"].append("cuenta-que-no-existe")
+json.dump(d, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
+EOP
+es "ni a la de otra cuenta que tenía el mismo nombre" '! LAZARO_DESTINO="$SRV" python3 "$PROG" --revisar-recurso Heredada'
 servidor "" quitar NoExiste
 es "quitar una que no existe: código 2" '[ "$rc" = 2 ]'
+servidor "" agregar "$CASA/a" Limpieza lectura
+es "al cambiar la lista se descarta lo de cuentas eliminadas" '[ "$rc" = 0 ] && ! grep -q "DeOtra\|Heredada\|cuenta-que-no-existe" "$JSON" && ! seccion DeOtra | grep -q . && grep -q "sin dueño (cuenta eliminada)" "$TMP/red.log"'
+servidor "" quitar Limpieza
 
 servidor "otra-clave
 " clave

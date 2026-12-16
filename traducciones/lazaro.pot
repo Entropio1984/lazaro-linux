@@ -2554,11 +2554,11 @@ msgid "Elige una carpeta."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
-msgid "El nombre de esa carpeta termina en espacio: Samba no la encontraría. Cámbiale el nombre y vuelve a intentarlo."
+msgid "Esa carpeta tiene un nombre que Samba no acepta (%, comillas, barras invertidas o saltos de línea)."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
-msgid "Esa carpeta tiene un nombre que Samba no acepta (%, comillas, barras invertidas o saltos de línea)."
+msgid "El nombre de esa carpeta termina en espacio: Samba no la encontraría. Cámbiale el nombre y vuelve a intentarlo."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red

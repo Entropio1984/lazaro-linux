@@ -98,6 +98,10 @@ p="$LAZARO_USUARIOS_SISTEMA/etc/passwd"; g="$LAZARO_USUARIOS_SISTEMA/etc/group"
 grep -v "^$u:" "$p" > "$p.n" && mv "$p.n" "$p"
 awk -F: -v OFS=: -v u="$u" '$1==u { next } { n=split($4,m,","); s=""; for (i=1;i<=n;i++) if (m[i]!=u) s=(s=="" ? m[i] : s "," m[i]); $4=s; print }' "$g" > "$g.n" && mv "$g.n" "$g"
 EOF
+cat > "$B/smbpasswd" <<'EOF'
+#!/bin/sh
+echo "smbpasswd $*" >> "$LAZARO_USUARIOS_SISTEMA/../ordenes.txt"
+EOF
 cat > "$B/su" <<'EOF'
 #!/bin/sh
 echo "su $*" >> "$LAZARO_USUARIOS_SISTEMA/../ordenes.txt"
@@ -303,6 +307,7 @@ es "si deluser falla, su carpeta vuelve a su lugar" '[ "$rc" != 0 ] && grep -q "
 raiz autologin pedro > /dev/null 2>&1
 raiz eliminar pedro conservar > "$TMP/sal.txt" 2>&1
 es "eliminada: ya no está" '! grep -q "^pedro:" "$S/etc/passwd" && ! us --lista | grep -q "^pedro"'
+es "su contraseña de Carpetas en red (Samba) también se borra" 'ordenes | grep -qx "smbpasswd -x pedro"'
 es "guardar: sus archivos pasan a /home/archivos-de-pedro" '[ -f "$S/home/archivos-de-pedro/carta.txt" ] && [ ! -e "$S/home/pedro" ] && grep -qx "/home/archivos-de-pedro" "$TMP/sal.txt"'
 es "si entraba sola, se apaga el inicio automático" '[ ! -e "$S/etc/lazaro/autologin" ]'
 if [ "$(id -u)" != 0 ]; then
