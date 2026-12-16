@@ -239,8 +239,11 @@ es "catálogo: escáner en L3250 y L4260, no en L805, L1800 ni L120" \
 mkdir -p "$TMP/llaves" "$TMP/sin-llaves"
 : > "$TMP/llaves/lazaro.rsa.pub"
 export LAZARO_APK_KEYS="$TMP/llaves"
+echo 3.25.1 > "$TMP/alpine-release"
+export LAZARO_ALPINE_RELEASE="$TMP/alpine-release"
 for ed in ligera completa; do
 	mkdir -p "$TMP/media/$ed/apks/x86_64" "$TMP/idx-$ed"
+	echo 3.25.0 > "$TMP/media/$ed/.alpine-release"
 	printf 'C:x\nP:cups\nV:1\n\n' > "$TMP/idx-$ed/APKINDEX"
 	[ "$ed" = ligera ] || printf 'P:epson-inkjet-printer-escpr\nV:1\n\n' >> "$TMP/idx-$ed/APKINDEX"
 	: > "$TMP/idx-$ed/.SIGN.RSA.lazaro.rsa.pub"
@@ -255,6 +258,14 @@ es "USB de Lázaro: solo cuenta si trae lo que falta para esta arquitectura (la 
 	'[ "$(LAZARO_MEDIA="$TMP/media" LAZARO_APK_ARCH=x86_64 f usb-repo)" = "1 0 2" ]'
 es "USB de Lázaro: firmado con una llave que este equipo no tiene (la de la ISO), no cuenta" \
 	'[ "$(LAZARO_MEDIA="$TMP/media" LAZARO_APK_ARCH=x86_64 LAZARO_APK_KEYS="$TMP/sin-llaves" f usb-repo)" = "0 0 2" ]'
+mkdir -p "$TMP/media-u/julian" "$TMP/media-v"
+cp -a "$TMP/media/completa" "$TMP/media-u/julian/COMPLETA"
+es "USB montado por el escritorio (/media/USUARIO/USB): también cuenta" \
+	'[ "$(LAZARO_MEDIA="$TMP/media-u" LAZARO_APK_ARCH=x86_64 f usb-repo)" = "1 0 1" ]'
+cp -a "$TMP/media/completa" "$TMP/media-v/VIEJA"
+echo 3.24.2 > "$TMP/media-v/VIEJA/.alpine-release"
+es "USB de otra versión de Alpine: no cuenta" \
+	'[ "$(LAZARO_MEDIA="$TMP/media-v" LAZARO_APK_ARCH=x86_64 f usb-repo)" = "0 0 0" ]'
 
 # Parte de administrador con programas de mentira.
 B="$TMP/bin"
@@ -316,6 +327,7 @@ es "dirección con el puerto 9100: impresión directa (socket://)" \
 	'grep -q "^lpadmin -p Directa -E -v socket://192.168.1.70:9100 -m epson-inkjet-printer-escpr/" "$TMP/llamadas"'
 # Con el USB de la Completa (lo trae todo): solo desde el USB, sin internet.
 mkdir -p "$TMP/media-c/LAZARO/apks/x86_64" "$TMP/idx-c"
+echo 3.25.0 > "$TMP/media-c/LAZARO/.alpine-release"
 for q in cups cups-openrc cups-client cups-filters epson-inkjet-printer-escpr; do printf 'P:%s\nV:1\n\n' "$q"; done > "$TMP/idx-c/APKINDEX"
 printf '' > "$TMP/idx-c/.SIGN.RSA.lazaro.rsa.pub"
 tar -czf "$TMP/media-c/LAZARO/apks/x86_64/APKINDEX.tar.gz" -C "$TMP/idx-c" .SIGN.RSA.lazaro.rsa.pub APKINDEX

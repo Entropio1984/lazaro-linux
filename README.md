@@ -1159,7 +1159,11 @@ pestañas.
   lo hace Windows). La primera vez lo instala, desde el USB de la Completa si
   está conectado o desde internet, y pide una **contraseña de red**: la
   que escribirán los otros equipos junto con tu usuario (al menos 8
-  caracteres).
+  caracteres). Sirve el USB de la Completa de la misma versión de Alpine,
+  esté donde esté montado.
+- **Varias cuentas en el mismo equipo:** si otra persona ya encendió
+  Compartir, la ventana te pide tu propia contraseña de red al añadir tu
+  primera carpeta (o con **Poner contraseña de red**).
 - **La dirección** para escribir en el otro equipo: `\\192.168.1.30` en
   Windows, `smb://192.168.1.30/` en Mac, Linux o Android, con botones
   para copiarla. Windows además ve el equipo solo en *Red* (wsdd), y los
@@ -1190,7 +1194,8 @@ pestañas.
   dirección como la muestra Windows (`\\192.168.1.20\Fotos`), como
   `smb://192.168.1.20/Fotos` o solo la IP. Mejor por IP: Alpine no trae
   lo necesario para nombres como `pc-sala.local`, así que esos no se
-  aceptan.
+  aceptan (la ventana lo explica y pide la IP).
+- **La búsqueda** empieza al abrir esta pestaña, no antes.
 - **Guardar en la barra lateral:** deja la carpeta a mano en el
   explorador de archivos (Thunar, Caja, Nautilus, PCManFM). En Plasma no
   aparece: en Dolphin se agrega desde su propio panel *Lugares*.

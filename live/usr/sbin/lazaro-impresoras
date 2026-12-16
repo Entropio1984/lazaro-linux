@@ -817,16 +817,48 @@ def arquitectura():
     return os.environ.get("LAZARO_APK_ARCH") or _leer("/etc/apk/arch")
 
 
-def repos_usb(paquetes=None):
-    """Repositorios de un USB de Lázaro conectado (/media/*/apks). Con
-    paquetes, solo los que traen todos esos paquetes: el USB de la Ligera
-    no trae los controladores de impresora, el de la Completa sí."""
-    r = []
-    base = os.environ.get("LAZARO_MEDIA", "/media")
+def rama_alpine(ruta):
+    """3.25 de 3.25.1 (o de v3.25.1): un USB de la misma rama sirve."""
     try:
-        for d in sorted(os.listdir(base)):
-            ruta = os.path.join(base, d, "apks")
-            if not os.path.isdir(ruta):
+        with open(ruta, encoding="utf-8", errors="replace") as f:
+            m = re.match(r"v?(\d+\.\d+)", f.readline().strip())
+    except OSError:
+        return ""
+    return m.group(1) if m else ""
+
+
+def medios_conectados():
+    """Donde puede estar montado un USB: /media/USB (la live),
+    /media/USUARIO/USB y /run/media/USUARIO/USB (udisks2) o /mnt/USB."""
+    vistos = []
+    for base in (os.environ.get("LAZARO_MEDIA") or "/media /run/media /mnt").split():
+        try:
+            nombres = sorted(os.listdir(base))
+        except OSError:
+            continue
+        for n in nombres:
+            arriba = os.path.join(base, n)
+            try:
+                dentro = sorted(os.listdir(arriba)) if os.path.isdir(arriba) else []
+            except OSError:
+                dentro = []
+            for c in [arriba] + [os.path.join(arriba, x) for x in dentro]:
+                if c not in vistos and os.path.isdir(os.path.join(c, "apks")):
+                    vistos.append(c)
+    return vistos
+
+
+def repos_usb(paquetes=None):
+    """Repositorios de un USB de Lázaro conectado (.../apks), de la misma
+    rama de Alpine que este equipo. Con paquetes, solo los que traen todos
+    esos paquetes: el USB de la Ligera no trae los controladores de
+    impresora, el de la Completa sí."""
+    r = []
+    rama = rama_alpine(os.environ.get("LAZARO_ALPINE_RELEASE") or "/etc/alpine-release")
+    try:
+        for medio in medios_conectados():
+            ruta = os.path.join(medio, "apks")
+            if rama and rama_alpine(os.path.join(medio, ".alpine-release")) != rama:
                 continue
             # Solo el índice de la arquitectura de este equipo (x86_64 o
             # x86): un paquete de la otra no sirve.

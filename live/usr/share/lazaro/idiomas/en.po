@@ -3475,9 +3475,6 @@ msgstr "You are not sharing any folder yet. Press Add folder."
 msgid "Es la que escribirán los otros equipos para entrar a tus carpetas, junto con tu usuario «%s». Puede ser la misma con la que entras a este equipo."
 msgstr "It is the one other computers will type to get into your folders, together with your user «%s». It can be the same one you use to log in to this computer."
 
-msgid "Escribe la contraseña sin saltos de línea."
-msgstr "Type the password without line breaks."
-
 msgid "Contraseña de red guardada."
 msgstr "Network password saved."
 
@@ -3510,3 +3507,24 @@ msgstr "Could not set %s to start with the computer."
 
 msgid "Listo, con un detalle:"
 msgstr "Done, with one detail:"
+
+msgid "Poner contraseña de red…"
+msgstr "Set network password…"
+
+msgid "Los nombres terminados en .local no se pueden abrir en Lázaro."
+msgstr "Names ending in .local cannot be opened in Lázaro."
+
+msgid "Escribe la IP del otro equipo en su lugar, por ejemplo 192.168.1.20 (en Windows está en Configuración, Red e Internet, Propiedades)."
+msgstr "Type the other computer's IP instead, for example 192.168.1.20 (on Windows it is in Settings, Network & Internet, Properties)."
+
+msgid "Este equipo no está conectado a una red: conéctalo al wifi o al cable de la casa para que los otros equipos lo encuentren."
+msgstr "This computer is not connected to a network: connect it to the home Wi-Fi or cable so the other computers can find it."
+
+msgid "Todavía no tienes contraseña de red: los otros equipos no podrán entrar a tus carpetas con contraseña. Pulsa Poner contraseña de red."
+msgstr "You do not have a network password yet: the other computers will not be able to open your password-protected folders. Press Set network password."
+
+msgid "La contraseña de red puede tener hasta 127 letras o números."
+msgstr "The network password can have up to 127 letters or numbers."
+
+msgid "Escribe la contraseña sin saltos de línea ni tabulaciones."
+msgstr "Type the password without line breaks or tabs."

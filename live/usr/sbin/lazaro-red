@@ -52,10 +52,13 @@
 # (orden que reemplaza a "pkexec lazaro-red --raiz"), LAZARO_RED_EQUIPOS
 # (archivo TSV con los equipos, en vez de buscar en la red),
 # LAZARO_RED_SIN_RED=1 (no busca), LAZARO_DESTINO (raíz del sistema para
-# ver qué está instalado y dónde escribir la configuración), LAZARO_MEDIA,
-# LAZARO_APK_KEYS y LAZARO_APK_ARCH (el USB de la Completa, como en
-# lazaro-impresoras), LAZARO_RED_CASA (carpeta personal de quien comparte)
-# y LAZARO_RED_PAGINA=conectar (abre en esa pestaña).
+# ver qué está instalado y dónde escribir la configuración), LAZARO_MEDIA
+# (carpetas separadas por espacios donde buscar el USB),
+# LAZARO_ALPINE_RELEASE (en vez de /etc/alpine-release), LAZARO_APK_KEYS y
+# LAZARO_APK_ARCH (el USB de la Completa, como en lazaro-impresoras),
+# LAZARO_RED_CASA (carpeta personal de quien comparte), LAZARO_RED_RUTAS
+# (en vez de /proc/net/route) y LAZARO_RED_PAGINA=conectar (abre en esa
+# pestaña).
 
 import fcntl
 import ipaddress
@@ -78,6 +81,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape as xml_escape
 
 # Traducciones (idiomas/*.po junto a lazaro_texto.py). Sin ellas, español.
 sys.path.insert(0, os.environ.get("LAZARO_TEXTO_DIR", "/usr/share/lazaro"))
@@ -148,6 +152,8 @@ def normalizar(texto):
     except ValueError:
         if not _HOST.fullmatch(host):
             return ""
+        if host.rstrip(".").rsplit(".", 1)[-1].isdigit():
+            return ""  # parece una IP pero no lo es (192.168.1.999)
         if host.rstrip(".").lower().endswith(".local"):
             return ""  # Alpine no resuelve .local (sin nss-mdns): por IP
     # Lo que ya venía codificado (%20) se decodifica una vez y se vuelve a
@@ -218,11 +224,15 @@ def _leer_nombre(datos, pos, saltos=0):
         if n == 0:
             return ".".join(partes), pos + 1
         if n & 0xC0 == 0xC0:
+            if pos + 2 > len(datos):
+                raise ValueError("nombre roto")
             destino = struct.unpack("!H", datos[pos:pos + 2])[0] & 0x3FFF
             resto, _p = _leer_nombre(datos, destino, saltos + 1)
             if resto:
                 partes.append(resto)
             return ".".join(partes), pos + 2
+        if n & 0xC0 or pos + 1 + n > len(datos):
+            raise ValueError("nombre roto")  # 0x40 y 0x80: reservados
         partes.append(datos[pos + 1:pos + 1 + n].decode("utf-8", "replace"))
         pos += 1 + n
 
@@ -239,10 +249,12 @@ def leer_respuesta_mdns(datos):
         nombre, pos = _leer_nombre(datos, pos)
         tipo, _clase, _ttl, largo = struct.unpack("!HHIH", datos[pos:pos + 10])
         pos += 10
+        if pos + largo > len(datos):
+            raise ValueError("registro cortado")
         rd = datos[pos:pos + largo]
         if tipo == 12:      # PTR
             regs.append((nombre, "PTR", _leer_nombre(datos, pos)[0]))
-        elif tipo == 33:    # SRV
+        elif tipo == 33 and largo >= 7:    # SRV (prioridad, peso, puerto, nombre)
             puerto = struct.unpack("!H", rd[4:6])[0]
             regs.append((nombre, "SRV", (_leer_nombre(datos, pos + 6)[0], puerto)))
         elif tipo == 1 and largo == 4:  # A
@@ -327,12 +339,19 @@ WSD_PROBE_MATCHES = NS["wsd"] + "/ProbeMatches"
 WSD_GET = "http://schemas.xmlsoap.org/ws/2004/09/transfer/Get"
 
 
-def _sobre(destino, accion, id_mensaje, cuerpo=""):
+WSA_ANONIMO = NS["wsa"] + "/role/anonymous"
+MAX_EQUIPOS_WSD = 64
+
+
+def _sobre(destino, accion, id_mensaje, cuerpo="", responder=False):
     espacios = " ".join('xmlns:%s="%s"' % (k, v) for k, v in NS.items())
+    # destino viene de la red: escapado.
     return ('<?xml version="1.0" encoding="utf-8"?>'
             '<soap:Envelope %s><soap:Header><wsa:To>%s</wsa:To><wsa:Action>%s</wsa:Action>'
-            '<wsa:MessageID>%s</wsa:MessageID></soap:Header><soap:Body>%s</soap:Body></soap:Envelope>'
-            % (espacios, destino, accion, id_mensaje, cuerpo)).encode("utf-8")
+            '<wsa:MessageID>%s</wsa:MessageID>%s</soap:Header><soap:Body>%s</soap:Body></soap:Envelope>'
+            % (espacios, xml_escape(destino), xml_escape(accion), xml_escape(id_mensaje),
+               "<wsa:ReplyTo><wsa:Address>%s</wsa:Address></wsa:ReplyTo>" % WSA_ANONIMO if responder else "",
+               cuerpo)).encode("utf-8")
 
 
 def mensaje_probe(id_mensaje):
@@ -353,23 +372,27 @@ def _xml(datos):
 
 
 def leer_probe_match(datos, id_mensaje, origen):
-    """La dirección (http://IP:puerto/...) para pedirle el nombre a un
-    equipo que respondió a nuestra búsqueda, o "". Solo si responde a esta
-    búsqueda, es una computadora y la dirección es la misma IP de la que
-    vino la respuesta (así nadie puede hacer que pidamos a otro lado)."""
+    """(dirección http://IP:puerto/... para pedirle el nombre, su
+    identificador urn:uuid:...) de un equipo que respondió a nuestra
+    búsqueda, o ("", ""). Solo si responde a esta búsqueda, es una
+    computadora y la dirección es la misma IP de la que vino la respuesta
+    (así nadie puede hacer que pidamos a otro lado)."""
     if len(datos) > MAX_WSD:
-        return ""
+        return "", ""
     raiz = _xml(datos)
     if raiz is None:
-        return ""
+        return "", ""
     if (raiz.findtext("soap:Header/wsa:Action", "", NS) or "").strip() != WSD_PROBE_MATCHES:
-        return ""
+        return "", ""
     if (raiz.findtext("soap:Header/wsa:RelatesTo", "", NS) or "").strip() != id_mensaje:
-        return ""
+        return "", ""
     for pm in raiz.findall("soap:Body/wsd:ProbeMatches/wsd:ProbeMatch", NS):
         tipos = (pm.findtext("wsd:Types", "", NS) or "").split()
         if not any(t.split(":")[-1] == "Computer" for t in tipos):
             continue
+        epr = (pm.findtext("wsa:EndpointReference/wsa:Address", "", NS) or "").strip()
+        if len(epr) > 200 or _PROHIBIDO.search(epr):
+            epr = ""
         for x in (pm.findtext("wsd:XAddrs", "", NS) or "").split():
             u = urllib.parse.urlsplit(x)
             try:
@@ -377,8 +400,8 @@ def leer_probe_match(datos, id_mensaje, origen):
             except ValueError:
                 puerto_ok = False
             if u.scheme == "http" and u.hostname == origen and puerto_ok:
-                return x
-    return ""
+                return x, epr
+    return "", ""
 
 
 def leer_nombre_wsd(datos):
@@ -402,8 +425,10 @@ class _SinRedirecciones(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def pedir_nombre_wsd(xaddr, tiempo=2.0):
-    cuerpo = _sobre(urllib.parse.urlsplit(xaddr).geturl(), WSD_GET, uuid.uuid4().urn)
+def pedir_nombre_wsd(xaddr, epr="", tiempo=2.0):
+    # wsa:To es el identificador del equipo (urn:uuid:...) que dio en su
+    # respuesta, como espera Windows (fdPHost); si no lo dio, la dirección.
+    cuerpo = _sobre(epr or urllib.parse.urlsplit(xaddr).geturl(), WSD_GET, uuid.uuid4().urn, responder=True)
     pedido = urllib.request.Request(xaddr, data=cuerpo, method="POST",
                                     headers={"Content-Type": "application/soap+xml", "User-Agent": "lazaro-red"})
     # Sin proxy: es la red local.
@@ -443,17 +468,20 @@ def buscar_wsd(espera=ESPERA_BUSQUEDA):
                 continue
             except OSError:
                 break
-            x = leer_probe_match(datos, id_mensaje, ip)
-            if x and ip not in encontrados:
-                encontrados[ip] = x
+            x, epr = leer_probe_match(datos, id_mensaje, ip)
+            # Con tope: en una red hostil, cientos de respuestas falsas no
+            # lanzan cientos de pedidos.
+            if x and ip not in encontrados and len(encontrados) < MAX_EQUIPOS_WSD:
+                encontrados[ip] = (x, epr)
     finally:
         so.close()
     salida = []
     nombres = {}
 
-    def nombre_de(ip, x):
-        nombres[ip] = pedir_nombre_wsd(x)
-    hilos = [threading.Thread(target=nombre_de, args=(ip, x), daemon=True) for ip, x in encontrados.items()]
+    def nombre_de(ip, x, epr):
+        nombres[ip] = pedir_nombre_wsd(x, epr)
+    hilos = [threading.Thread(target=nombre_de, args=(ip, x, epr), daemon=True)
+             for ip, (x, epr) in encontrados.items()]
     for h in hilos:
         h.start()
     limite = time.time() + 2.5
@@ -771,18 +799,48 @@ def arquitectura():
         return ""
 
 
+def rama_alpine(ruta):
+    """3.25 de 3.25.1 (o de v3.25.1): un USB de la misma rama sirve."""
+    try:
+        with open(ruta, encoding="utf-8", errors="replace") as f:
+            m = re.match(r"v?(\d+\.\d+)", f.readline().strip())
+    except OSError:
+        return ""
+    return m.group(1) if m else ""
+
+
+def medios_conectados():
+    """Las carpetas donde puede estar montado un USB: /media/USB (la live),
+    /media/USUARIO/USB y /run/media/USUARIO/USB (udisks2) o /mnt/USB."""
+    bases = (os.environ.get("LAZARO_MEDIA") or "/media /run/media /mnt").split()
+    vistos = []
+    for base in bases:
+        try:
+            nombres = sorted(os.listdir(base))
+        except OSError:
+            continue
+        for n in nombres:
+            arriba = os.path.join(base, n)
+            try:
+                dentro = sorted(os.listdir(arriba)) if os.path.isdir(arriba) else []
+            except OSError:
+                dentro = []
+            for c in [arriba] + [os.path.join(arriba, x) for x in dentro]:
+                if c not in vistos and os.path.isdir(os.path.join(c, "apks")):
+                    vistos.append(c)
+    return vistos
+
+
 def repos_usb(paquetes):
     """Repositorios de un USB de Lázaro conectado que traen esos paquetes
-    firmados con una llave conocida (el de la Completa)."""
+    firmados con una llave conocida (el de la Completa), de la misma rama
+    de Alpine que este equipo."""
     r = []
-    base = os.environ.get("LAZARO_MEDIA", "/media")
-    try:
-        nombres = sorted(os.listdir(base))
-    except OSError:
-        return r
-    for d in nombres:
-        ruta = os.path.join(base, d, "apks")
-        if not os.path.isdir(ruta):
+    rama = rama_alpine(os.environ.get("LAZARO_ALPINE_RELEASE") or DESTINO + "/etc/alpine-release")
+    for medio in medios_conectados():
+        ruta = os.path.join(medio, "apks")
+        if rama and rama_alpine(os.path.join(medio, ".alpine-release")) != rama:
+            registrar("USB %s: no es de Alpine %s, no se usa" % (medio, rama))
             continue
         arqs = [arquitectura()] if arquitectura() else sorted(os.listdir(ruta))
         hay = set()
@@ -803,6 +861,10 @@ def instalar_paquetes(paquetes, texto_descarga):
         return []
     candado_apk = abrir_candado(CANDADO_APK, ESPERA_CANDADO)
     try:
+        # Otro programa pudo instalarlos mientras se esperaba el candado.
+        faltan = [p for p in faltan if not instalado(p)]
+        if not faltan:
+            return []
         usb = repos_usb(faltan)
         rc = 1
         if usb:
@@ -920,8 +982,14 @@ def validar_ruta(ruta, casa):
     if not ruta or _RUTA_PROHIBIDA.search(ruta) or not os.path.isabs(ruta):
         raise Problema(_("Esa carpeta tiene un nombre que Samba no acepta (%, comillas, barras invertidas o "
                          "saltos de línea)."), 2)
-    casa = os.path.realpath(casa)
+    real = os.path.realpath(casa)
     ruta = os.path.normpath(ruta)
+    # Si /home es un enlace, la ruta puede venir por él: se escribe con la
+    # casa real. Dentro de la casa no se sigue ningún enlace (abajo).
+    nominal = os.path.normpath(casa)
+    if nominal != real and ruta.startswith(nominal + "/"):
+        ruta = real + ruta[len(nominal):]
+    casa = real
     if ruta == casa or not ruta.startswith(casa + "/"):
         raise Problema(_("Solo se pueden compartir carpetas que estén dentro de tu carpeta personal (y no la "
                          "carpeta personal entera)."), 2)
@@ -1020,7 +1088,7 @@ def generar_smb_conf(datos, netbios):
             "force user = %s" % r["usuario"],
             # Antes de cada conexión: si la carpeta se cambió por un enlace
             # (a la carpeta personal entera, por ejemplo), no se entra.
-            'root preexec = %s --revisar-recurso "%%S"' % os.path.realpath(__file__),
+            'root preexec = %s --revisar-recurso "%%S"' % shlex.quote(os.path.realpath(__file__)),
             "root preexec close = yes",
             "browseable = yes",
             "read only = %s" % ("no" if r.get("permiso") == "escritura" and not r.get("invitado") else "yes"),
@@ -1113,7 +1181,7 @@ def ajustar_conf_wsdd(netbios):
     nuevo = re.sub(r"(?ms)^%s\n.*?^%s\n?" % (re.escape(INICIO_WSDD), re.escape(FIN_WSDD)), "", texto)
     if netbios:
         nuevo += ("" if nuevo.endswith("\n") or not nuevo else "\n") + \
-            '%s\nWSDD_OPTS="-n %s"\n%s\n' % (INICIO_WSDD, netbios, FIN_WSDD)
+            '%s\nWSDD_OPTS="${WSDD_OPTS:-} -n %s"\n%s\n' % (INICIO_WSDD, netbios, FIN_WSDD)
     if nuevo != texto:
         escribir_atomico(CONF_WSDD, nuevo)
 
@@ -1160,8 +1228,7 @@ def usuario_con_clave(usuario):
 
 
 def poner_clave(usuario, clave):
-    if len(clave) < MIN_CLAVE or len(clave) > 127 or _PROHIBIDO.search(clave):
-        raise Problema(_("La contraseña de red tiene que tener al menos %d letras o números.") % MIN_CLAVE, 2)
+    revisar_clave(clave)
     # Por la entrada, nunca como argumento ni en el registro.
     registrar("$ smbpasswd -a -s %s  (contraseña por la entrada)" % usuario)
     try:
@@ -1201,13 +1268,36 @@ def aplicar(datos):
         recargar_samba()
 
 
+def revisar_clave(clave):
+    if len(clave) < MIN_CLAVE or len(clave) > 127 or _PROHIBIDO.search(clave):
+        raise Problema(_("La contraseña de red tiene que tener al menos %d letras o números.") % MIN_CLAVE, 2)
+
+
+def olvidar_sin_clave():
+    """Saca de la lista a quien ya no tiene contraseña en Samba (por
+    ejemplo, si se borró /var/lib/samba): así la ventana se la vuelve a
+    pedir."""
+    datos = leer_compartidos()
+    quedan = [x for x in datos["con_clave"] if usuario_con_clave(x)]
+    if quedan != datos["con_clave"]:
+        datos["con_clave"] = quedan
+        guardar_compartidos(datos)
+
+
 def raiz_activar(clave):
     u = dueno()
+    # Lo que puede frenar, antes de instalar nada.
+    if clave:
+        revisar_clave(clave)
+    if estado_smb_conf() == "otro" and shutil.which("apk") and not smb_conf_original():
+        raise Problema(_("La configuración de Samba (/etc/samba/smb.conf) fue cambiada a mano: Lázaro no la "
+                         "toca. Si quieres que Lázaro la maneje, cámbiale el nombre."), 3)
     paso(5, _("Revisando lo que hace falta…"))
     instalar_paquetes(PAQUETES_SERVIDOR, _("Descargando lo necesario para compartir carpetas…"))
     paso(60, _("Preparando Samba…"))
     datos = leer_compartidos()
     escribir_smb_conf(datos)
+    olvidar_sin_clave()
     if clave:
         poner_clave(u["usuario"], clave)
         anotar_clave(u["usuario"])
@@ -1215,8 +1305,6 @@ def raiz_activar(clave):
         raise Problema(_("Falta la contraseña de red: es la que escribirán los otros equipos para entrar."), 2)
     netbios = nombre_netbios()
     ajustar_conf_samba()
-    ajustar_conf_wsdd(netbios)
-    escribir_atomico(SERVICIO_AVAHI, SERVICIO_AVAHI_XML)
     paso(80, _("Encendiendo el servicio…"))
     avahi_antes = en_arranque("avahi-daemon")
     agregados = []
@@ -1226,7 +1314,7 @@ def raiz_activar(clave):
                 raise Problema(_("No se pudo poner %s al arrancar el equipo.") % s)
             agregados.append(s)
         if servicio_orden("restart", "samba") != 0:
-            raise Problema(_("Samba no arrancó. Los detalles están en %s.") % "/var/log/lazaro-red.log")
+            raise Problema(_("Samba no arrancó. Los detalles están en %s.") % LOG)
     except Problema:
         # Que no quede a medias: lo que se puso al arrancar, se saca.
         for s in agregados:
@@ -1235,6 +1323,9 @@ def raiz_activar(clave):
         raise
     if not avahi_antes:
         escribir_atomico(MARCA_AVAHI, "lazaro-red encendió avahi-daemon\n")
+    # Solo con Samba ya andando: que nadie anuncie un Samba apagado.
+    ajustar_conf_wsdd(netbios)
+    escribir_atomico(SERVICIO_AVAHI, SERVICIO_AVAHI_XML)
     # Sin ellos se entra igual escribiendo la dirección: solo avisa.
     if servicio_orden("restart", "wsdd") != 0:
         avisar(_("Windows puede no ver este equipo solo en Red: escribe la dirección que muestra la ventana."))
@@ -1281,6 +1372,13 @@ def raiz_agregar(argumentos):
     if invitado and permiso != "lectura":
         raise Problema(_("Las carpetas sin contraseña solo pueden ser de lectura."), 2)
     u = dueno()
+    # La ventana manda la contraseña de red por la entrada si la persona
+    # todavía no tiene (otra cuenta del equipo con Compartir ya encendido).
+    clave = "" if sys.stdin is None or sys.stdin.isatty() else leer_clave()
+    if clave:
+        revisar_clave(clave)
+        if not shutil.which("smbpasswd"):
+            raise Problema(_("Primero enciende Compartir carpetas."), 2)
     ruta = validar_ruta(ruta, u["casa"])
     datos = leer_compartidos()
     error = validar_nombre(nombre, datos["recursos"])
@@ -1293,6 +1391,9 @@ def raiz_agregar(argumentos):
     datos["recursos"].append({"nombre": nombre, "ruta": ruta, "usuario": u["usuario"], "uid": u["uid"],
                               "permiso": permiso, "invitado": invitado})
     aplicar(datos)
+    if clave:
+        poner_clave(u["usuario"], clave)
+        anotar_clave(u["usuario"])
     registrar("compartida %s (%s, %s%s)" % (nombre, ruta, permiso, ", sin contraseña" if invitado else ""))
     paso(100, _("Listo."))
     return 0
@@ -1423,15 +1524,22 @@ def comprobar():
 def interfaz_por_defecto():
     """La interfaz de la ruta por defecto (la que sale a la red de la casa),
     no la de Docker o una VPN."""
+    mejor = None
     try:
-        with open("/proc/net/route", encoding="utf-8") as f:
+        with open(os.environ.get("LAZARO_RED_RUTAS") or "/proc/net/route", encoding="utf-8") as f:
             for linea in f.readlines()[1:]:
                 c = linea.split()
-                if len(c) > 7 and c[1] == "00000000" and c[7] == "00000000":
-                    return c[0]
+                try:
+                    # Activa (RTF_UP) y la de menor métrica: con cable y
+                    # wifi a la vez, la que de verdad se usa.
+                    if len(c) > 7 and c[1] == "00000000" and c[7] == "00000000" and int(c[3], 16) & 1:
+                        if mejor is None or int(c[6]) < mejor[0]:
+                            mejor = (int(c[6]), c[0])
+                except ValueError:
+                    continue
     except OSError:
         pass
-    return ""
+    return mejor[1] if mejor else ""
 
 
 def ip_de(interfaz):
@@ -1501,7 +1609,7 @@ def ventana_principal():
     gi.require_version("Gdk", "3.0")
     from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 
-    estado = {"trabajando": False, "buscando": False, "equipos": [], "instalado_ahora": False,
+    estado = {"trabajando": False, "buscando": False, "equipos": [], "buscado": False,
               "compartir": {}, "cambiando": False}
 
     def etiqueta(texto, clases=(), **props):
@@ -1680,6 +1788,8 @@ def ventana_principal():
                                  "internet o el USB de la Completa, y tu contraseña)."))
             l_soporte.set_visible(not hay_soporte())
             interruptor.set_sensitive(libre)
+            selector.set_sensitive(libre)
+            entrada.set_sensitive(libre)
             b_agregar.set_sensitive(libre)
             b_clave.set_sensitive(libre)
             for fila in lista_com.get_children():
@@ -1704,6 +1814,12 @@ def ventana_principal():
                 notas.append(_("Apagado: nadie puede entrar a tus carpetas desde la red."))
                 if ec["SERVIDOR"] != "si":
                     notas.append(_("La primera vez instala Samba (hace falta internet o el USB de la Completa)."))
+            elif not ec["IP"]:
+                notas.append(_("Este equipo no está conectado a una red: conéctalo al wifi o al cable de la casa "
+                               "para que los otros equipos lo encuentren."))
+            elif ec["CLAVE_RED"] != "si":
+                notas.append(_("Todavía no tienes contraseña de red: los otros equipos no podrán entrar a tus "
+                               "carpetas con contraseña. Pulsa Poner contraseña de red."))
             if ec["CORTAFUEGOS"] == "si":
                 notas.append(_("Este equipo tiene un cortafuegos encendido: si los otros equipos no entran, "
                                "permite el puerto 445 en la red de la casa."))
@@ -1717,6 +1833,8 @@ def ventana_principal():
                                % {"usuario": usuario_actual(), "nombre": ec["NOMBRE_RED"]})
             tarjeta.set_visible(encendido and bool(ec["IP"]))
             b_clave.set_visible(ec["CLAVE_RED"] == "si" or encendido)
+            b_clave.set_label(_("Cambiar contraseña de red…") if ec["CLAVE_RED"] == "si"
+                              else _("Poner contraseña de red…"))
             for h in lista_com.get_children():
                 lista_com.remove(h)
             mias = mis_compartidos()
@@ -1797,8 +1915,10 @@ def ventana_principal():
                                    % MIN_CLAVE)
                 elif a != b:
                     error.set_text(_("Las dos contraseñas no son iguales."))
-                elif "\n" in a:
-                    error.set_text(_("Escribe la contraseña sin saltos de línea."))
+                elif len(a) > 127:
+                    error.set_text(_("La contraseña de red puede tener hasta 127 letras o números."))
+                elif _PROHIBIDO.search(a):
+                    error.set_text(_("Escribe la contraseña sin saltos de línea ni tabulaciones."))
                 else:
                     d.destroy()
                     return a
@@ -1821,7 +1941,8 @@ def ventana_principal():
         interruptor.connect("state-set", al_interruptor)
 
         def cambiar_clave():
-            clave = pedir_clave(_("Cambiar contraseña de red"))
+            clave = pedir_clave(_("Cambiar contraseña de red") if estado["compartir"].get("CLAVE_RED") == "si"
+                                else _("Contraseña de red"))
             if clave is not None:
                 en_raiz(["clave"], lambda: (refrescar(), aviso(_("Contraseña de red guardada."))),
                         entrada=clave + "\n")
@@ -1847,7 +1968,8 @@ def ventana_principal():
             elegir.set_current_folder(os.path.expanduser("~"))
             c.pack_start(elegir, False, False, 0)
             c.pack_start(etiqueta(_("Nombre que verán los otros equipos:")), False, False, 0)
-            nombre = Gtk.Entry(max_length=MAX_NOMBRE)
+            nombre = Gtk.Entry(max_length=MAX_NOMBRE, activates_default=True)
+            d.set_default_response(Gtk.ResponseType.OK)
             c.pack_start(nombre, False, False, 0)
             r_lectura = Gtk.RadioButton.new_with_label(None, _("Solo ver (nadie puede cambiar ni borrar nada)"))
             r_escritura = Gtk.RadioButton.new_with_label_from_widget(
@@ -1893,11 +2015,18 @@ def ventana_principal():
                     return
                 ruta = elegir.get_filename() or ""
                 texto = nombre.get_text().strip()
-                casa = os.path.realpath(os.path.expanduser("~"))
-                problema = validar_nombre(texto, leer_compartidos()["recursos"])
-                if not ruta or os.path.realpath(ruta) == casa or not os.path.realpath(ruta).startswith(casa + "/"):
-                    problema = _("Solo se pueden compartir carpetas que estén dentro de tu carpeta personal (y no "
-                                 "la carpeta personal entera).")
+                recursos = leer_compartidos()["recursos"]
+                # Lo mismo que revisará el administrador, antes de pedir la
+                # contraseña.
+                problema = validar_nombre(texto, recursos)
+                try:
+                    ruta = validar_ruta(ruta, os.path.expanduser("~"))
+                except Problema as ex:
+                    problema = str(ex)
+                else:
+                    for r in recursos:
+                        if r["ruta"] == ruta:
+                            problema = _("Esa carpeta ya está compartida como «%s».") % r["nombre"]
                 if not problema:
                     break
                 error.set_text(problema)
@@ -1906,7 +2035,15 @@ def ventana_principal():
             if invitado.get_active():
                 argumentos.append("invitado")
             d.destroy()
-            en_raiz(argumentos, refrescar, al_fallar=refrescar)
+            clave = ""
+            if not invitado.get_active() and estado["compartir"].get("COMPARTIR") == "si" and \
+                    estado["compartir"].get("CLAVE_RED") != "si":
+                # Compartir lo encendió otra cuenta: esta todavía no tiene
+                # contraseña de red y sin ella nadie podría entrar.
+                clave = pedir_clave(_("Contraseña de red"))
+                if clave is None:
+                    return
+            en_raiz(argumentos, refrescar, entrada=clave + "\n" if clave else None, al_fallar=refrescar)
 
         # --- Buscar ------------------------------------------------------
         def buscar():
@@ -1972,7 +2109,13 @@ def ventana_principal():
         # --- Abrir y marcar ----------------------------------------------
         def direccion():
             uri = normalizar(entrada.get_text())
-            if not uri:
+            host = entrada.get_text().strip().replace("\\", "/").lstrip("/")
+            host = re.sub(r"(?i)^smb://", "", host).partition("/")[0].rstrip(".").lower()
+            if not uri and host.endswith(".local"):
+                aviso(_("Los nombres terminados en .local no se pueden abrir en Lázaro."), Gtk.MessageType.WARNING,
+                      _("Escribe la IP del otro equipo en su lugar, por ejemplo 192.168.1.20 (en Windows está en "
+                        "Configuración, Red e Internet, Propiedades)."))
+            elif not uri:
                 aviso(_("Esa dirección no sirve."), Gtk.MessageType.WARNING,
                       _("Escríbela como \\\\192.168.1.20\\Fotos, smb://192.168.1.20/Fotos o solo la IP "
                         "(192.168.1.20)."))
@@ -2009,7 +2152,6 @@ def ventana_principal():
             GLib.timeout_add_seconds(6, borrar)
 
         def tras_instalar(uri):
-            estado["instalado_ahora"] = True
             avisar_gvfsd()
             botones()
             aviso(_("Listo: ya se pueden abrir carpetas de la red."), Gtk.MessageType.INFO,
@@ -2050,9 +2192,13 @@ def ventana_principal():
                     if entrada is not None:
                         try:
                             p.stdin.write(entrada)
-                            p.stdin.close()
                         except OSError:
                             pass
+                        finally:
+                            try:
+                                p.stdin.close()
+                            except OSError:
+                                pass
                     with p.stdout:
                         for linea in p.stdout:
                             if linea.startswith("#% "):
@@ -2086,7 +2232,7 @@ def ventana_principal():
             else:
                 lineas = [x for x in sal.strip().splitlines() if x.strip()]
                 aviso(lineas[-1] if lineas else _("No se pudo terminar."), Gtk.MessageType.ERROR,
-                      _("Los detalles están en %s.") % "/var/log/lazaro-red.log")
+                      _("Los detalles están en %s.") % LOG)
             botones()
             return False
 
@@ -2101,9 +2247,16 @@ def ventana_principal():
         v.add(raizc)
         v.show_all()
         refrescar()
+        # Se busca al entrar a Conectar (sin tráfico de red si solo se
+        # viene a compartir).
+        def al_cambiar_pagina(*_a):
+            if paginas.get_visible_child_name() == "conectar" and not estado["buscado"]:
+                estado["buscado"] = True
+                buscar()
+        paginas.connect("notify::visible-child-name", al_cambiar_pagina)
         if os.environ.get("LAZARO_RED_PAGINA") == "conectar":
             paginas.set_visible_child_name("conectar")
-        buscar()
+        al_cambiar_pagina()
 
     app = Gtk.Application(application_id=ID_APP, flags=Gio.ApplicationFlags.FLAGS_NONE)
     app.connect("activate", al_activar)
@@ -2147,6 +2300,13 @@ def main(argv):
         print("Uso: lazaro-red [--comprobar | --estado | --equipos | --normalizar TEXTO | --abrir DIRECCION]",
               file=sys.stderr)
         return 2
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gtk  # noqa: F401
+    except (ImportError, ValueError) as e:
+        print("lazaro-red: hace falta un escritorio con GTK 3 para abrir la ventana (%s)." % e, file=sys.stderr)
+        return 1
     return ventana_principal()
 
 
