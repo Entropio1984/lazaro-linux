@@ -679,10 +679,11 @@ jobs:
       - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 rsync && sh pruebas/respaldos.sh'
       - run: docker run --rm --platform linux/386 -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 rsync && sh pruebas/respaldos.sh'
       # Carpetas en red: direcciones, respuestas mDNS y WS-Discovery de
-      # ejemplo, explorador de cada escritorio, barra lateral e instalar
-      # gvfs-smb con apk de mentira.
+      # ejemplo, explorador de cada escritorio, barra lateral, instalar
+      # gvfs-smb y compartir con Samba (programas de mentira; en Alpine
+      # además el smb.conf generado pasa por el testparm de verdad).
       - run: sh pruebas/red.sh
-      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/red.sh'
+      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 samba-common-tools && sh pruebas/red.sh'
       - run: docker run --rm --platform linux/386 -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/red.sh'
       # Lázaro Impresoras: buscador de modelos, detección, controladores y
       # la parte de administrador con programas de mentira. Dentro de

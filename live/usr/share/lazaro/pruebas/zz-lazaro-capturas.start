@@ -192,11 +192,29 @@ capturas() {
 	chmod 644 /tmp/lazaro-red-equipos.tsv
 	cat > /tmp/lazaro-red-captura <<-'RED'
 		#!/bin/sh
-		export LAZARO_RED_EQUIPOS=/tmp/lazaro-red-equipos.tsv
+		export LAZARO_RED_EQUIPOS=/tmp/lazaro-red-equipos.tsv LAZARO_RED_PAGINA=conectar
 		exec /usr/local/sbin/lazaro-red
 	RED
 	chmod 755 /tmp/lazaro-red-captura
 	foto red 15 /tmp/lazaro-red-captura
+	pkill -u prueba -f /usr/local/sbin/lazaro-red 2>/dev/null || true
+	sleep 2
+	# Compartir: un sistema de ejemplo (LAZARO_DESTINO) con Samba encendido
+	# y dos carpetas de la persona de prueba compartidas, una sin contraseña.
+	cat > /tmp/lazaro-red-compartir <<-'RED'
+		#!/bin/sh
+		e=/tmp/lazaro-red-ejemplo-$(id -u)
+		mkdir -p "$e/etc/runlevels/default" "$e/etc/samba" "$e/lib/apk/db" "$HOME/Imágenes" "$HOME/Música"
+		ln -sf /etc/init.d/samba "$e/etc/runlevels/default/samba"
+		printf 'P:samba-server\nV:1\n\n' > "$e/lib/apk/db/installed"
+		cp /etc/hostname "$e/etc/hostname"
+		printf '{"version": 1, "con_clave": ["%s"], "recursos": [{"nombre": "Fotos", "ruta": "%s/Imágenes", "usuario": "%s", "uid": %s, "permiso": "lectura", "invitado": false}, {"nombre": "Música", "ruta": "%s/Música", "usuario": "%s", "uid": %s, "permiso": "lectura", "invitado": true}]}\n' \
+			"$(id -un)" "$HOME" "$(id -un)" "$(id -u)" "$HOME" "$(id -un)" "$(id -u)" > "$e/etc/samba/lazaro-compartidos.json"
+		export LAZARO_DESTINO="$e" LAZARO_RED_SIN_RED=1
+		exec /usr/local/sbin/lazaro-red
+	RED
+	chmod 755 /tmp/lazaro-red-compartir
+	foto red-compartir 15 /tmp/lazaro-red-compartir
 	pkill -u prueba -f /usr/local/sbin/lazaro-red 2>/dev/null || true
 	sleep 2
 	# Controlador NVIDIA: la máquina virtual no tiene una NVIDIA; la
