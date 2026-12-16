@@ -1158,7 +1158,8 @@ pestañas.
 - **El interruptor** enciende Samba (el programa que comparte carpetas como
   lo hace Windows). La primera vez lo instala, desde el USB de la Completa si
   está conectado o desde internet, y pide una **contraseña de red**: la
-  que escribirán los otros equipos junto con tu usuario.
+  que escribirán los otros equipos junto con tu usuario (al menos 8
+  caracteres).
 - **La dirección** para escribir en el otro equipo: `\\192.168.1.30` en
   Windows, `smb://192.168.1.30/` en Mac, Linux o Android, con botones
   para copiarla. Windows además ve el equipo solo en *Red* (wsdd), y los

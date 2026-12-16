@@ -2566,7 +2566,19 @@ msgid "Samba no aceptó la configuración nueva: no se cambió nada."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
+msgid "Samba no pudo leer la configuración nueva: apaga y vuelve a encender Compartir."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
 msgid "No se pudo guardar la contraseña de red."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Windows puede no ver este equipo solo en Red: escribe la dirección que muestra la ventana."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Los Mac y los Linux pueden no ver este equipo solos: escribe la dirección que muestra la ventana."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
@@ -2583,6 +2595,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-red
 msgid "Esa carpeta la compartió otra persona: solo ella puede dejar de compartirla."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Quien ya estaba dentro de esa carpeta puede seguir hasta que cierre la conexión o reinicies el equipo."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
@@ -2630,7 +2646,7 @@ msgid "Falta la contraseña de red: es la que escribirán los otros equipos para
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
-msgid "Samba no arrancó. Los detalles están en %s."
+msgid "Samba no se detuvo: Compartir sigue encendido hasta reiniciar el equipo."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red live/usr/share/lazaro/bienvenida/funciones/38-red.conf
@@ -2703,6 +2719,14 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-red
 msgid "No se pudo instalar lo necesario. Conecta el equipo a internet o el USB de la Completa y vuelve a intentarlo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Samba no arrancó. Los detalles están en %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "No se pudo sacar %s del arranque: Compartir sigue encendido."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
@@ -2818,6 +2842,10 @@ msgid "Esa carpeta no existe o es un enlace a otro lugar: elige la carpeta de ve
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
+msgid "No se pudo poner %s al arrancar el equipo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
 msgid "La primera vez instala Samba (hace falta internet o el USB de la Completa)."
 msgstr ""
 
@@ -2855,6 +2883,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-red
 msgid "Guardada: «%s» aparece en la barra lateral del explorador de archivos."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Listo, con un detalle:"
 msgstr ""
 
 #: live/usr/sbin/lazaro-red

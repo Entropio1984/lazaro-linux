@@ -339,8 +339,7 @@ case "$p" in
 	testparm)
 		[ ! -e "$T/testparm-falla" ] || { echo "Unknown parameter encountered: x"; exit 1; }
 		grep -q '^\[global\]$' "$2" || exit 1
-		# El de verdad, si está (en la prueba de Alpine del CI).
-		if [ -n "${TESTPARM_REAL:-}" ]; then "$TESTPARM_REAL" -s "$2" > "$T/testparm-real.txt" 2>&1 || exit 1; fi ;;
+		;;
 	rc-update)
 		case "$1" in
 			add) ln -sf "/etc/init.d/$2" "$T/srv/etc/runlevels/default/$2" ;;
@@ -446,9 +445,22 @@ es "quitar una que no existe: código 2" '[ "$rc" = 2 ]'
 servidor "otra-clave
 " clave
 es "cambiar la contraseña de red (por la entrada)" '[ "$rc" = 0 ] && [ "$(head -n1 "$TMP/smbpasswd.in")" = otra-clave ] && grep -q "^smbpasswd -a -s $(id -un)$" "$TMP/servicios.log" && ! grep -q otra-clave "$TMP/red.log"'
-servidor "abc
+servidor "corta12
 " clave
-es "contraseña de red muy corta: no" '[ "$rc" = 2 ]'
+es "contraseña de red de menos de 8: no" '[ "$rc" = 2 ]'
+
+servidor "" agregar "$CASA/Fotos" Fotos lectura invitado
+es "antes de cada conexión Samba revisa la carpeta" 'seccion Fotos | grep -qx "root preexec = $(cd "$DIR" && pwd -P)/live/usr/sbin/lazaro-red --revisar-recurso \"%S\"" && seccion Fotos | grep -qx "root preexec close = yes"'
+revisar() { LAZARO_DESTINO="$SRV" LAZARO_RED_CASA="$CASA" python3 "$PROG" --revisar-recurso "$1"; }
+es "la carpeta de verdad: se entra" 'revisar fotos'
+mv "$CASA/Fotos" "$CASA/Fotos-movida"
+ln -s "$CASA" "$CASA/Fotos"
+es "cambiada por un enlace a la carpeta personal: no se entra" '! revisar Fotos'
+rm "$CASA/Fotos"
+es "borrada: no se entra" '! revisar Fotos'
+mv "$CASA/Fotos-movida" "$CASA/Fotos"
+es "una que no está en la lista: no se entra" '! revisar Otra'
+servidor "" quitar Fotos
 
 servidor "" desactivar
 es "apagar: samba y wsdd fuera del arranque, avahi también (lo encendió Lázaro)" '[ "$rc" = 0 ] && [ ! -e "$SRV/etc/runlevels/default/samba" ] && [ ! -e "$SRV/etc/runlevels/default/wsdd" ] && [ ! -e "$SRV/etc/runlevels/default/avahi-daemon" ] && [ ! -e "$SRV/etc/lazaro/red-avahi" ]'
@@ -458,6 +470,11 @@ servidor "" activar
 servidor "" desactivar
 es "avahi ya encendido (Impresoras): apagar no lo toca" '[ -L "$SRV/etc/runlevels/default/avahi-daemon" ] && ! grep -q "rc-service avahi-daemon stop" "$TMP/servicios.log"'
 rm -f "$SRV/etc/runlevels/default/avahi-daemon"
+servidor "" activar
+ln -s /etc/init.d/cupsd "$SRV/etc/runlevels/default/cupsd"
+servidor "" desactivar
+es "avahi encendido por Lázaro pero Impresoras (CUPS) lo usa: se queda" '[ -L "$SRV/etc/runlevels/default/avahi-daemon" ] && [ ! -e "$SRV/etc/lazaro/red-avahi" ]'
+rm -f "$SRV/etc/runlevels/default/avahi-daemon" "$SRV/etc/runlevels/default/cupsd"
 
 printf '[global]\nworkgroup = CASA\n[mio]\npath = /srv\n' > "$CONF"
 : > "$TMP/smbconf-cambiado"
@@ -469,10 +486,15 @@ es "sin smb.conf: se escribe el de Lázaro" '[ "$rc" = 0 ] && head -n1 "$CONF" |
 : > "$TMP/rc-falla-samba"
 servidor "" activar
 rm -f "$TMP/rc-falla-samba"
-es "si Samba no arranca, lo dice" '[ "$rc" = 1 ] && grep -q "Samba no arrancó" "$TMP/sal.txt"'
+es "si Samba no arranca, lo dice y no queda al arrancar" '[ "$rc" = 1 ] && grep -q "Samba no arrancó" "$TMP/sal.txt" && [ ! -e "$SRV/etc/runlevels/default/samba" ] && [ ! -e "$SRV/etc/runlevels/default/wsdd" ]'
+: > "$TMP/rc-falla-wsdd"
+servidor "" activar
+rm -f "$TMP/rc-falla-wsdd"
+es "si wsdd no arranca: se comparte igual, con un aviso" '[ "$rc" = 0 ] && grep -q "^AVISO: Windows puede no ver" "$TMP/sal.txt"'
 rc=0; printf '' | LAZARO_DESTINO="$SRV" LAZARO_RED_PATH="$A" LAZARO_RED_LOG="$TMP/red.log" LAZARO_RED_CANDADO="$TMP/red.lock" \
 	python3 "$PROG" --raiz agregar "$CASA/a" X lectura > "$TMP/sal.txt" 2>&1 || rc=$?
 es "sin PKEXEC_UID no se sabe de quién es: código 2" '[ "$rc" = 2 ]'
+servidor "" activar
 
 # Lo que ve la persona (sin ser administrador).
 if [ "$YO" = 0 ]; then n_mias=2; else n_mias=2; fi

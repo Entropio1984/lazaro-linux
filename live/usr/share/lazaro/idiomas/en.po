@@ -3486,3 +3486,27 @@ msgstr "Share"
 
 msgid "Comparte tus carpetas con los otros equipos de tu casa u oficina (Windows, Mac, Linux, Android), o abre las que ellos comparten."
 msgstr "Share your folders with the other computers at home or in the office (Windows, Mac, Linux, Android), or open the ones they share."
+
+msgid "Samba no pudo leer la configuración nueva: apaga y vuelve a encender Compartir."
+msgstr "Samba could not read the new settings: turn Sharing off and on again."
+
+msgid "Windows puede no ver este equipo solo en Red: escribe la dirección que muestra la ventana."
+msgstr "Windows may not see this computer by itself under Network: type the address shown in the window."
+
+msgid "Los Mac y los Linux pueden no ver este equipo solos: escribe la dirección que muestra la ventana."
+msgstr "Macs and Linux computers may not see this computer by themselves: type the address shown in the window."
+
+msgid "Quien ya estaba dentro de esa carpeta puede seguir hasta que cierre la conexión o reinicies el equipo."
+msgstr "Anyone already inside that folder can keep using it until they close the connection or you restart the computer."
+
+msgid "Samba no se detuvo: Compartir sigue encendido hasta reiniciar el equipo."
+msgstr "Samba did not stop: Sharing stays on until you restart the computer."
+
+msgid "No se pudo sacar %s del arranque: Compartir sigue encendido."
+msgstr "Could not remove %s from startup: Sharing is still on."
+
+msgid "No se pudo poner %s al arrancar el equipo."
+msgstr "Could not set %s to start with the computer."
+
+msgid "Listo, con un detalle:"
+msgstr "Done, with one detail:"

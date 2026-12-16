@@ -3486,3 +3486,27 @@ msgstr "Compartilhar"
 
 msgid "Comparte tus carpetas con los otros equipos de tu casa u oficina (Windows, Mac, Linux, Android), o abre las que ellos comparten."
 msgstr "Compartilhe suas pastas com os outros computadores da sua casa ou escritório (Windows, Mac, Linux, Android), ou abra as que eles compartilham."
+
+msgid "Samba no pudo leer la configuración nueva: apaga y vuelve a encender Compartir."
+msgstr "O Samba não conseguiu ler a nova configuração: desligue e ligue o Compartilhar de novo."
+
+msgid "Windows puede no ver este equipo solo en Red: escribe la dirección que muestra la ventana."
+msgstr "O Windows pode não ver este computador sozinho em Rede: digite o endereço que a janela mostra."
+
+msgid "Los Mac y los Linux pueden no ver este equipo solos: escribe la dirección que muestra la ventana."
+msgstr "Macs e computadores Linux podem não ver este computador sozinhos: digite o endereço que a janela mostra."
+
+msgid "Quien ya estaba dentro de esa carpeta puede seguir hasta que cierre la conexión o reinicies el equipo."
+msgstr "Quem já estava dentro dessa pasta pode continuar até fechar a conexão ou você reiniciar o computador."
+
+msgid "Samba no se detuvo: Compartir sigue encendido hasta reiniciar el equipo."
+msgstr "O Samba não parou: o Compartilhar continua ligado até reiniciar o computador."
+
+msgid "No se pudo sacar %s del arranque: Compartir sigue encendido."
+msgstr "Não foi possível tirar %s da inicialização: o Compartilhar continua ligado."
+
+msgid "No se pudo poner %s al arrancar el equipo."
+msgstr "Não foi possível colocar %s para iniciar com o computador."
+
+msgid "Listo, con un detalle:"
+msgstr "Pronto, com um detalhe:"

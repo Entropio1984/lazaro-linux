@@ -864,7 +864,7 @@ FIN_WSDD = "# lazaro-red: fin"
 REDES_PRIVADAS = "127. 10. 172.16.0.0/12 192.168. 169.254. fe80::/10 fd00::/8"
 RESERVADOS = {"global", "homes", "printers", "print$", "ipc$", "admin$"}
 MAX_NOMBRE = 32
-MIN_CLAVE = 4
+MIN_CLAVE = 8
 _RUTA_PROHIBIDA = re.compile(r'[%"\\\x00-\x1f\x7f]')
 
 
@@ -1018,6 +1018,10 @@ def generar_smb_conf(datos, netbios):
             # Samba entra como el dueño: el permiso de su carpeta personal no
             # importa y nunca se toca.
             "force user = %s" % r["usuario"],
+            # Antes de cada conexión: si la carpeta se cambió por un enlace
+            # (a la carpeta personal entera, por ejemplo), no se entra.
+            'root preexec = %s --revisar-recurso "%%S"' % os.path.realpath(__file__),
+            "root preexec close = yes",
             "browseable = yes",
             "read only = %s" % ("no" if r.get("permiso") == "escritura" and not r.get("invitado") else "yes"),
         ]
@@ -1141,8 +1145,14 @@ def servicio_orden(accion, servicio):
 
 
 def recargar_samba():
-    if correr(["smbcontrol", "smbd", "reload-config"], 60)[0] != 0:
-        servicio_orden("reload", "samba")
+    if correr(["smbcontrol", "smbd", "reload-config"], 60)[0] != 0 and servicio_orden("reload", "samba") != 0:
+        raise Problema(_("Samba no pudo leer la configuración nueva: apaga y vuelve a encender Compartir."))
+
+
+def avisar(texto):
+    """Algo que no impide terminar, pero la persona tiene que saber."""
+    registrar("AVISO: " + texto)
+    decir("AVISO: " + texto)
 
 
 def usuario_con_clave(usuario):
@@ -1163,9 +1173,8 @@ def poner_clave(usuario, clave):
         rc, sal = 1, str(e)
     if sal:
         registrar(sal)
-    if rc != 0:
+    if rc != 0 or correr(["smbpasswd", "-e", usuario], 60)[0] != 0:
         raise Problema(_("No se pudo guardar la contraseña de red."))
-    correr(["smbpasswd", "-e", usuario], 60)
 
 
 def anotar_clave(usuario):
@@ -1176,12 +1185,18 @@ def anotar_clave(usuario):
 
 
 def aplicar(datos):
-    """Guarda la lista; si Samba está instalado reescribe smb.conf (antes
-    de guardar: si Samba no lo acepta, no cambia nada) y, si está
-    encendido, se lo hace leer."""
-    if shutil.which("testparm"):
-        escribir_smb_conf(datos)
+    """Guarda la lista; si Samba está instalado reescribe smb.conf a partir
+    de ella (si Samba no lo acepta, la lista vuelve a como estaba) y, si
+    está encendido, se lo hace leer. La lista se guarda primero: si algo
+    se corta en el medio, el próximo cambio rehace smb.conf desde ella."""
+    antes = leer_compartidos()
     guardar_compartidos(datos)
+    if shutil.which("testparm"):
+        try:
+            escribir_smb_conf(datos)
+        except BaseException:
+            guardar_compartidos(antes)
+            raise
     if en_arranque("samba"):
         recargar_samba()
 
@@ -1204,15 +1219,28 @@ def raiz_activar(clave):
     escribir_atomico(SERVICIO_AVAHI, SERVICIO_AVAHI_XML)
     paso(80, _("Encendiendo el servicio…"))
     avahi_antes = en_arranque("avahi-daemon")
-    for s in ("samba", "wsdd"):
-        correr(["rc-update", "add", s, "default"], 60)
+    agregados = []
+    try:
+        for s in ("samba", "wsdd") + (() if avahi_antes else ("avahi-daemon",)):
+            if correr(["rc-update", "add", s, "default"], 60)[0] != 0:
+                raise Problema(_("No se pudo poner %s al arrancar el equipo.") % s)
+            agregados.append(s)
+        if servicio_orden("restart", "samba") != 0:
+            raise Problema(_("Samba no arrancó. Los detalles están en %s.") % "/var/log/lazaro-red.log")
+    except Problema:
+        # Que no quede a medias: lo que se puso al arrancar, se saca.
+        for s in agregados:
+            correr(["rc-update", "del", s, "default"], 60)
+        servicio_orden("stop", "samba")
+        raise
     if not avahi_antes:
-        correr(["rc-update", "add", "avahi-daemon", "default"], 60)
         escribir_atomico(MARCA_AVAHI, "lazaro-red encendió avahi-daemon\n")
-    if servicio_orden("restart", "samba") != 0:
-        raise Problema(_("Samba no arrancó. Los detalles están en %s.") % "/var/log/lazaro-red.log")
-    servicio_orden("restart", "wsdd")
-    servicio_orden("start", "avahi-daemon")
+    # Sin ellos se entra igual escribiendo la dirección: solo avisa.
+    if servicio_orden("restart", "wsdd") != 0:
+        avisar(_("Windows puede no ver este equipo solo en Red: escribe la dirección que muestra la ventana."))
+    if servicio_orden("start", "avahi-daemon") != 0:
+        avisar(_("Los Mac y los Linux pueden no ver este equipo solos: escribe la dirección que muestra la "
+                 "ventana."))
     registrar("compartir encendido (%s)" % netbios)
     paso(100, _("Listo: tus carpetas se comparten en la red."))
     return 0
@@ -1221,15 +1249,20 @@ def raiz_activar(clave):
 def raiz_desactivar():
     paso(10, _("Apagando…"))
     for s in ("wsdd", "samba"):
-        servicio_orden("stop", s)
-        correr(["rc-update", "del", s, "default"], 60)
+        if correr(["rc-update", "del", s, "default"], 60)[0] != 0 and en_arranque(s):
+            raise Problema(_("No se pudo sacar %s del arranque: Compartir sigue encendido.") % s)
+        if servicio_orden("stop", s) != 0 and s == "samba":
+            raise Problema(_("Samba no se detuvo: Compartir sigue encendido hasta reiniciar el equipo."))
     ajustar_conf_wsdd(None)
     try:
         os.unlink(SERVICIO_AVAHI)
     except FileNotFoundError:
         pass
-    if os.path.exists(MARCA_AVAHI):
-        # Solo si lo encendió Lázaro (Impresoras también puede usarlo).
+    if os.path.exists(MARCA_AVAHI) and en_arranque("cupsd"):
+        # Impresoras lo usa para las impresoras de red: se queda.
+        os.unlink(MARCA_AVAHI)
+    elif os.path.exists(MARCA_AVAHI):
+        # Solo si lo encendió Lázaro.
         servicio_orden("stop", "avahi-daemon")
         correr(["rc-update", "del", "avahi-daemon", "default"], 60)
         os.unlink(MARCA_AVAHI)
@@ -1265,6 +1298,20 @@ def raiz_agregar(argumentos):
     return 0
 
 
+def revisar_recurso(nombre):
+    """Lo corre Samba antes de cada conexión: 0 si la carpeta sigue siendo
+    la de verdad (dentro de la casa de su dueño, sin enlaces)."""
+    for r in leer_compartidos()["recursos"]:
+        if r["nombre"].lower() != nombre.lower():
+            continue
+        try:
+            casa = os.environ.get("LAZARO_RED_CASA") or pwd.getpwnam(r["usuario"]).pw_dir
+            return 0 if validar_ruta(r["ruta"], casa) == r["ruta"] else 1
+        except (KeyError, OSError, Problema):
+            return 1
+    return 1
+
+
 def raiz_quitar(argumentos):
     if len(argumentos) != 1:
         print("Uso: lazaro-red --raiz quitar NOMBRE", file=sys.stderr)
@@ -1279,8 +1326,9 @@ def raiz_quitar(argumentos):
         raise Problema(_("Esa carpeta la compartió otra persona: solo ella puede dejar de compartirla."), 2)
     datos["recursos"] = quedan
     aplicar(datos)
-    if en_arranque("samba"):
-        correr(["smbcontrol", "smbd", "close-share", quitado[0]["nombre"]], 60)
+    if en_arranque("samba") and correr(["smbcontrol", "smbd", "close-share", quitado[0]["nombre"]], 60)[0] != 0:
+        avisar(_("Quien ya estaba dentro de esa carpeta puede seguir hasta que cierre la conexión o reinicies "
+                 "el equipo."))
     registrar("dejó de compartir %s" % quitado[0]["nombre"])
     paso(100, _("Listo."))
     return 0
@@ -1372,8 +1420,37 @@ def comprobar():
     return 1 if problemas else 0
 
 
+def interfaz_por_defecto():
+    """La interfaz de la ruta por defecto (la que sale a la red de la casa),
+    no la de Docker o una VPN."""
+    try:
+        with open("/proc/net/route", encoding="utf-8") as f:
+            for linea in f.readlines()[1:]:
+                c = linea.split()
+                if len(c) > 7 and c[1] == "00000000" and c[7] == "00000000":
+                    return c[0]
+    except OSError:
+        pass
+    return ""
+
+
+def ip_de(interfaz):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        return socket.inet_ntoa(fcntl.ioctl(s.fileno(), 0x8915, struct.pack("256s", interfaz[:15].encode()))[20:24])
+    except OSError:
+        return ""
+    finally:
+        s.close()
+
+
 def ip_propia():
-    """La IP de este equipo en la red de la casa (la primera privada)."""
+    """La IP de este equipo en la red de la casa: la de la ruta por
+    defecto; si no hay, la primera privada."""
+    i = interfaz_por_defecto()
+    ip = ip_de(i) if i else ""
+    if ip and not ip.startswith("127."):
+        return ip
     ips = sorted(i for i in direcciones_propias() if not i.startswith("127."))
     privadas = [i for i in ips if ipaddress.IPv4Address(i).is_private]
     return (privadas or ips or [""])[0]
@@ -1997,6 +2074,10 @@ def ventana_principal():
             if rc == 0:
                 al_terminar()
                 botones()
+                # Terminó bien, pero algo menor no salió (wsdd, avahi...): se dice.
+                avisos = [x[len("AVISO: "):].strip() for x in sal.splitlines() if x.startswith("AVISO: ")]
+                if avisos:
+                    aviso(_("Listo, con un detalle:"), Gtk.MessageType.WARNING, "\n\n".join(avisos))
                 return False
             if al_fallar:
                 al_fallar()
@@ -2035,6 +2116,8 @@ def main(argv):
         return raiz(argv[2:])
     if orden == "--comprobar":
         return comprobar()
+    if orden == "--revisar-recurso" and len(argv) == 3:
+        return revisar_recurso(argv[2])
     if orden == "--estado":
         sys.stdout.write(estado_texto())
         return 0
