@@ -1158,8 +1158,9 @@ red** está en la Bienvenida (*Tu equipo*) y en el menú de aplicaciones:
   explorador pide el usuario y la contraseña de ese equipo.
 - **Dirección de la carpeta:** si el equipo no aparece, escribe la
   dirección como la muestra Windows (`\\192.168.1.20\Fotos`), como
-  `smb://192.168.1.20/Fotos` o solo la IP. Se abre siempre por IP: Alpine
-  no trae lo necesario para nombres como `pc-sala.local`.
+  `smb://192.168.1.20/Fotos` o solo la IP. Mejor por IP: Alpine no trae
+  lo necesario para nombres como `pc-sala.local`, así que esos no se
+  aceptan.
 - **Guardar en la barra lateral:** deja la carpeta a mano en el
   explorador de archivos (Thunar, Caja, Nautilus, PCManFM). En Plasma no
   aparece: en Dolphin se agrega desde su propio panel *Lugares*.
@@ -1172,7 +1173,8 @@ Esta primera parte solo **abre** carpetas de otros equipos; compartir las
 carpetas de Lázaro con los demás llega en la siguiente. Lo que instala
 queda en `/var/log/lazaro-red.log` (lo junta el Diagnóstico). Con la
 terminal: `lazaro-red --equipos` lista los equipos encontrados y
-`lazaro-red --abrir 192.168.1.20` abre sus carpetas.
+`lazaro-red --abrir 192.168.1.20` abre sus carpetas (si ya se instaló lo
+necesario desde la ventana; si no, dice qué falta).
 
 ### Actualizaciones de las herramientas
 

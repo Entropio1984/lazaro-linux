@@ -49,6 +49,8 @@ es "http:// no es una carpeta compartida" '[ "$(norm http://192.168.1.1)" = NO ]
 es "espacios en el nombre del equipo: no" '[ "$(norm "pc sala")" = NO ]'
 es "vacío: no" '[ "$(norm "")" = NO ]'
 es ".. en la ruta: no" '[ "$(norm "smb://nas/a/../b")" = NO ]'
+es ".. codificado (%2e%2e) tampoco" '[ "$(norm "smb://nas/a/%2e%2e/b")" = NO ] && [ "$(norm "smb://nas/a%2F..%2Fb")" = NO ]'
+es "nombres .local: no (Alpine no los resuelve; por IP)" '[ "$(norm "\\\\pc-sala.local\\Fotos")" = NO ] && [ "$(norm smb://NAS.LOCAL./x)" = NO ]'
 es "usuario@ y puertos: no" '[ "$(norm smb://ana@nas/x)" = NO ] && [ "$(norm smb://nas:4450/x)" = NO ]'
 es "saltos de línea: no" '[ "$(norm "$(printf "nas/x\nmalo")")" = NO ]'
 
@@ -115,6 +117,32 @@ casos.append(("WS-Discovery: el nombre del equipo Windows", g["leer_nombre_wsd"]
 probe = g["mensaje_probe"](mid).decode()
 casos.append(("WS-Discovery: la búsqueda pide computadoras", "pub:Computer" in probe and mid in probe))
 
+import http.server, threading
+pedidos = []
+class Manejador(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        pedidos.append(self.path)
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if self.path == "/redirige":
+            self.send_response(302)
+            self.send_header("Location", "http://127.0.0.1:%d/otro" % self.server.server_port)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        else:
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(meta)))
+            self.end_headers()
+            self.wfile.write(meta)
+    def log_message(self, *_a):
+        pass
+srv = http.server.HTTPServer(("127.0.0.1", 0), Manejador)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+base = "http://127.0.0.1:%d" % srv.server_port
+casos.append(("WS-Discovery: pide el nombre a la dirección revisada", g["pedir_nombre_wsd"](base + "/meta") == "PC-SALA"))
+casos.append(("WS-Discovery: no sigue redirecciones a otra dirección",
+              g["pedir_nombre_wsd"](base + "/redirige") == "" and "/otro" not in pedidos))
+srv.shutdown()
+
 j = g["juntar"]([[{"origen": "wsd", "nombre": "192.168.1.20", "ip": "192.168.1.20", "puerto": 445},
                   {"origen": "wsd", "nombre": "YO", "ip": "192.168.1.5", "puerto": 445}],
                  [{"origen": "mdns", "nombre": "PC-SALA", "ip": "192.168.1.20", "puerto": 445},
@@ -131,9 +159,10 @@ EOF
 grep "^FALLO" "$TMP/sal.txt" >&2 || true
 es "respuestas de mDNS y WS-Discovery" '[ "$rc" = 0 ]'
 
-printf 'wsd\tPC-SALA\t192.168.1.20\t445\nmdns\tMac\t192.168.1.31\t445\nmdns\tmalo\tno-es-ip\t445\n' > "$TMP/equipos.tsv"
+printf 'wsd\tPC-SALA\t192.168.1.20\t445\nmdns\tMac\t192.168.1.31\t445\nmdns\tmalo\tno-es-ip\t445\nmdns\tNAS\033[2J\007falso\t192.168.1.40\t445\n' > "$TMP/equipos.tsv"
 LAZARO_RED_EQUIPOS="$TMP/equipos.tsv" python3 "$PROG" --equipos > "$TMP/sal.txt" 2>&1
-es "--equipos: TSV ordenado, sin lo que no es una IP" '[ "$(cut -f2,3 "$TMP/sal.txt" | tr "\t\n" " ;")" = "Mac 192.168.1.31;PC-SALA 192.168.1.20;" ]'
+es "--equipos: TSV ordenado, sin lo que no es una IP" '[ "$(cut -f2,3 "$TMP/sal.txt" | tr "\t\n" " ;")" = "Mac 192.168.1.31;NAS [2J falso 192.168.1.40;PC-SALA 192.168.1.20;" ]'
+es "--equipos: el nombre de otro equipo no trae códigos de la terminal" '! LC_ALL=C grep -q "$(printf "[\033\007]")" "$TMP/sal.txt"'
 LAZARO_RED_SIN_RED=1 python3 "$PROG" --equipos > "$TMP/sal.txt" 2>&1
 es "--equipos sin red: nada (sin error)" '[ ! -s "$TMP/sal.txt" ]'
 
@@ -145,9 +174,12 @@ for p in thunar caja pcmanfm dolphin xdg-open; do
 	chmod +x "$B/$p"
 done
 ln -s "$(command -v python3)" "$B/python3"
+mkdir -p "$TMP/con-smb/lib/apk/db"
+printf 'P:gvfs-smb\nV:1\n\nP:kio-extras\nV:1\n\n' > "$TMP/con-smb/lib/apk/db/installed"
 abrir() { # ESCRITORIO DIRECCIÓN
 	rm -f "$TMP/abrir.log"
-	PATH="$B" XDG_CURRENT_DESKTOP="$1" python3 "$PROG" --abrir "$2" > "$TMP/sal.txt" 2>&1 || true
+	LAZARO_DESTINO="${DESTINO_ABRIR:-$TMP/con-smb}" PATH="$B" XDG_CURRENT_DESKTOP="$1" \
+		python3 "$PROG" --abrir "$2" > "$TMP/sal.txt" 2>&1 || true
 	sleep 0.3
 }
 abrir XFCE '\\192.168.1.20\Fotos'
@@ -163,6 +195,9 @@ abrir XFCE 192.168.1.20
 es "sin explorador conocido: xdg-open" 'grep -qx "xdg-open smb://192.168.1.20/" "$TMP/abrir.log"'
 abrir XFCE "http://malo"
 es "una dirección que no sirve no abre nada" '[ ! -e "$TMP/abrir.log" ]'
+mkdir -p "$TMP/sin-smb"
+DESTINO_ABRIR="$TMP/sin-smb" abrir XFCE 192.168.1.20
+es "--abrir sin gvfs-smb: no abre y dice qué falta" '[ ! -e "$TMP/abrir.log" ] && grep -q "Falta gvfs-smb" "$TMP/sal.txt"'
 
 # 4. Barra lateral (marcadores de GTK).
 export HOME="$TMP/casa"
@@ -312,7 +347,7 @@ es "menú: Carpetas en red" 'grep -qx "Name=Carpetas en red" "$DIR/live/usr/shar
 es "botón de la Bienvenida (38, solo en el sistema instalado)" 'grep -qx "Ejecutar=lazaro-red" "$DIR/live/usr/share/lazaro/bienvenida/funciones/38-red.conf" && grep -qx "Donde=instalado" "$DIR/live/usr/share/lazaro/bienvenida/funciones/38-red.conf" && grep -qx "Orden=380" "$DIR/live/usr/share/lazaro/bienvenida/funciones/38-red.conf"'
 es "gvfs-smb en el USB de la Completa" 'grep -A3 "^LAZARO_HARDWARE_COMPLETA=" "$DIR/perfil/mkimg.lazaro.sh" | grep -qw gvfs-smb'
 es "el diagnóstico junta su registro" 'grep -q "lazaro-red.log" "$DIR/live/usr/sbin/lazaro-diagnostico"'
-es "la ventana corre el programa de verdad (también llamado por nombre)" 'grep -q "os.path.realpath(__file__)" "$PROG"'
+es "pkexec corre el programa de verdad (ruta real, también llamado por nombre)" 'grep -q "os.path.realpath(__file__)" "$PROG"'
 es "capturas para el manual" 'grep -q "foto red " "$DIR/live/usr/share/lazaro/pruebas/zz-lazaro-capturas.start"'
 
 echo

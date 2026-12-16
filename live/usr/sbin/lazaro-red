@@ -129,12 +129,15 @@ def normalizar(texto):
     except ValueError:
         if not _HOST.fullmatch(host):
             return ""
-    partes = [p for p in ruta.split("/") if p not in ("", ".")]
-    if any(p == ".." for p in partes):
-        return ""
+        if host.rstrip(".").lower().endswith(".local"):
+            return ""  # Alpine no resuelve .local (sin nss-mdns): por IP
     # Lo que ya venía codificado (%20) se decodifica una vez y se vuelve a
-    # codificar igual para todos.
-    partes = [urllib.parse.quote(urllib.parse.unquote(p), safe="") for p in partes]
+    # codificar igual para todos. Se revisa ya decodificado: %2e%2e es "..".
+    partes = [urllib.parse.unquote(p) for p in ruta.split("/")]
+    partes = [p for p in partes if p not in ("", ".")]
+    if any(p == ".." or "/" in p or "\\" in p or _PROHIBIDO.search(p) for p in partes):
+        return ""
+    partes = [urllib.parse.quote(p, safe="") for p in partes]
     return "smb://%s/%s" % (host.rstrip(".").lower(),
                             "/".join(partes) + ("/" if partes and ruta.endswith("/") else ""))
 
@@ -372,12 +375,20 @@ def leer_nombre_wsd(datos):
     return ""
 
 
+class _SinRedirecciones(urllib.request.HTTPRedirectHandler):
+    """La dirección ya se revisó (la misma IP que respondió): no se sigue a
+    ninguna otra."""
+
+    def redirect_request(self, *_a, **_k):
+        return None
+
+
 def pedir_nombre_wsd(xaddr, tiempo=2.0):
     cuerpo = _sobre(urllib.parse.urlsplit(xaddr).geturl(), WSD_GET, uuid.uuid4().urn)
     pedido = urllib.request.Request(xaddr, data=cuerpo, method="POST",
                                     headers={"Content-Type": "application/soap+xml", "User-Agent": "lazaro-red"})
     # Sin proxy: es la red local.
-    abridor = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    abridor = urllib.request.build_opener(urllib.request.ProxyHandler({}), _SinRedirecciones())
     try:
         with abridor.open(pedido, timeout=tiempo) as r:
             return leer_nombre_wsd(r.read(MAX_METADATOS + 1))
@@ -449,6 +460,10 @@ def juntar(listas, propias=()):
                 ipaddress.IPv4Address(ip)
             except ValueError:
                 continue
+            # El nombre lo eligió el otro equipo: sin saltos de línea ni
+            # códigos de la terminal (y sin tabuladores, por --equipos).
+            nombre = " ".join(_PROHIBIDO.sub(" ", str(e.get("nombre") or "")).split())[:64] or ip
+            e = dict(e, nombre=nombre)
             previo = por_ip.get(ip)
             if previo is None or previo["nombre"] == ip:
                 por_ip[ip] = e
@@ -589,6 +604,17 @@ def agregar_marcador(uri, nombre=""):
         raise ValueError("dirección no válida")
     ruta = archivo_marcadores()
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    # Dos ventanas a la vez (dos sesiones de la misma persona) no se pisan:
+    # candado sobre la carpeta, y se lee el archivo ya con el candado.
+    carpeta = os.open(os.path.dirname(ruta), os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(carpeta, fcntl.LOCK_EX)
+        return _agregar_marcador(ruta, uri, nombre)
+    finally:
+        os.close(carpeta)
+
+
+def _agregar_marcador(ruta, uri, nombre):
     lineas = []
     try:
         with open(ruta, encoding="utf-8") as f:
@@ -1184,7 +1210,7 @@ def main(argv):
         return 0
     if orden == "--equipos":
         for e in equipos():
-            print("%s\t%s\t%s\t%s" % (e["origen"], e["nombre"].replace("\t", " "), e["ip"], e["puerto"]))
+            print("%s\t%s\t%s\t%s" % (e["origen"], e["nombre"], e["ip"], e["puerto"]))
         return 0
     if orden == "--normalizar" and len(argv) == 3:
         uri = normalizar(argv[2])
@@ -1198,6 +1224,11 @@ def main(argv):
         if not uri:
             print("Dirección no válida", file=sys.stderr)
             return 1
+        if not hay_soporte():
+            # Instalarlo pide contraseña: eso lo hace la ventana.
+            print("Falta %s para abrir carpetas de la red: ábrela una vez desde la ventana Carpetas en red "
+                  "(o instala %s)." % (paquete_cliente(), paquete_cliente()), file=sys.stderr)
+            return 3
         return 0 if abrir(uri) else 1
     if orden:
         print("Uso: lazaro-red [--comprobar | --estado | --equipos | --normalizar TEXTO | --abrir DIRECCION]",

@@ -177,10 +177,11 @@ LAZARO_HARDWARE="sane sane-airscan simple-scan gvfs-mtp gvfs-gphoto2 gvfs-afc
 # impresoras HP, Epson, Brother, Samsung y otras (unos 120 MB), ahorro de
 # batería (power-profiles-daemon, trae Python), actualizar firmware
 # (fwupd), braille con lector de pantalla (brltty, orca) y abrir carpetas
-# compartidas de otros equipos (gvfs-smb, para Carpetas en red).
+# compartidas de otros equipos (gvfs-smb, y kio-extras para Plasma: Carpetas
+# en red).
 LAZARO_HARDWARE_COMPLETA="sof-firmware hplip epson-inkjet-printer-escpr
 	gutenprint-cups brlaser splix power-profiles-daemon fwupd fwupd-openrc
-	brltty orca gvfs-smb"
+	brltty orca gvfs-smb kio-extras"
 
 # Lo que necesitan setup-disk y el sistema instalado, para instalar sin
 # internet: el world del destino (live/usr/share/lazaro/paquetes-base,
