@@ -3475,9 +3475,6 @@ msgstr "Você ainda não compartilha nenhuma pasta. Clique em Adicionar pasta."
 msgid "Es la que escribirán los otros equipos para entrar a tus carpetas, junto con tu usuario «%s». Puede ser la misma con la que entras a este equipo."
 msgstr "É a que os outros computadores vão digitar para entrar nas suas pastas, junto com seu usuário «%s». Pode ser a mesma com que você entra neste computador."
 
-msgid "Escribe la contraseña sin saltos de línea."
-msgstr "Digite a senha sem quebras de linha."
-
 msgid "Contraseña de red guardada."
 msgstr "Senha de rede salva."
 
@@ -3510,3 +3507,24 @@ msgstr "Não foi possível colocar %s para iniciar com o computador."
 
 msgid "Listo, con un detalle:"
 msgstr "Pronto, com um detalhe:"
+
+msgid "Poner contraseña de red…"
+msgstr "Definir senha de rede…"
+
+msgid "Los nombres terminados en .local no se pueden abrir en Lázaro."
+msgstr "Nomes terminados em .local não podem ser abertos no Lázaro."
+
+msgid "Escribe la IP del otro equipo en su lugar, por ejemplo 192.168.1.20 (en Windows está en Configuración, Red e Internet, Propiedades)."
+msgstr "Digite o IP do outro computador no lugar, por exemplo 192.168.1.20 (no Windows está em Configurações, Rede e Internet, Propriedades)."
+
+msgid "Este equipo no está conectado a una red: conéctalo al wifi o al cable de la casa para que los otros equipos lo encuentren."
+msgstr "Este computador não está conectado a uma rede: conecte-o ao Wi-Fi ou ao cabo de casa para que os outros computadores o encontrem."
+
+msgid "Todavía no tienes contraseña de red: los otros equipos no podrán entrar a tus carpetas con contraseña. Pulsa Poner contraseña de red."
+msgstr "Você ainda não tem senha de rede: os outros computadores não poderão entrar nas suas pastas com senha. Clique em Definir senha de rede."
+
+msgid "La contraseña de red puede tener hasta 127 letras o números."
+msgstr "A senha de rede pode ter até 127 letras ou números."
+
+msgid "Escribe la contraseña sin saltos de línea ni tabulaciones."
+msgstr "Digite a senha sem quebras de linha nem tabulações."

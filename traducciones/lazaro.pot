@@ -2674,10 +2674,6 @@ msgid "Si el otro equipo no aparece en la lista, escribe la dirección que muest
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
-msgid "Cambiar contraseña de red"
-msgstr ""
-
-#: live/usr/sbin/lazaro-red
 msgid "La carpeta y sus archivos no se tocan: solo deja de verse desde la red."
 msgstr ""
 
@@ -2766,6 +2762,10 @@ msgid "Usuario: %(usuario)s, con tu contraseña de red. En Windows también sirv
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
+msgid "Poner contraseña de red…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
 msgid "Sin contraseña (solo ver)"
 msgstr ""
 
@@ -2779,6 +2779,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-red live/usr/sbin/lazaro-usuarios
 msgid "Repítela"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Cambiar contraseña de red"
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
@@ -2814,11 +2818,11 @@ msgid "No apareció ningún equipo. Puede que el otro equipo no se anuncie en la
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
-msgid "Esa dirección no sirve."
+msgid "Los nombres terminados en .local no se pueden abrir en Lázaro."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
-msgid "Escríbela como \\\\192.168.1.20\\Fotos, smb://192.168.1.20/Fotos o solo la IP (192.168.1.20)."
+msgid "Escribe la IP del otro equipo en su lugar, por ejemplo 192.168.1.20 (en Windows está en Configuración, Red e Internet, Propiedades)."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
@@ -2850,6 +2854,10 @@ msgid "La primera vez instala Samba (hace falta internet o el USB de la Completa
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
+msgid "Este equipo no está conectado a una red: conéctalo al wifi o al cable de la casa para que los otros equipos lo encuentren."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
 msgid "Ver y cambiar"
 msgstr ""
 
@@ -2867,6 +2875,14 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-red
 msgid "Es la que escribirán los otros equipos para entrar a tus carpetas, junto con tu usuario «%s». Puede ser la misma con la que entras a este equipo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Esa dirección no sirve."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Escríbela como \\\\192.168.1.20\\Fotos, smb://192.168.1.20/Fotos o solo la IP (192.168.1.20)."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
@@ -2897,12 +2913,16 @@ msgstr ""
 msgid "Otra ventana de Carpetas en red está trabajando: espera a que termine."
 msgstr ""
 
+#: live/usr/sbin/lazaro-red
+msgid "Todavía no tienes contraseña de red: los otros equipos no podrán entrar a tus carpetas con contraseña. Pulsa Poner contraseña de red."
+msgstr ""
+
 #: live/usr/sbin/lazaro-red live/usr/sbin/lazaro-usuarios
 msgid "Las dos contraseñas no son iguales."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
-msgid "Escribe la contraseña sin saltos de línea."
+msgid "La contraseña de red puede tener hasta 127 letras o números."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
@@ -2911,6 +2931,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-red
 msgid "Compartir"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Escribe la contraseña sin saltos de línea ni tabulaciones."
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos

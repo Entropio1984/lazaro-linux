@@ -52,6 +52,8 @@ es ".. en la ruta: no" '[ "$(norm "smb://nas/a/../b")" = NO ]'
 es ".. codificado (%2e%2e) tampoco" '[ "$(norm "smb://nas/a/%2e%2e/b")" = NO ] && [ "$(norm "smb://nas/a%2F..%2Fb")" = NO ]'
 es "nombres .local: no (Alpine no los resuelve; por IP)" '[ "$(norm "\\\\pc-sala.local\\Fotos")" = NO ] && [ "$(norm smb://NAS.LOCAL./x)" = NO ]'
 es "usuario@ y puertos: no" '[ "$(norm smb://ana@nas/x)" = NO ] && [ "$(norm smb://nas:4450/x)" = NO ]'
+es "IP imposible (192.168.1.999): no" '[ "$(norm 192.168.1.999)" = NO ] && [ "$(norm "\\\\10.0.0.256\\x")" = NO ]'
+es "nombres con números siguen sirviendo" '[ "$(norm nas2)" = "smb://nas2/" ] && [ "$(norm 2nas.casa)" = "smb://2nas.casa/" ]'
 es "saltos de línea: no" '[ "$(norm "$(printf "nas/x\nmalo")")" = NO ]'
 
 # 2. Respuestas de la red (sin red: paquetes de ejemplo).
@@ -80,20 +82,45 @@ try:
 except (ValueError, struct.error, IndexError):
     roto = True
 casos.append(("mDNS: un paquete cortado no rompe nada (se descarta)", roto))
+def descartado(p):
+    try:
+        g["leer_respuesta_mdns"](p)
+        return False
+    except (ValueError, struct.error, IndexError):
+        return True
+cab = struct.pack("!6H", 0, 0x8400, 0, 1, 0, 0)
+casos.append(("mDNS: registro más largo que el paquete, se descarta",
+              descartado(cab + nombre("x.local") + struct.pack("!HHIH", 1, 1, 120, 50) + b"\1\2\3\4")))
+casos.append(("mDNS: etiqueta más larga que el paquete, se descarta", descartado(cab + b"\x30abc")))
+casos.append(("mDNS: etiquetas reservadas (0x40, 0x80), se descartan",
+              descartado(cab + b"\x41a\0" + struct.pack("!HHIH", 1, 1, 120, 4) + b"\1\2\3\4")))
+casos.append(("mDNS: SRV demasiado corto, se ignora",
+              g["leer_respuesta_mdns"](cab + rr("x._smb._tcp.local", 33, b"\0\0\1")) == []))
 
 mid = "urn:uuid:11111111-2222-3333-4444-555555555555"
+EPR = "urn:uuid:aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 def pm(tipos="wsdp:Device pub:Computer", x="http://192.168.1.20:5357/abc", rel=mid,
-       accion="http://schemas.xmlsoap.org/ws/2005/04/discovery/ProbeMatches"):
+       accion="http://schemas.xmlsoap.org/ws/2005/04/discovery/ProbeMatches", epr=EPR):
     return ('<?xml version="1.0"?><soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" '
             'xmlns:wsa="http://schemas.xmlsoap.org/ws/2004/08/addressing" '
             'xmlns:wsd="http://schemas.xmlsoap.org/ws/2005/04/discovery" '
             'xmlns:wsdp="http://schemas.xmlsoap.org/ws/2006/02/devprof" '
             'xmlns:pub="http://schemas.microsoft.com/windows/pub/2005/07"><soap:Header>'
             '<wsa:Action>%s</wsa:Action><wsa:RelatesTo>%s</wsa:RelatesTo></soap:Header><soap:Body>'
-            '<wsd:ProbeMatches><wsd:ProbeMatch><wsd:Types>%s</wsd:Types><wsd:XAddrs>%s</wsd:XAddrs>'
-            '</wsd:ProbeMatch></wsd:ProbeMatches></soap:Body></soap:Envelope>' % (accion, rel, tipos, x)).encode()
-lpm = g["leer_probe_match"]
-casos.append(("WS-Discovery: un Windows que responde", lpm(pm(), mid, "192.168.1.20") == "http://192.168.1.20:5357/abc"))
+            '<wsd:ProbeMatches><wsd:ProbeMatch><wsa:EndpointReference><wsa:Address>%s</wsa:Address>'
+            '</wsa:EndpointReference><wsd:Types>%s</wsd:Types><wsd:XAddrs>%s</wsd:XAddrs>'
+            '</wsd:ProbeMatch></wsd:ProbeMatches></soap:Body></soap:Envelope>' % (accion, rel, epr, tipos, x)).encode()
+lpm = lambda *a: g["leer_probe_match"](*a)[0]
+casos.append(("WS-Discovery: un Windows que responde, con su identificador",
+              g["leer_probe_match"](pm(), mid, "192.168.1.20") == ("http://192.168.1.20:5357/abc", EPR)))
+casos.append(("WS-Discovery: dirección con & (escapada en el XML)",
+              lpm(pm(x="http://192.168.1.20:5357/a?b=1&amp;c=2"), mid, "192.168.1.20") == "http://192.168.1.20:5357/a?b=1&c=2"))
+sobre = g["_sobre"]("http://192.168.1.20/a?b=1&c=<x>", g["WSD_GET"], "urn:uuid:1", responder=True)
+casos.append(("WS-Discovery: lo que viene de la red se escapa en el mensaje",
+              g["_xml"](sobre) is not None and b"&amp;c=&lt;x&gt;" in sobre))
+casos.append(("WS-Discovery: el pedido del nombre lleva ReplyTo anónimo",
+              b"<wsa:ReplyTo><wsa:Address>http://schemas.xmlsoap.org/ws/2004/08/addressing/role/anonymous"
+              b"</wsa:Address></wsa:ReplyTo>" in sobre))
 casos.append(("WS-Discovery: respuesta a otra búsqueda, no", lpm(pm(rel="urn:uuid:otra"), mid, "192.168.1.20") == ""))
 casos.append(("WS-Discovery: una impresora (no es computadora), no",
               lpm(pm(tipos="wsdp:Device wprt:PrintDeviceType"), mid, "192.168.1.20") == ""))
@@ -119,10 +146,11 @@ casos.append(("WS-Discovery: la búsqueda pide computadoras", "pub:Computer" in 
 
 import http.server, threading
 pedidos = []
+cuerpos = []
 class Manejador(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         pedidos.append(self.path)
-        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        cuerpos.append(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
         if self.path == "/redirige":
             self.send_response(302)
             self.send_header("Location", "http://127.0.0.1:%d/otro" % self.server.server_port)
@@ -139,6 +167,9 @@ srv = http.server.HTTPServer(("127.0.0.1", 0), Manejador)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 base = "http://127.0.0.1:%d" % srv.server_port
 casos.append(("WS-Discovery: pide el nombre a la dirección revisada", g["pedir_nombre_wsd"](base + "/meta") == "PC-SALA"))
+casos.append(("WS-Discovery: con identificador, wsa:To es el identificador (como espera Windows)",
+              g["pedir_nombre_wsd"](base + "/meta", EPR) == "PC-SALA" and
+              ("<wsa:To>%s</wsa:To>" % EPR).encode() in cuerpos[-1]))
 casos.append(("WS-Discovery: no sigue redirecciones a otra dirección",
               g["pedir_nombre_wsd"](base + "/redirige") == "" and "/otro" not in pedidos))
 srv.shutdown()
@@ -253,10 +284,13 @@ export T="$TMP"
 LLAVES="$TMP/llaves"
 mkdir -p "$LLAVES"
 : > "$LLAVES/lazaro.rsa.pub"
+echo 3.25.1 > "$TMP/alpine-release"
+export LAZARO_ALPINE_RELEASE="$TMP/alpine-release"
 usb() { # CARPETA LLAVE PAQUETES...
 	carpeta=$1 llave=$2
 	shift 2
 	mkdir -p "$carpeta/apks/x86_64"
+	echo "${RAMA_USB:-3.25.0}" > "$carpeta/.alpine-release"
 	python3 - "$carpeta/apks/x86_64/APKINDEX.tar.gz" "$llave" "$@" <<'EOP'
 import io, sys, tarfile
 indice = "".join("P:%s\nV:1-r0\n\n" % p for p in sys.argv[3:]).encode()
@@ -295,6 +329,15 @@ raiz cliente gvfs-smb
 es "con el USB de la Completa: solo desde el USB" \
 	'[ "$rc" = 0 ] && grep -q -- "--no-network --repositories-file /dev/null --repository $TMP/media/LAZARO/apks gvfs-smb" "$TMP/apk.log" && ! grep -q "^update" "$TMP/apk.log"'
 rm -rf "$TMP/media/LAZARO"
+usb "$TMP/media/julian/LAZARO" lazaro.rsa.pub gvfs-smb
+raiz cliente gvfs-smb
+es "USB montado por el escritorio (/media/USUARIO/USB): también" \
+	'[ "$rc" = 0 ] && grep -q -- "--repository $TMP/media/julian/LAZARO/apks gvfs-smb" "$TMP/apk.log"'
+rm -rf "$TMP/media/julian"
+RAMA_USB=3.24.2 usb "$TMP/media/VIEJA" lazaro.rsa.pub gvfs-smb
+raiz cliente gvfs-smb
+es "un USB de otra versión de Alpine no se usa" '[ "$rc" = 0 ] && ! grep -q -- "--repository" "$TMP/apk.log" && grep -q "no es de Alpine 3.25" "$TMP/red.log"'
+rm -rf "$TMP/media/VIEJA"
 usb "$TMP/media/OTRO" otra.rsa.pub gvfs-smb
 raiz cliente gvfs-smb
 es "un USB sin la firma de Lázaro no se usa" '[ "$rc" = 0 ] && ! grep -q -- "--repository" "$TMP/apk.log"'
@@ -378,6 +421,9 @@ seccion() { # NOMBRE: la sección [NOMBRE] de smb.conf
 	awk -v s="[$1]" '$0 == s {d=1; next} /^\[/ {d=0} d' "$CONF"
 }
 
+servidor "corta
+" activar
+es "contraseña corta: no, antes de instalar nada" '[ "$rc" = 2 ] && ! grep -qs "^add" "$TMP/apk.log"'
 servidor "" activar
 es "activar sin contraseña de red la primera vez: no" '[ "$rc" = 2 ] && grep -q "Falta la contraseña de red" "$TMP/sal.txt" && [ ! -e "$SRV/etc/runlevels/default/samba" ]'
 es "instala samba, wsdd y avahi" 'grep -q "^add --no-progress samba-server samba-server-openrc samba-common-tools wsdd wsdd-openrc avahi avahi-openrc$" "$TMP/apk.log"'
@@ -394,7 +440,7 @@ es "smb.conf: sin [homes] ni [printers], sin SMB1 ni NetBIOS, solo redes privada
 es "smb.conf: sin invitados, map to guest Never y restrict anonymous 2" 'grep -qx "map to guest = Never" "$CONF" && grep -qx "restrict anonymous = 2" "$CONF"'
 es "nombre del equipo para Windows: 15 letras" 'grep -qx "netbios name = LAZARO-PENTIUM" "$CONF"'
 es "solo smbd (sin nmbd)" 'grep -q "^daemon_list=\"smbd\"" "$SRV/etc/conf.d/samba" && [ "$(grep -c "^daemon_list=" "$SRV/etc/conf.d/samba")" = 1 ]'
-es "wsdd con el mismo nombre" 'grep -qx "WSDD_OPTS=\"-n LAZARO-PENTIUM\"" "$SRV/etc/conf.d/wsdd" && grep -q "^#WSDD_OPTS=\"-i eth0\"" "$SRV/etc/conf.d/wsdd"'
+es "wsdd con el mismo nombre, sin pisar sus otras opciones" 'grep -qx "WSDD_OPTS=\"\${WSDD_OPTS:-} -n LAZARO-PENTIUM\"" "$SRV/etc/conf.d/wsdd" && grep -q "^#WSDD_OPTS=\"-i eth0\"" "$SRV/etc/conf.d/wsdd"'
 es "avahi anuncia _smb._tcp" 'grep -q "<type>_smb._tcp</type>" "$SRV/etc/avahi/services/lazaro-smb.service"'
 : > "$TMP/con-clave"
 servidor "" activar
@@ -479,18 +525,44 @@ rm -f "$SRV/etc/runlevels/default/avahi-daemon" "$SRV/etc/runlevels/default/cups
 printf '[global]\nworkgroup = CASA\n[mio]\npath = /srv\n' > "$CONF"
 : > "$TMP/smbconf-cambiado"
 servidor "" activar
-es "smb.conf cambiado a mano: código 3 y no se toca" '[ "$rc" = 3 ] && grep -q "^\[mio\]" "$CONF" && [ ! -e "$SRV/etc/runlevels/default/samba" ]'
+es "smb.conf cambiado a mano: código 3, no se toca ni se instala nada" '[ "$rc" = 3 ] && grep -q "^\[mio\]" "$CONF" && [ ! -e "$SRV/etc/runlevels/default/samba" ] && ! grep -qs "^add" "$TMP/apk.log"'
 rm -f "$TMP/smbconf-cambiado" "$CONF"
 servidor "" activar
 es "sin smb.conf: se escribe el de Lázaro" '[ "$rc" = 0 ] && head -n1 "$CONF" | grep -q "Generado por Lázaro"'
+servidor "" desactivar
 : > "$TMP/rc-falla-samba"
 servidor "" activar
 rm -f "$TMP/rc-falla-samba"
 es "si Samba no arranca, lo dice y no queda al arrancar" '[ "$rc" = 1 ] && grep -q "Samba no arrancó" "$TMP/sal.txt" && [ ! -e "$SRV/etc/runlevels/default/samba" ] && [ ! -e "$SRV/etc/runlevels/default/wsdd" ]'
+es "ni se anuncia un Samba apagado (avahi, wsdd)" '[ ! -e "$SRV/etc/avahi/services/lazaro-smb.service" ] && ! grep -q lazaro-red "$SRV/etc/conf.d/wsdd"'
 : > "$TMP/rc-falla-wsdd"
 servidor "" activar
 rm -f "$TMP/rc-falla-wsdd"
 es "si wsdd no arranca: se comparte igual, con un aviso" '[ "$rc" = 0 ] && grep -q "^AVISO: Windows puede no ver" "$TMP/sal.txt"'
+# Contraseña perdida (se borró /var/lib/samba): se olvida para volver a
+# pedirla, en vez de quedar en un bucle.
+rm -f "$TMP/con-clave"
+servidor "" activar
+con_clave() { python3 -c "import json,sys; sys.exit(0 if sys.argv[2] in json.load(open(sys.argv[1]))[\"con_clave\"] else 1)" "$JSON" "$(id -un)"; }
+es "contraseña de red perdida: se pide de nuevo" '[ "$rc" = 2 ] && ! con_clave'
+LAZARO_DESTINO="$SRV" python3 "$PROG" --estado > "$TMP/sal.txt" 2>&1
+es "--estado: CLAVE_RED=no" 'grep -qx CLAVE_RED=no "$TMP/sal.txt"'
+servidor "clave-de-ana
+" agregar "$CASA/a" Ana lectura
+es "otra cuenta con Compartir ya encendido: la contraseña llega al añadir la carpeta" \
+	'[ "$rc" = 0 ] && [ "$(head -n1 "$TMP/smbpasswd.in")" = clave-de-ana ] && con_clave && seccion Ana | grep -qx "valid users = $(id -un)"'
+servidor "" quitar Ana
+: > "$TMP/con-clave"
+# /home por un enlace: la carpeta se guarda con la ruta real.
+ln -s "$CASA" "$TMP/casa-enlace"
+CASA_REAL=$CASA
+CASA="$TMP/casa-enlace"
+mkdir -p "$CASA/c"
+servidor "" agregar "$TMP/casa-enlace/c" Enlazada lectura
+CASA=$CASA_REAL
+es "carpeta personal por un enlace: se comparte con la ruta real" '[ "$rc" = 0 ] && seccion Enlazada | grep -qx "path = $CASA/c"'
+es "y Samba la deja entrar" 'LAZARO_DESTINO="$SRV" LAZARO_RED_CASA="$TMP/casa-enlace" python3 "$PROG" --revisar-recurso Enlazada'
+servidor "" quitar Enlazada
 rc=0; printf '' | LAZARO_DESTINO="$SRV" LAZARO_RED_PATH="$A" LAZARO_RED_LOG="$TMP/red.log" LAZARO_RED_CANDADO="$TMP/red.lock" \
 	python3 "$PROG" --raiz agregar "$CASA/a" X lectura > "$TMP/sal.txt" 2>&1 || rc=$?
 es "sin PKEXEC_UID no se sabe de quién es: código 2" '[ "$rc" = 2 ]'
@@ -521,6 +593,14 @@ LAZARO_DESTINO="$TMP/sistema" XDG_CURRENT_DESKTOP=XFCE python3 "$PROG" --estado 
 es "--estado: con gvfs-smb" 'grep -qx CLIENTE=si "$TMP/sal.txt"'
 LAZARO_DESTINO="$TMP/sistema" XDG_CURRENT_DESKTOP=KDE python3 "$PROG" --estado > "$TMP/sal.txt" 2>&1
 es "--estado: en Plasma, kio-extras y sin marcadores" 'grep -qx PAQUETE_CLIENTE=kio-extras "$TMP/sal.txt" && grep -qx MARCADORES=no "$TMP/sal.txt"'
+
+printf 'Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\n' > "$TMP/rutas"
+printf 'docker0\t00000000\t010011AC\t0002\t0\t0\t0\t00000000\n' >> "$TMP/rutas"
+printf 'wlan0\t00000000\t0101A8C0\t0003\t0\t0\t600\t00000000\n' >> "$TMP/rutas"
+printf 'eth0\t00000000\t0101A8C0\t0003\t0\t0\t100\t00000000\n' >> "$TMP/rutas"
+printf 'eth0\t0001A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\n' >> "$TMP/rutas"
+es "salida a la red: la ruta activa de menor métrica (cable antes que wifi)" \
+	'[ "$(LAZARO_RED_RUTAS="$TMP/rutas" python3 -c "import runpy,sys; print(runpy.run_path(sys.argv[1])[\"interfaz_por_defecto\"]())" "$PROG")" = eth0 ]'
 
 rc=0; python3 "$PROG" --comprobar > "$TMP/sal.txt" 2>&1 || rc=$?
 es "--comprobar responde" 'grep -q "^red: " "$TMP/sal.txt"'
