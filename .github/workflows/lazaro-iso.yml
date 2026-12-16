@@ -683,7 +683,7 @@ jobs:
       # gvfs-smb y compartir con Samba (programas de mentira; en Alpine
       # además el smb.conf generado pasa por el testparm de verdad).
       - run: sh pruebas/red.sh
-      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 samba-common-tools && sh pruebas/red.sh'
+      - run: docker run --rm -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 samba-common-tools && mkdir -p /var/lib/samba /var/cache/samba /run/samba && sh pruebas/red.sh'
       - run: docker run --rm --platform linux/386 -v "$PWD:/src:ro" -w /src "alpine:$ALPINE_TAG" sh -c 'apk add -q python3 && sh pruebas/red.sh'
       # Lázaro Impresoras: buscador de modelos, detección, controladores y
       # la parte de administrador con programas de mentira. Dentro de

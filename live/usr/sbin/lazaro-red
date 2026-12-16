@@ -1056,6 +1056,10 @@ def escribir_smb_conf(datos):
                          "toca. Si quieres que Lázaro la maneje, cámbiale el nombre."), 3)
     nuevo = SMB_CONF + ".nuevo"
     os.makedirs(os.path.dirname(SMB_CONF), exist_ok=True)
+    # testparm falla si faltan (smbd las crea al arrancar, pero la primera
+    # vez se valida antes).
+    for d in ("/var/lib/samba", "/var/cache/samba", "/run/samba"):
+        os.makedirs(DESTINO + d, mode=0o755, exist_ok=True)
     with open(nuevo, "w", encoding="utf-8") as f:
         f.write(generar_smb_conf(datos, nombre_netbios()))
     os.chmod(nuevo, 0o644)
