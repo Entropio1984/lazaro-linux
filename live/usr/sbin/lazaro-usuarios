@@ -485,6 +485,11 @@ def raiz_eliminar(usuario, archivos):
         if guardados:
             os.rename(guardados, casa_real)
         raise
+    if shutil.which("smbpasswd"):
+        # Su contraseña de Carpetas en red (Samba) también se va: una cuenta
+        # nueva con el mismo nombre no la hereda. Sus carpetas compartidas
+        # las descarta Carpetas en red (ya no tienen dueño).
+        correr(["smbpasswd", "-x", usuario])
     if guardados and duenio:
         # Los archivos quedan para el administrador que elimina la cuenta.
         for d, carpetas, archivos_ in os.walk(guardados):

@@ -985,15 +985,16 @@ def validar_ruta(ruta, casa):
     sin enlaces en ningún tramo. Problema si no sirve."""
     if not ruta:
         raise Problema(_("Elige una carpeta."), 2)
-    if ruta != ruta.rstrip():
-        # Samba recorta los espacios del final de «path =»: abriría otra.
-        raise Problema(_("El nombre de esa carpeta termina en espacio: Samba no la encontraría. Cámbiale el "
-                         "nombre y vuelve a intentarlo."), 2)
     if _RUTA_PROHIBIDA.search(ruta) or not os.path.isabs(ruta):
         raise Problema(_("Esa carpeta tiene un nombre que Samba no acepta (%, comillas, barras invertidas o "
                          "saltos de línea)."), 2)
     real = os.path.realpath(casa)
     ruta = os.path.normpath(ruta)
+    # Después de normpath: «Fotos /» queda «Fotos ».
+    if ruta != ruta.rstrip():
+        # Samba recorta los espacios del final de «path =»: abriría otra.
+        raise Problema(_("El nombre de esa carpeta termina en espacio: Samba no la encontraría. Cámbiale el "
+                         "nombre y vuelve a intentarlo."), 2)
     # Si /home es un enlace, la ruta puede venir por él: se escribe con la
     # casa real. Dentro de la casa no se sigue ningún enlace (abajo).
     nominal = os.path.normpath(casa)
@@ -1261,11 +1262,39 @@ def anotar_clave(usuario):
         guardar_compartidos(datos)
 
 
+def es_de(uid, usuario):
+    """Si ese uid sigue siendo de esa cuenta (no se eliminó ni se creó
+    otra con el mismo nombre)."""
+    try:
+        return pwd.getpwuid(int(uid)).pw_name == usuario
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
+def vigentes(datos):
+    """La lista sin lo de cuentas eliminadas: sus carpetas y su marca de
+    contraseña de red. Una cuenta nueva con el mismo nombre no hereda
+    nada."""
+    recursos = [r for r in datos["recursos"] if es_de(r.get("uid"), r.get("usuario"))]
+    con_clave = []
+    for u in datos["con_clave"]:
+        try:
+            pwd.getpwnam(u)
+            con_clave.append(u)
+        except KeyError:
+            pass
+    for r in datos["recursos"]:
+        if r not in recursos:
+            registrar("sin dueño (cuenta eliminada): deja de compartirse %s (%s)" % (r.get("nombre"), r.get("ruta")))
+    return dict(datos, recursos=recursos, con_clave=con_clave)
+
+
 def aplicar(datos):
     """Guarda la lista; si Samba está instalado reescribe smb.conf a partir
     de ella (si Samba no lo acepta, la lista vuelve a como estaba) y, si
     está encendido, se lo hace leer. La lista se guarda primero: si algo
     se corta en el medio, el próximo cambio rehace smb.conf desde ella."""
+    datos = vigentes(datos)
     antes = leer_compartidos()
     guardar_compartidos(datos)
     if shutil.which("testparm"):
@@ -1305,7 +1334,10 @@ def raiz_activar(clave):
     paso(5, _("Revisando lo que hace falta…"))
     instalar_paquetes(PAQUETES_SERVIDOR, _("Descargando lo necesario para compartir carpetas…"))
     paso(60, _("Preparando Samba…"))
-    datos = leer_compartidos()
+    leido = leer_compartidos()
+    datos = vigentes(leido)
+    if datos != leido:
+        guardar_compartidos(datos)
     escribir_smb_conf(datos)
     olvidar_sin_clave()
     if clave:
@@ -1426,6 +1458,8 @@ def revisar_recurso(nombre):
     for r in leer_compartidos()["recursos"]:
         if r["nombre"].lower() != nombre.lower():
             continue
+        if not es_de(r.get("uid"), r["usuario"]):
+            return 1  # la cuenta se eliminó (o es otra con el mismo nombre)
         try:
             casa = os.environ.get("LAZARO_RED_CASA") or pwd.getpwnam(r["usuario"]).pw_dir
             return 0 if validar_ruta(r["ruta"], casa) == r["ruta"] else 1
@@ -2049,7 +2083,7 @@ def ventana_principal():
                 # contraseña.
                 problema = validar_nombre(texto, recursos)
                 try:
-                    ruta = validar_ruta(ruta, os.path.expanduser("~"))
+                    ruta = validar_ruta(ruta, os.environ.get("LAZARO_RED_CASA") or os.path.expanduser("~"))
                 except Problema as ex:
                     problema = str(ex)
                 else:
@@ -2060,12 +2094,13 @@ def ventana_principal():
                     break
                 error.set_text(problema)
                 error.show()
+            es_invitado = invitado.get_active()  # antes de destruir el diálogo
             argumentos = ["agregar", ruta, texto, "escritura" if r_escritura.get_active() else "lectura"]
-            if invitado.get_active():
+            if es_invitado:
                 argumentos.append("invitado")
             d.destroy()
             clave = ""
-            if not invitado.get_active() and estado["compartir"].get("COMPARTIR") == "si" and \
+            if not es_invitado and estado["compartir"].get("COMPARTIR") == "si" and \
                     estado["compartir"].get("CLAVE_RED") != "si":
                 # Compartir lo encendió otra cuenta: esta todavía no tiene
                 # contraseña de red y sin ella nadie podría entrar.
@@ -2285,9 +2320,9 @@ def ventana_principal():
             elif paginas.get_visible_child_name() == "compartir" and not estado["trabajando"] and estado["compartir"]:
                 refrescar()  # la IP puede haber cambiado (se conectó al wifi)
         paginas.connect("notify::visible-child-name", al_cambiar_pagina)
+        # Cambiar de pestaña ya avisa a al_cambiar_pagina (y busca).
         if os.environ.get("LAZARO_RED_PAGINA") == "conectar":
             paginas.set_visible_child_name("conectar")
-        al_cambiar_pagina()
 
     app = Gtk.Application(application_id=ID_APP, flags=Gio.ApplicationFlags.FLAGS_NONE)
     app.connect("activate", al_activar)
