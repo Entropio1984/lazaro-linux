@@ -1,0 +1,323 @@
+#!/bin/sh
+# Prueba lazaro-red (botón "Carpetas en red" de la Bienvenida) sin
+# ventanas, sin ser administrador y sin otros equipos en la red: respuestas
+# mDNS y WS-Discovery de ejemplo, apk y exploradores de archivos de
+# mentira:
+#   - las direcciones que escribe la persona (\\equipo\carpeta, smb://,
+#     solo la IP) y las que no sirven;
+#   - leer las respuestas de los equipos (Mac/Linux por mDNS, Windows por
+#     WS-Discovery), sin mostrarse a sí mismo y sin pedirle nada a una
+#     dirección distinta de la que respondió;
+#   - abrir en el explorador de cada escritorio y guardar en la barra
+#     lateral;
+#   - instalar el soporte smb:// (desde el USB de la Completa o internet),
+#     el candado y el registro;
+#   - que llegue a la ISO, al instalador y a los equipos instalados.
+#
+#   pruebas/red.sh
+
+set -eu
+
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
+PROG="$DIR/live/usr/sbin/lazaro-red"
+TMP="$(mktemp -d)"
+trap '[ -n "${GUARDAR:-}" ] || rm -rf "$TMP"' EXIT
+export PYTHONDONTWRITEBYTECODE=1
+export LAZARO_TEXTO_DIR="$DIR/live/usr/share/lazaro"
+unset LC_ALL LC_MESSAGES LANGUAGE XDG_CURRENT_DESKTOP DESKTOP_SESSION
+export LANG=C
+export LAZARO_RED_SIN_RED=1
+
+fallos=0
+n=0
+ok() { n=$((n + 1)); echo "ok   $n $1"; }
+mal() {
+	n=$((n + 1)); fallos=$((fallos + 1)); echo "FALLO $n $1" >&2
+	[ ! -f "$TMP/sal.txt" ] || sed 's/^/    sal: /' "$TMP/sal.txt" | tail -n 15 >&2
+}
+es() { if eval "$2"; then ok "$1"; else mal "$1"; fi; }
+
+# 1. Direcciones.
+norm() { python3 "$PROG" --normalizar "$1" 2>/dev/null || echo "NO"; }
+es "barras invertidas (como en Windows)" '[ "$(norm "\\\\192.168.1.20\\Fotos")" = "smb://192.168.1.20/Fotos" ]'
+es "solo la IP" '[ "$(norm 192.168.1.20)" = "smb://192.168.1.20/" ]'
+es "smb:// con tildes y espacios" '[ "$(norm "smb://PC-Sala/Música compartida/")" = "smb://pc-sala/M%C3%BAsica%20compartida/" ]'
+es "//equipo/carpeta" '[ "$(norm //nas/datos)" = "smb://nas/datos" ]'
+es "subcarpetas con espacios" '[ "$(norm "\\\\nas\\datos\\sub dir\\x")" = "smb://nas/datos/sub%20dir/x" ]'
+es "lo ya codificado no se codifica dos veces" '[ "$(norm "smb://nas/Mis%20fotos")" = "smb://nas/Mis%20fotos" ]'
+es "http:// no es una carpeta compartida" '[ "$(norm http://192.168.1.1)" = NO ]'
+es "espacios en el nombre del equipo: no" '[ "$(norm "pc sala")" = NO ]'
+es "vacío: no" '[ "$(norm "")" = NO ]'
+es ".. en la ruta: no" '[ "$(norm "smb://nas/a/../b")" = NO ]'
+es "usuario@ y puertos: no" '[ "$(norm smb://ana@nas/x)" = NO ] && [ "$(norm smb://nas:4450/x)" = NO ]'
+es "saltos de línea: no" '[ "$(norm "$(printf "nas/x\nmalo")")" = NO ]'
+
+# 2. Respuestas de la red (sin red: paquetes de ejemplo).
+rc=0
+python3 - "$PROG" > "$TMP/sal.txt" 2>&1 <<'EOF' || rc=$?
+import runpy, socket, struct, sys
+g = runpy.run_path(sys.argv[1])
+casos = []
+
+def nombre(n):
+    return b"".join(bytes([len(p)]) + p for p in (x.encode() for x in n.split("."))) + b"\0"
+def rr(n, tipo, datos):
+    return nombre(n) + struct.pack("!HHIH", tipo, 0x8001, 120, len(datos)) + datos
+inst = "MacBook de Ana._smb._tcp.local"
+pkt = struct.pack("!6H", 0, 0x8400, 0, 3, 0, 1)
+pkt += rr("_smb._tcp.local", 12, nombre(inst))
+pkt += rr(inst, 33, struct.pack("!HHH", 0, 0, 445) + nombre("macbook.local"))
+pkt += rr("Disco._smb._tcp.local", 33, struct.pack("!HHH", 0, 0, 445) + nombre("nas.local"))
+pkt += rr("macbook.local", 1, socket.inet_aton("192.168.1.31"))
+eq = g["equipos_de_mdns"](g["leer_respuesta_mdns"](pkt))
+casos.append(("mDNS: el Mac, con su nombre, IP y puerto",
+              eq == [{"origen": "mdns", "nombre": "MacBook de Ana", "ip": "192.168.1.31", "puerto": 445}]))
+try:
+    g["leer_respuesta_mdns"](pkt[:20])
+    roto = False
+except (ValueError, struct.error, IndexError):
+    roto = True
+casos.append(("mDNS: un paquete cortado no rompe nada (se descarta)", roto))
+
+mid = "urn:uuid:11111111-2222-3333-4444-555555555555"
+def pm(tipos="wsdp:Device pub:Computer", x="http://192.168.1.20:5357/abc", rel=mid,
+       accion="http://schemas.xmlsoap.org/ws/2005/04/discovery/ProbeMatches"):
+    return ('<?xml version="1.0"?><soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" '
+            'xmlns:wsa="http://schemas.xmlsoap.org/ws/2004/08/addressing" '
+            'xmlns:wsd="http://schemas.xmlsoap.org/ws/2005/04/discovery" '
+            'xmlns:wsdp="http://schemas.xmlsoap.org/ws/2006/02/devprof" '
+            'xmlns:pub="http://schemas.microsoft.com/windows/pub/2005/07"><soap:Header>'
+            '<wsa:Action>%s</wsa:Action><wsa:RelatesTo>%s</wsa:RelatesTo></soap:Header><soap:Body>'
+            '<wsd:ProbeMatches><wsd:ProbeMatch><wsd:Types>%s</wsd:Types><wsd:XAddrs>%s</wsd:XAddrs>'
+            '</wsd:ProbeMatch></wsd:ProbeMatches></soap:Body></soap:Envelope>' % (accion, rel, tipos, x)).encode()
+lpm = g["leer_probe_match"]
+casos.append(("WS-Discovery: un Windows que responde", lpm(pm(), mid, "192.168.1.20") == "http://192.168.1.20:5357/abc"))
+casos.append(("WS-Discovery: respuesta a otra búsqueda, no", lpm(pm(rel="urn:uuid:otra"), mid, "192.168.1.20") == ""))
+casos.append(("WS-Discovery: una impresora (no es computadora), no",
+              lpm(pm(tipos="wsdp:Device wprt:PrintDeviceType"), mid, "192.168.1.20") == ""))
+casos.append(("WS-Discovery: la dirección tiene que ser la del que respondió",
+              lpm(pm(x="http://10.0.0.1:5357/abc"), mid, "192.168.1.20") == ""))
+casos.append(("WS-Discovery: solo http (ni file:// ni https raros)",
+              lpm(pm(x="file:///etc/passwd"), mid, "192.168.1.20") == ""))
+casos.append(("WS-Discovery: XML roto, no", lpm(b"<soap:Envelope", mid, "192.168.1.20") == ""))
+casos.append(("WS-Discovery: demasiado largo, no", lpm(pm() + b" " * 40000, mid, "192.168.1.20") == ""))
+entidad = (b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]>'
+           b'<x xmlns:pub="http://schemas.microsoft.com/windows/pub/2005/07"><pub:Computer>&e;</pub:Computer></x>')
+try:
+    sin_entidad = "root" not in g["leer_nombre_wsd"](entidad)
+except Exception:
+    sin_entidad = False
+casos.append(("WS-Discovery: no lee entidades externas", sin_entidad))
+meta = (b'<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope" '
+        b'xmlns:pub="http://schemas.microsoft.com/windows/pub/2005/07"><soap:Body><x><pub:Computer>'
+        b'PC-SALA/Workgroup:WORKGROUP</pub:Computer></x></soap:Body></soap:Envelope>')
+casos.append(("WS-Discovery: el nombre del equipo Windows", g["leer_nombre_wsd"](meta) == "PC-SALA"))
+probe = g["mensaje_probe"](mid).decode()
+casos.append(("WS-Discovery: la búsqueda pide computadoras", "pub:Computer" in probe and mid in probe))
+
+j = g["juntar"]([[{"origen": "wsd", "nombre": "192.168.1.20", "ip": "192.168.1.20", "puerto": 445},
+                  {"origen": "wsd", "nombre": "YO", "ip": "192.168.1.5", "puerto": 445}],
+                 [{"origen": "mdns", "nombre": "PC-SALA", "ip": "192.168.1.20", "puerto": 445},
+                  {"origen": "mdns", "nombre": "Mac", "ip": "192.168.1.31", "puerto": 445},
+                  {"origen": "mdns", "nombre": "raro", "ip": "fe80::1", "puerto": 445}]],
+                {"192.168.1.5"})
+casos.append(("una entrada por equipo, con su nombre, sin el propio", [e["nombre"] for e in j] == ["Mac", "PC-SALA"]))
+casos.append(("las direcciones propias incluyen 127.0.0.1", "127.0.0.1" in g["direcciones_propias"]()))
+
+for nombre_caso, bien in casos:
+    print(("ok    " if bien else "FALLO ") + nombre_caso)
+sys.exit(0 if all(b for _n, b in casos) else 1)
+EOF
+grep "^FALLO" "$TMP/sal.txt" >&2 || true
+es "respuestas de mDNS y WS-Discovery" '[ "$rc" = 0 ]'
+
+printf 'wsd\tPC-SALA\t192.168.1.20\t445\nmdns\tMac\t192.168.1.31\t445\nmdns\tmalo\tno-es-ip\t445\n' > "$TMP/equipos.tsv"
+LAZARO_RED_EQUIPOS="$TMP/equipos.tsv" python3 "$PROG" --equipos > "$TMP/sal.txt" 2>&1
+es "--equipos: TSV ordenado, sin lo que no es una IP" '[ "$(cut -f2,3 "$TMP/sal.txt" | tr "\t\n" " ;")" = "Mac 192.168.1.31;PC-SALA 192.168.1.20;" ]'
+LAZARO_RED_SIN_RED=1 python3 "$PROG" --equipos > "$TMP/sal.txt" 2>&1
+es "--equipos sin red: nada (sin error)" '[ ! -s "$TMP/sal.txt" ]'
+
+# 3. Abrir en el explorador de cada escritorio.
+B="$TMP/bin"
+mkdir -p "$B"
+for p in thunar caja pcmanfm dolphin xdg-open; do
+	printf '#!/bin/sh\necho "%s $*" >> "%s/abrir.log"\n' "$p" "$TMP" > "$B/$p"
+	chmod +x "$B/$p"
+done
+ln -s "$(command -v python3)" "$B/python3"
+abrir() { # ESCRITORIO DIRECCIÓN
+	rm -f "$TMP/abrir.log"
+	PATH="$B" XDG_CURRENT_DESKTOP="$1" python3 "$PROG" --abrir "$2" > "$TMP/sal.txt" 2>&1 || true
+	sleep 0.3
+}
+abrir XFCE '\\192.168.1.20\Fotos'
+es "XFCE: Thunar abre smb://" 'grep -qx "thunar smb://192.168.1.20/Fotos" "$TMP/abrir.log"'
+abrir MATE 192.168.1.20
+es "MATE: Caja" 'grep -qx "caja smb://192.168.1.20/" "$TMP/abrir.log"'
+abrir KDE 192.168.1.20
+es "Plasma: Dolphin" 'grep -qx "dolphin smb://192.168.1.20/" "$TMP/abrir.log"'
+abrir ICEWM 192.168.1.20
+es "IceWM: PCManFM" 'grep -qx "pcmanfm smb://192.168.1.20/" "$TMP/abrir.log"'
+rm -f "$B/thunar" "$B/caja" "$B/pcmanfm" "$B/dolphin"
+abrir XFCE 192.168.1.20
+es "sin explorador conocido: xdg-open" 'grep -qx "xdg-open smb://192.168.1.20/" "$TMP/abrir.log"'
+abrir XFCE "http://malo"
+es "una dirección que no sirve no abre nada" '[ ! -e "$TMP/abrir.log" ]'
+
+# 4. Barra lateral (marcadores de GTK).
+export HOME="$TMP/casa"
+mkdir -p "$HOME"
+rc=0
+python3 - "$PROG" > "$TMP/sal.txt" 2>&1 <<'EOF' || rc=$?
+import os, runpy, sys
+g = runpy.run_path(sys.argv[1])
+casos = []
+ruta = os.path.join(os.environ["HOME"], ".config", "gtk-3.0", "bookmarks")
+casos.append(("crea la carpeta y guarda", g["agregar_marcador"]("smb://192.168.1.20/Mis%20fotos", "Mis fotos en PC-SALA") == "agregado"
+              and open(ruta).read() == "smb://192.168.1.20/Mis%20fotos Mis fotos en PC-SALA\n"))
+casos.append(("no repite", g["agregar_marcador"]("smb://192.168.1.20/Mis%20fotos/", "otra vez") == "ya"))
+open(ruta, "a").write("file:///home/ana/Documentos Documentos\n")
+g["agregar_marcador"]("smb://192.168.1.31/", "Mac\nmalo")
+contenido = open(ruta).read().splitlines()
+casos.append(("conserva los demás y no deja saltos de línea en el nombre",
+              contenido == ["smb://192.168.1.20/Mis%20fotos Mis fotos en PC-SALA",
+                            "file:///home/ana/Documentos Documentos", "smb://192.168.1.31/ Mac malo"]))
+try:
+    g["agregar_marcador"]("smb://nas/x y", "")
+    casos.append(("una dirección sin normalizar, no", False))
+except ValueError:
+    casos.append(("una dirección sin normalizar, no", True))
+casos.append(("el nombre que se ve: carpeta en equipo",
+              g["nombre_de_direccion"]("smb://192.168.1.20/M%C3%BAsica/", "PC-SALA") == "Música en PC-SALA"
+              and g["nombre_de_direccion"]("smb://192.168.1.20/") == "192.168.1.20"))
+os.environ["XDG_CURRENT_DESKTOP"] = "KDE"
+casos.append(("en Plasma no se ofrece (Dolphin usa otro archivo)", not g["puede_marcar"]()))
+for nombre_caso, bien in casos:
+    print(("ok    " if bien else "FALLO ") + nombre_caso)
+sys.exit(0 if all(b for _n, b in casos) else 1)
+EOF
+grep "^FALLO" "$TMP/sal.txt" >&2 || true
+es "barra lateral" '[ "$rc" = 0 ]'
+
+# 5. Instalar el soporte smb:// (parte de administrador).
+A="$TMP/apk-bin"
+mkdir -p "$A"
+cat > "$A/apk" <<'EOF'
+#!/bin/sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+echo "$*" >> "$T/apk.log"
+case "$1" in
+	info) [ -e "$T/ya-instalado" ] && exit 0; exit 1 ;;
+	add) [ ! -e "$T/apk-falla" ] || { echo "ERROR: unable to select packages"; exit 1; } ;;
+esac
+exit 0
+EOF
+chmod +x "$A/apk"
+export T="$TMP"
+LLAVES="$TMP/llaves"
+mkdir -p "$LLAVES"
+: > "$LLAVES/lazaro.rsa.pub"
+usb() { # CARPETA LLAVE PAQUETES...
+	carpeta=$1 llave=$2
+	shift 2
+	mkdir -p "$carpeta/apks/x86_64"
+	python3 - "$carpeta/apks/x86_64/APKINDEX.tar.gz" "$llave" "$@" <<'EOP'
+import io, sys, tarfile
+indice = "".join("P:%s\nV:1-r0\n\n" % p for p in sys.argv[3:]).encode()
+with tarfile.open(sys.argv[1], "w:gz") as t:
+    for nombre, datos in ((".SIGN.RSA." + sys.argv[2], b"x"), ("APKINDEX", indice)):
+        i = tarfile.TarInfo(nombre)
+        i.size = len(datos)
+        t.addfile(i, io.BytesIO(datos))
+EOP
+}
+raiz() {
+	rm -f "$TMP/apk.log"
+	rc=0
+	LAZARO_RED_PATH="$A" LAZARO_RED_LOG="$TMP/red.log" LAZARO_RED_CANDADO="$TMP/red.lock" \
+		LAZARO_RED_CANDADO_APK="$TMP/apk.lock" LAZARO_MEDIA="$TMP/media" LAZARO_APK_KEYS="$LLAVES" \
+		LAZARO_APK_ARCH=x86_64 python3 "$PROG" --raiz "$@" > "$TMP/sal.txt" 2>&1 || rc=$?
+}
+raiz borrar
+es "orden desconocida: código 2" '[ "$rc" = 2 ]'
+raiz cliente samba
+es "solo gvfs-smb o kio-extras" '[ "$rc" = 2 ] && [ ! -e "$TMP/apk.log" ]'
+if [ "$(id -u)" != 0 ]; then
+	rc=0; python3 "$PROG" --raiz cliente gvfs-smb > "$TMP/sal.txt" 2>&1 || rc=$?
+	es "--raiz sin ser administrador: código 1" '[ "$rc" = 1 ] && grep -q "Hace falta ser administrador" "$TMP/sal.txt"'
+fi
+raiz cliente gvfs-smb
+es "con internet: apk update y add gvfs-smb" '[ "$rc" = 0 ] && grep -q "^update" "$TMP/apk.log" && grep -qx "add --no-progress gvfs-smb" "$TMP/apk.log"'
+es "avisa el avance a la ventana" 'grep -q "^#% 100 " "$TMP/sal.txt"'
+es "queda anotado en el registro" 'grep -q "instalado gvfs-smb" "$TMP/red.log"'
+: > "$TMP/ya-instalado"
+raiz cliente gvfs-smb
+rm -f "$TMP/ya-instalado"
+es "ya instalado: no llama a apk add" '[ "$rc" = 0 ] && ! grep -q "^add" "$TMP/apk.log"'
+usb "$TMP/media/LAZARO" lazaro.rsa.pub gvfs-smb samba-client-libs
+raiz cliente gvfs-smb
+es "con el USB de la Completa: solo desde el USB" \
+	'[ "$rc" = 0 ] && grep -q -- "--no-network --repositories-file /dev/null --repository $TMP/media/LAZARO/apks gvfs-smb" "$TMP/apk.log" && ! grep -q "^update" "$TMP/apk.log"'
+rm -rf "$TMP/media/LAZARO"
+usb "$TMP/media/OTRO" otra.rsa.pub gvfs-smb
+raiz cliente gvfs-smb
+es "un USB sin la firma de Lázaro no se usa" '[ "$rc" = 0 ] && ! grep -q -- "--repository" "$TMP/apk.log"'
+rm -rf "$TMP/media/OTRO"
+usb "$TMP/media/LIGERA" lazaro.rsa.pub firefox
+raiz cliente gvfs-smb
+es "un USB que no lo trae (Ligera) no se usa" '[ "$rc" = 0 ] && ! grep -q -- "--repository" "$TMP/apk.log"'
+rm -rf "$TMP/media/LIGERA"
+: > "$TMP/apk-falla"
+raiz cliente gvfs-smb
+rm -f "$TMP/apk-falla"
+es "sin internet ni USB: falla y lo dice" '[ "$rc" = 1 ] && grep -q "Conecta el equipo a internet o el USB de la Completa" "$TMP/sal.txt"'
+
+# Dos a la vez no se pisan. El otro suelta el candado cuando esta termina
+# (por las tuberías, sin esperas fijas).
+mkfifo "$TMP/tomado" "$TMP/suelta"
+python3 - "$TMP/red.lock" "$TMP/tomado" "$TMP/suelta" <<'EOF' &
+import fcntl, sys
+f = open(sys.argv[1], "w")
+fcntl.flock(f, fcntl.LOCK_EX)
+open(sys.argv[2], "w").write("tomado\n")
+open(sys.argv[3]).read()
+EOF
+read -r _ < "$TMP/tomado"
+raiz cliente gvfs-smb
+echo > "$TMP/suelta"
+wait
+es "con otra ventana trabajando: código 75" '[ "$rc" = 75 ] && [ ! -e "$TMP/apk.log" ]'
+
+# 6. Qué hay instalado (sin ser administrador).
+mkdir -p "$TMP/sistema/lib/apk/db"
+printf 'P:gvfs\nV:1\n\n' > "$TMP/sistema/lib/apk/db/installed"
+LAZARO_DESTINO="$TMP/sistema" XDG_CURRENT_DESKTOP=XFCE python3 "$PROG" --estado > "$TMP/sal.txt" 2>&1
+es "--estado: sin gvfs-smb" 'grep -qx CLIENTE=no "$TMP/sal.txt" && grep -qx PAQUETE_CLIENTE=gvfs-smb "$TMP/sal.txt"'
+printf 'P:gvfs-smb\nV:1\n\n' >> "$TMP/sistema/lib/apk/db/installed"
+LAZARO_DESTINO="$TMP/sistema" XDG_CURRENT_DESKTOP=XFCE python3 "$PROG" --estado > "$TMP/sal.txt" 2>&1
+es "--estado: con gvfs-smb" 'grep -qx CLIENTE=si "$TMP/sal.txt"'
+LAZARO_DESTINO="$TMP/sistema" XDG_CURRENT_DESKTOP=KDE python3 "$PROG" --estado > "$TMP/sal.txt" 2>&1
+es "--estado: en Plasma, kio-extras y sin marcadores" 'grep -qx PAQUETE_CLIENTE=kio-extras "$TMP/sal.txt" && grep -qx MARCADORES=no "$TMP/sal.txt"'
+
+rc=0; python3 "$PROG" --comprobar > "$TMP/sal.txt" 2>&1 || rc=$?
+es "--comprobar responde" 'grep -q "^red: " "$TMP/sal.txt"'
+
+rm -f "$TMP/sal.txt"
+# 7. Llega a la ISO, al instalador y a los equipos instalados.
+es "va en lazaro-herramientas" 'grep -qw "lazaro-red" "$DIR/repo/herramientas.sh"'
+es "menú con la ruta completa (paquete e instalador)" \
+	'grep -q "s|^Exec=lazaro-red|Exec=/usr/local/sbin/lazaro-red|" "$DIR/repo/herramientas.sh" && grep -q "s|^Exec=lazaro-red|Exec=/usr/local/sbin/lazaro-red|" "$DIR/live/usr/sbin/lazaro-instalar"'
+es "el instalador lo copia" 'grep -q "install -Dm755 /usr/sbin/lazaro-red " "$DIR/live/usr/sbin/lazaro-instalar"'
+es "menú: Carpetas en red" 'grep -qx "Name=Carpetas en red" "$DIR/live/usr/share/lazaro/lazaro-red.desktop" && grep -qx "Exec=lazaro-red" "$DIR/live/usr/share/lazaro/lazaro-red.desktop"'
+es "botón de la Bienvenida (38, solo en el sistema instalado)" 'grep -qx "Ejecutar=lazaro-red" "$DIR/live/usr/share/lazaro/bienvenida/funciones/38-red.conf" && grep -qx "Donde=instalado" "$DIR/live/usr/share/lazaro/bienvenida/funciones/38-red.conf" && grep -qx "Orden=380" "$DIR/live/usr/share/lazaro/bienvenida/funciones/38-red.conf"'
+es "gvfs-smb en el USB de la Completa" 'grep -A3 "^LAZARO_HARDWARE_COMPLETA=" "$DIR/perfil/mkimg.lazaro.sh" | grep -qw gvfs-smb'
+es "el diagnóstico junta su registro" 'grep -q "lazaro-red.log" "$DIR/live/usr/sbin/lazaro-diagnostico"'
+es "la ventana corre el programa de verdad (también llamado por nombre)" 'grep -q "os.path.realpath(__file__)" "$PROG"'
+es "capturas para el manual" 'grep -q "foto red " "$DIR/live/usr/share/lazaro/pruebas/zz-lazaro-capturas.start"'
+
+echo
+if [ "$fallos" -gt 0 ]; then
+	echo "$fallos de $n pruebas fallaron." >&2
+	exit 1
+fi
+echo "Las $n pruebas pasaron."

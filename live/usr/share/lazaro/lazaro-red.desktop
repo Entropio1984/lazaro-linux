@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Carpetas en red
+Name[en]=Network folders
+Name[pt_BR]=Pastas na rede
+GenericName=Carpetas compartidas de otros equipos
+GenericName[en]=Folders shared by other computers
+GenericName[pt_BR]=Pastas compartilhadas de outros computadores
+Comment=Abre las carpetas que comparten otros equipos de tu casa u oficina (Windows, Mac, Linux o un disco de red)
+Comment[en]=Open the folders shared by other computers at home or in the office (Windows, Mac, Linux or a network drive)
+Comment[pt_BR]=Abra as pastas compartilhadas por outros computadores da sua casa ou escritório (Windows, Mac, Linux ou um disco de rede)
+Exec=lazaro-red
+Icon=folder-remote
+Terminal=false
+Categories=System;Network;FileTransfer;
+Keywords=red;compartir;carpeta;samba;smb;windows;nas;
+Keywords[en]=network;share;folder;samba;smb;windows;nas;
+Keywords[pt_BR]=rede;compartilhar;pasta;samba;smb;windows;nas;

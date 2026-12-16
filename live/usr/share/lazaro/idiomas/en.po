@@ -3195,3 +3195,105 @@ msgstr "The driver in use was not changed. Details are in “Technical details�
 
 msgid "El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» y en %s."
 msgstr "The computer keeps the free driver. Details are in “Technical details” and in %s."
+
+msgid "Revisando lo que hace falta…"
+msgstr "Checking what is needed…"
+
+msgid "%(carpeta)s en %(equipo)s"
+msgstr "%(carpeta)s on %(equipo)s"
+
+msgid "Listo: ya estaba instalado."
+msgstr "Done: it was already installed."
+
+msgid "Guardar en la barra lateral"
+msgstr "Save to the sidebar"
+
+msgid "Instalando desde el USB de la Completa…"
+msgstr "Installing from the Complete USB…"
+
+msgid "Descargando lo necesario para abrir carpetas de la red…"
+msgstr "Downloading what is needed to open network folders…"
+
+msgid "Carpetas en red"
+msgstr "Network folders"
+
+msgid "Abre las carpetas que comparten otros equipos de tu casa u oficina (Windows, Mac, Linux o un disco de red)."
+msgstr "Open the folders shared by other computers at home or in the office (Windows, Mac, Linux or a network drive)."
+
+msgid "Por ejemplo: \\\\192.168.1.20\\Fotos o 192.168.1.20"
+msgstr "For example: \\\\192.168.1.20\\Fotos or 192.168.1.20"
+
+msgid "Si el otro equipo no aparece en la lista, escribe la dirección que muestra: en Windows, la IP está en Configuración, Red e Internet, Propiedades."
+msgstr "If the other computer is not in the list, type the address it shows: on Windows, the IP is in Settings, Network & Internet, Properties."
+
+msgid "Buscando equipos en la red…"
+msgstr "Looking for computers on the network…"
+
+msgid "Abriendo %s…"
+msgstr "Opening %s…"
+
+msgid "Listo: ya se pueden abrir carpetas de la red."
+msgstr "Done: network folders can now be opened."
+
+msgid "Si el explorador de archivos no la abre, cierra la sesión y vuelve a entrar (solo esta vez)."
+msgstr "If the file manager does not open it, log out and log back in (only this once)."
+
+msgid "No se pudo abrir el candado %s: %s"
+msgstr "Could not open the lock %s: %s"
+
+msgid "No se pudo instalar lo necesario. Conecta el equipo a internet o el USB de la Completa y vuelve a intentarlo."
+msgstr "Could not install what is needed. Connect the computer to the internet or plug in the Complete USB and try again."
+
+msgid "Equipos que comparten carpetas"
+msgstr "Computers sharing folders"
+
+msgid "Dirección de la carpeta"
+msgstr "Folder address"
+
+msgid "La primera vez se instala lo necesario para abrir carpetas de la red (hace falta internet o el USB de la Completa, y tu contraseña)."
+msgstr "The first time, what is needed to open network folders gets installed (you need internet or the Complete USB, and your password)."
+
+msgid "Pulsa Abrir para ver sus carpetas. Te pedirá el usuario y la contraseña de ese equipo si hace falta."
+msgstr "Press Open to see its folders. It will ask for that computer's user name and password if needed."
+
+msgid "No apareció ningún equipo. Puede que el otro equipo no se anuncie en la red: escribe su dirección abajo."
+msgstr "No computer showed up. The other computer may not announce itself on the network: type its address below."
+
+msgid "Esa dirección no sirve."
+msgstr "That address does not work."
+
+msgid "Escríbela como \\\\192.168.1.20\\Fotos, smb://192.168.1.20/Fotos o solo la IP (192.168.1.20)."
+msgstr "Type it as \\\\192.168.1.20\\Fotos, smb://192.168.1.20/Fotos or just the IP (192.168.1.20)."
+
+msgid "No se encontró un explorador de archivos para abrirla."
+msgstr "No file manager was found to open it."
+
+msgid "Esa carpeta ya está en la barra lateral del explorador de archivos."
+msgstr "That folder is already in the file manager's sidebar."
+
+msgid "Espera a que termine la instalación."
+msgstr "Wait for the installation to finish."
+
+msgid "Otro programa está instalando paquetes desde hace mucho: inténtalo más tarde."
+msgstr "Another program has been installing packages for a long time: try again later."
+
+msgid "¿Instalar lo necesario para abrir carpetas de la red?"
+msgstr "Install what is needed to open network folders?"
+
+msgid "Se instala una sola vez, desde el USB de la Completa si está conectado o desde internet. Te pedirá tu contraseña."
+msgstr "It is installed only once, from the Complete USB if it is plugged in or from the internet. It will ask for your password."
+
+msgid "No se pudo guardar en la barra lateral."
+msgstr "Could not save to the sidebar."
+
+msgid "Guardada: «%s» aparece en la barra lateral del explorador de archivos."
+msgstr "Saved: «%s» shows up in the file manager's sidebar."
+
+msgid "Otra ventana de Carpetas en red está trabajando: espera a que termine."
+msgstr "Another Network folders window is working: wait for it to finish."
+
+msgid "Los detalles están en %s."
+msgstr "The details are in %s."
+
+msgid "Abre las carpetas que comparten otros equipos de tu casa u oficina (Windows, Mac, Linux o un disco de red), y guárdalas en la barra lateral del explorador de archivos."
+msgstr "Open the folders shared by other computers at home or in the office (Windows, Mac, Linux or a network drive), and save them to the file manager's sidebar."

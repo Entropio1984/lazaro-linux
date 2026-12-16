@@ -1337,6 +1337,17 @@ paso_bienvenida() { # RAIZ
 				"$1/usr/share/applications/lazaro-respaldos.desktop"
 		fi
 	fi
+	# Carpetas en red (botón de la Bienvenida y menú): abrir las carpetas
+	# que comparten otros equipos de la casa (la primera vez instala
+	# gvfs-smb o kio-extras, desde el USB de la Completa o internet).
+	if [ -x /usr/sbin/lazaro-red ]; then
+		install -Dm755 /usr/sbin/lazaro-red "$1/usr/local/sbin/lazaro-red"
+		if [ -f "$DATOS/lazaro-red.desktop" ]; then
+			install -Dm644 "$DATOS/lazaro-red.desktop" "$1/usr/share/applications/lazaro-red.desktop"
+			sed -i 's|^Exec=lazaro-red|Exec=/usr/local/sbin/lazaro-red|' \
+				"$1/usr/share/applications/lazaro-red.desktop"
+		fi
+	fi
 	# Controlador NVIDIA (botón de la Bienvenida y menú, los dos solo con
 	# una NVIDIA): ver la tarjeta, instalar el oficial después desde el USB de
 	# la Completa, repararlo o volver al libre. Solo 64 bits. Con el motor

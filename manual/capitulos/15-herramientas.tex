@@ -39,6 +39,7 @@ Programas & La tienda de aplicaciones, Aplicaciones de Flathub (activar
 Tu equipo & Ver el hardware, Liberar espacio
   (sección~\ref{sec:espacio}), Memorias USB (sección~\ref{sec:usb}),
   Copias de seguridad (sección~\ref{sec:respaldos}),
+  Carpetas en red (sección~\ref{sec:red}),
   Cuentas de usuario (sección~\ref{sec:usuarios}), el Afinador, el Kernel Lázaro y, con
   tarjeta NVIDIA, el Controlador NVIDIA (sección~\ref{sec:nvidia-ventana}) o,
   con tarjetas NVIDIA antiguas, la resolución del modo seguro. \\
@@ -404,6 +405,41 @@ Para recuperar tus archivos:
   \item Pulsa \menu{Restaurar archivos}. Si en tu carpeta personal no hay
   espacio para lo que se trae, te lo dice antes de empezar.
 \end{enumerate}
+
+\section{Carpetas en red}\label{sec:red}
+
+\menu{Carpetas en red}, en la Bienvenida (\emph{Tu equipo}) y en el menú
+de aplicaciones, abre las carpetas que comparten otros equipos de tu casa
+u oficina: un Windows, un Mac, otro Linux o un disco de red.
+
+Al abrirse busca los equipos de la red que comparten carpetas y los
+muestra en una lista (pulsa \menu{Actualizar} para buscar de nuevo).
+
+\captura{red}{Carpetas en red: los equipos que comparten carpetas}
+
+Para abrir las carpetas de otro equipo:
+\begin{enumerate}
+  \item Pulsa \menu{Abrir} al lado del equipo. Si no aparece en la lista,
+  escribe su dirección en \menu{Dirección de la carpeta}, como la muestra
+  Windows (\texttt{\textbackslash\textbackslash 192.168.1.20\textbackslash Fotos}),
+  como \texttt{smb://192.168.1.20/Fotos} o solo la IP, y pulsa
+  \menu{Abrir}.
+  \item La primera vez pregunta si instala lo necesario para abrir
+  carpetas de la red: hace falta internet o el USB de la Completa, y tu
+  contraseña. Se instala una sola vez.
+  \item Se abre el explorador de archivos con las carpetas de ese equipo.
+  Si el equipo lo pide, escribe el usuario y la contraseña \emph{de ese
+  equipo} (no los de Lázaro).
+\end{enumerate}
+
+Con \menu{Guardar en la barra lateral} la carpeta queda a mano en el
+explorador de archivos. En Plasma ese botón no aparece: en Dolphin, arrastra
+la carpeta al panel \emph{Lugares}.
+
+Si el explorador de archivos ya estaba abierto y no abre la carpeta después
+de instalar lo necesario, cierra la sesión y vuelve a entrar (solo esa
+vez). En Windows, la IP del equipo está en \menu{Configuración}, \menu{Red
+e Internet}, \menu{Propiedades}.
 
 \section{Controladores: lo que le falta al hardware}\label{sec:controladores}
 
