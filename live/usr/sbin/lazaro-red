@@ -931,7 +931,7 @@ _RUTA_PROHIBIDA = re.compile(r'[%"\\\x00-\x1f\x7f]')
 
 
 def leer_compartidos():
-    datos = {"version": 1, "recursos": [], "con_clave": []}
+    datos = {"version": 1, "recursos": [], "con_clave": [], "uid_clave": {}}
     try:
         with open(COMPARTIDOS, encoding="utf-8") as f:
             leido = json.load(f)
@@ -939,6 +939,9 @@ def leer_compartidos():
             datos["recursos"] = [r for r in leido.get("recursos", []) if isinstance(r, dict)
                                  and isinstance(r.get("nombre"), str) and isinstance(r.get("ruta"), str)]
             datos["con_clave"] = [u for u in leido.get("con_clave", []) if isinstance(u, str)]
+            uids = leido.get("uid_clave")
+            datos["uid_clave"] = {u: n for u, n in (uids.items() if isinstance(uids, dict) else [])
+                                  if isinstance(u, str) and isinstance(n, int)}
     except (OSError, ValueError):
         pass
     return datos
@@ -1099,7 +1102,10 @@ def generar_smb_conf(datos, netbios):
             "force user = %s" % r["usuario"],
             # Antes de cada conexión: si la carpeta se cambió por un enlace
             # (a la carpeta personal entera, por ejemplo), no se entra.
-            'root preexec = %s --revisar-recurso "%%S"' % shlex.quote(os.path.realpath(__file__)),
+            # El nombre escrito (no %S, que Samba arma con lo que pidió el
+            # otro equipo).
+            "root preexec = %s --revisar-recurso %s" % (shlex.quote(os.path.realpath(__file__)),
+                                                         shlex.quote(r["nombre"])),
             "root preexec close = yes",
             "browseable = yes",
             "read only = %s" % ("no" if r.get("permiso") == "escritura" and not r.get("invitado") else "yes"),
@@ -1255,10 +1261,23 @@ def poner_clave(usuario, clave):
         raise Problema(_("No se pudo guardar la contraseña de red."))
 
 
-def anotar_clave(usuario):
-    datos = leer_compartidos()
+def anotar_en(datos, usuario):
+    """Marca que esa cuenta tiene contraseña de red, con su uid: si la
+    cuenta se elimina y se crea otra con el mismo nombre, la marca no
+    vale para la nueva."""
     if usuario not in datos["con_clave"]:
         datos["con_clave"].append(usuario)
+    try:
+        datos.setdefault("uid_clave", {})[usuario] = pwd.getpwnam(usuario).pw_uid
+    except KeyError:
+        pass
+
+
+def anotar_clave(usuario):
+    datos = leer_compartidos()
+    antes = json.dumps(datos, sort_keys=True)
+    anotar_en(datos, usuario)
+    if json.dumps(datos, sort_keys=True) != antes:
         guardar_compartidos(datos)
 
 
@@ -1271,22 +1290,28 @@ def es_de(uid, usuario):
         return False
 
 
-def vigentes(datos):
+def vigentes(datos, anotar=False):
     """La lista sin lo de cuentas eliminadas: sus carpetas y su marca de
     contraseña de red. Una cuenta nueva con el mismo nombre no hereda
-    nada."""
+    nada. Con anotar, lo descartado queda en el registro."""
     recursos = [r for r in datos["recursos"] if es_de(r.get("uid"), r.get("usuario"))]
+    uid_clave = datos.get("uid_clave") or {}
     con_clave = []
     for u in datos["con_clave"]:
         try:
-            pwd.getpwnam(u)
-            con_clave.append(u)
+            uid = pwd.getpwnam(u).pw_uid
         except KeyError:
-            pass
-    for r in datos["recursos"]:
-        if r not in recursos:
-            registrar("sin dueño (cuenta eliminada): deja de compartirse %s (%s)" % (r.get("nombre"), r.get("ruta")))
-    return dict(datos, recursos=recursos, con_clave=con_clave)
+            continue
+        # Sin uid anotado (listas de antes): vale mientras exista la cuenta.
+        if uid_clave.get(u, uid) == uid:
+            con_clave.append(u)
+    if anotar:
+        for r in datos["recursos"]:
+            if r not in recursos:
+                registrar("sin dueño (cuenta eliminada): deja de compartirse %s (%s)"
+                          % (r.get("nombre"), r.get("ruta")))
+    return dict(datos, recursos=recursos, con_clave=con_clave,
+                uid_clave={u: n for u, n in uid_clave.items() if u in con_clave})
 
 
 def aplicar(datos):
@@ -1294,7 +1319,7 @@ def aplicar(datos):
     de ella (si Samba no lo acepta, la lista vuelve a como estaba) y, si
     está encendido, se lo hace leer. La lista se guarda primero: si algo
     se corta en el medio, el próximo cambio rehace smb.conf desde ella."""
-    datos = vigentes(datos)
+    datos = vigentes(datos, anotar=True)
     antes = leer_compartidos()
     guardar_compartidos(datos)
     if shutil.which("testparm"):
@@ -1308,8 +1333,12 @@ def aplicar(datos):
 
 
 def revisar_clave(clave):
-    if len(clave) < MIN_CLAVE or len(clave) > 127 or _PROHIBIDO.search(clave):
+    if len(clave) < MIN_CLAVE:
         raise Problema(_("La contraseña de red tiene que tener al menos %d letras o números.") % MIN_CLAVE, 2)
+    if len(clave) > 127:
+        raise Problema(_("La contraseña de red puede tener hasta 127 letras o números."), 2)
+    if _PROHIBIDO.search(clave):
+        raise Problema(_("Escribe la contraseña sin saltos de línea ni tabulaciones."), 2)
 
 
 def olvidar_sin_clave():
@@ -1335,7 +1364,7 @@ def raiz_activar(clave):
     instalar_paquetes(PAQUETES_SERVIDOR, _("Descargando lo necesario para compartir carpetas…"))
     paso(60, _("Preparando Samba…"))
     leido = leer_compartidos()
-    datos = vigentes(leido)
+    datos = vigentes(leido, anotar=True)
     if datos != leido:
         guardar_compartidos(datos)
     escribir_smb_conf(datos)
@@ -1430,7 +1459,8 @@ def raiz_agregar(argumentos):
             raise Problema(_("La configuración de Samba (/etc/samba/smb.conf) fue cambiada a mano: Lázaro no la "
                              "toca. Si quieres que Lázaro la maneje, cámbiale el nombre."), 3)
     ruta = validar_ruta(ruta, u["casa"])
-    datos = leer_compartidos()
+    # Sin lo de cuentas eliminadas: su «Fotos» no le quita el nombre a nadie.
+    datos = vigentes(leer_compartidos(), anotar=True)
     error = validar_nombre(nombre, datos["recursos"])
     if error:
         raise Problema(error, 2)
@@ -1442,8 +1472,7 @@ def raiz_agregar(argumentos):
         # La contraseña antes que la carpeta: si no se puede guardar, la
         # carpeta no se publica.
         poner_clave(u["usuario"], clave)
-        if u["usuario"] not in datos["con_clave"]:
-            datos["con_clave"].append(u["usuario"])
+        anotar_en(datos, u["usuario"])
     datos["recursos"].append({"nombre": nombre, "ruta": ruta, "usuario": u["usuario"], "uid": u["uid"],
                               "permiso": permiso, "invitado": invitado})
     aplicar(datos)
@@ -1473,7 +1502,7 @@ def raiz_quitar(argumentos):
         print("Uso: lazaro-red --raiz quitar NOMBRE", file=sys.stderr)
         return 2
     u = dueno()
-    datos = leer_compartidos()
+    datos = vigentes(leer_compartidos(), anotar=True)
     quedan = [r for r in datos["recursos"] if r["nombre"].lower() != argumentos[0].lower()]
     quitado = [r for r in datos["recursos"] if r not in quedan]
     if not quitado:
@@ -1628,7 +1657,9 @@ def usuario_actual():
 
 def mis_compartidos(datos=None):
     datos = datos or leer_compartidos()
-    return [r for r in datos["recursos"] if r.get("uid") == os.getuid()]
+    yo = usuario_actual()
+    # Uid y nombre: si el uid era de una cuenta eliminada, no son mías.
+    return [r for r in datos["recursos"] if r.get("uid") == os.getuid() and r.get("usuario") == yo]
 
 
 def estado_compartir():
@@ -1639,7 +1670,7 @@ def estado_compartir():
         "EQUIPO": nombre_netbios(),
         "NOMBRE_RED": nombre_del_equipo().lower(),
         "IP": ip_propia(),
-        "CLAVE_RED": "si" if usuario_actual() in datos["con_clave"] else "no",
+        "CLAVE_RED": "si" if usuario_actual() in vigentes(datos)["con_clave"] else "no",
         "COMPARTIDOS": str(len(mis_compartidos(datos))),
         "SMBCONF": estado_smb_conf(),
         "CORTAFUEGOS": "si" if any(en_arranque(s) for s in ("nftables", "iptables", "awall")) else "no",
@@ -2028,7 +2059,7 @@ def ventana_principal():
             c.set_margin_bottom(8)
             c.pack_start(etiqueta(_("Carpeta (dentro de tu carpeta personal):")), False, False, 0)
             elegir = Gtk.FileChooserButton(title=_("Elige la carpeta"), action=Gtk.FileChooserAction.SELECT_FOLDER)
-            elegir.set_current_folder(os.path.expanduser("~"))
+            elegir.set_current_folder(os.environ.get("LAZARO_RED_CASA") or os.path.expanduser("~"))
             c.pack_start(elegir, False, False, 0)
             c.pack_start(etiqueta(_("Nombre que verán los otros equipos:")), False, False, 0)
             nombre = Gtk.Entry(max_length=MAX_NOMBRE, activates_default=True)
@@ -2078,7 +2109,7 @@ def ventana_principal():
                     return
                 ruta = elegir.get_filename() or ""
                 texto = nombre.get_text().strip()
-                recursos = leer_compartidos()["recursos"]
+                recursos = vigentes(leer_compartidos())["recursos"]
                 # Lo mismo que revisará el administrador, antes de pedir la
                 # contraseña.
                 problema = validar_nombre(texto, recursos)

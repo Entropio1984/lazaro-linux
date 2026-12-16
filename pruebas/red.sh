@@ -489,8 +489,18 @@ d = json.load(open(sys.argv[1]))
 d["recursos"].append({"nombre": "DeOtra", "ruta": "/home/otra/x", "usuario": "otra", "uid": 4242, "permiso": "lectura", "invitado": False})
 json.dump(d, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
 EOP
+python3 - "$JSON" <<'EOP'
+import json, os, pwd, sys
+d = json.load(open(sys.argv[1]))
+# Otra cuenta que sí existe (daemon, del sistema).
+o = pwd.getpwnam("daemon")
+d["recursos"].append({"nombre": "DeOtraViva", "ruta": o.pw_dir + "/x", "usuario": o.pw_name, "uid": o.pw_uid, "permiso": "lectura", "invitado": False})
+json.dump(d, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
+EOP
+servidor "" quitar DeOtraViva
+es "no se puede quitar la carpeta de otra persona" '[ "$rc" = 2 ] && grep -q "compartió otra persona" "$TMP/sal.txt" && grep -q "DeOtraViva" "$JSON"'
 servidor "" quitar DeOtra
-es "no se puede quitar la carpeta de otra persona" '[ "$rc" = 2 ] && grep -q "DeOtra" "$JSON"'
+es "la de una cuenta eliminada no se ofrece para quitar (ya no cuenta)" '[ "$rc" = 2 ] && grep -q "No hay ninguna carpeta" "$TMP/sal.txt"'
 # «otra» no existe en este equipo: su cuenta se eliminó.
 es "Samba no deja entrar a la carpeta de una cuenta eliminada" '! LAZARO_DESTINO="$SRV" python3 "$PROG" --revisar-recurso DeOtra'
 python3 - "$JSON" <<'EOP'
@@ -501,13 +511,21 @@ yo = pwd.getpwuid(os.getuid()).pw_name
 # nombre de una eliminada.
 d["recursos"].append({"nombre": "Heredada", "ruta": "/home/x/y", "usuario": yo, "uid": os.getuid() + 7777, "permiso": "lectura", "invitado": False})
 d["con_clave"].append("cuenta-que-no-existe")
+# Una de otra persona que tenía este mismo uid (cuenta eliminada).
+d["recursos"].append({"nombre": "UidReusado", "ruta": "/home/vieja/z", "usuario": "cuenta-vieja", "uid": os.getuid(), "permiso": "lectura", "invitado": False})
 json.dump(d, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
 EOP
 es "ni a la de otra cuenta que tenía el mismo nombre" '! LAZARO_DESTINO="$SRV" python3 "$PROG" --revisar-recurso Heredada'
+es "la ventana no muestra como mías las de otra cuenta con mi uid o mi nombre" \
+	'[ "$(LAZARO_DESTINO="$SRV" python3 "$PROG" --estado | sed -n "s/^COMPARTIDOS=//p")" = "$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(sum(1 for r in d[\"recursos\"] if r[\"nombre\"] in (\"Música de mamá\", \"Datos\")))" "$JSON")" ]'
+mkdir -p "$CASA/libre"
+servidor "" agregar "$CASA/libre" DeOtra lectura
+es "el nombre de una carpeta de cuenta eliminada queda libre" '[ "$rc" = 0 ] && seccion DeOtra | grep -qx "path = $CASA/libre"'
+servidor "" quitar DeOtra
 servidor "" quitar NoExiste
 es "quitar una que no existe: código 2" '[ "$rc" = 2 ]'
 servidor "" agregar "$CASA/a" Limpieza lectura
-es "al cambiar la lista se descarta lo de cuentas eliminadas" '[ "$rc" = 0 ] && ! grep -q "DeOtra\|Heredada\|cuenta-que-no-existe" "$JSON" && ! seccion DeOtra | grep -q . && grep -q "sin dueño (cuenta eliminada)" "$TMP/red.log"'
+es "al cambiar la lista se descarta lo de cuentas eliminadas" '[ "$rc" = 0 ] && ! grep -q "\"DeOtra\"\|Heredada\|UidReusado\|cuenta-que-no-existe" "$JSON" && ! seccion DeOtra | grep -q . && grep -q "sin dueño (cuenta eliminada)" "$TMP/red.log"'
 servidor "" quitar Limpieza
 
 servidor "otra-clave
@@ -516,9 +534,15 @@ es "cambiar la contraseña de red (por la entrada)" '[ "$rc" = 0 ] && [ "$(head 
 servidor "corta12
 " clave
 es "contraseña de red de menos de 8: no" '[ "$rc" = 2 ]'
+servidor "$(python3 -c 'print("x" * 128)')
+" clave
+es "más de 127: lo dice tal cual" '[ "$rc" = 2 ] && grep -q "hasta 127" "$TMP/sal.txt"'
+servidor "$(printf 'clave\tcon-tab')
+" clave
+es "con tabulación: lo dice tal cual" '[ "$rc" = 2 ] && grep -q "sin saltos de línea ni tabulaciones" "$TMP/sal.txt"'
 
 servidor "" agregar "$CASA/Fotos" Fotos lectura invitado
-es "antes de cada conexión Samba revisa la carpeta" 'seccion Fotos | grep -qx "root preexec = $(cd "$DIR" && pwd -P)/live/usr/sbin/lazaro-red --revisar-recurso \"%S\"" && seccion Fotos | grep -qx "root preexec close = yes"'
+es "antes de cada conexión Samba revisa la carpeta" 'seccion Fotos | grep -qx "root preexec = $(cd "$DIR" && pwd -P)/live/usr/sbin/lazaro-red --revisar-recurso Fotos" && seccion "Música de mamá" | grep -qx "root preexec = .* --revisar-recurso '"'"'Música de mamá'"'"'" && seccion Fotos | grep -qx "root preexec close = yes"'
 revisar() { LAZARO_DESTINO="$SRV" LAZARO_RED_CASA="$CASA" python3 "$PROG" --revisar-recurso "$1"; }
 es "la carpeta de verdad: se entra" 'revisar fotos'
 mv "$CASA/Fotos" "$CASA/Fotos-movida"
@@ -611,6 +635,23 @@ servidor "" activar
 if [ "$YO" = 0 ]; then n_mias=2; else n_mias=2; fi
 LAZARO_DESTINO="$SRV" python3 "$PROG" --estado > "$TMP/sal.txt" 2>&1
 es "--estado: compartir encendido, sus carpetas, el nombre y la IP" 'grep -qx COMPARTIR=si "$TMP/sal.txt" && grep -qx COMPARTIDOS=$n_mias "$TMP/sal.txt" && grep -qx EQUIPO=LAZARO-PENTIUM "$TMP/sal.txt" && grep -q "^IP=" "$TMP/sal.txt" && grep -qx SMBCONF=lazaro "$TMP/sal.txt"'
+
+# La orden de cada conexión, como la corre Samba (por sh), con un nombre
+# con tildes y espacios.
+orden=$(seccion "Música de mamá" | sed -n "s/^root preexec = //p")
+es "la revisión de Samba anda con tildes y espacios (por sh)" \
+	'[ -n "$orden" ] && LAZARO_DESTINO="$SRV" LAZARO_RED_CASA="$CASA" sh -c "$orden"'
+# La marca de contraseña va con el uid: otra cuenta con el mismo nombre no
+# la hereda.
+python3 - "$JSON" <<'EOP'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["uid_clave"] = {u: n + 7777 for u, n in d.get("uid_clave", {}).items()}
+json.dump(d, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
+EOP
+es "marca de contraseña de otra cuenta con mi nombre: no vale" 'LAZARO_DESTINO="$SRV" python3 "$PROG" --estado | grep -qx CLAVE_RED=no'
+servidor "" activar
+es "y al encender se vuelve a anotar con el uid de verdad" '[ "$rc" = 0 ] && LAZARO_DESTINO="$SRV" python3 "$PROG" --estado | grep -qx CLAVE_RED=si'
 
 # El smb.conf con el testparm de verdad, si está (Alpine en el CI).
 if command -v testparm >/dev/null 2>&1; then
