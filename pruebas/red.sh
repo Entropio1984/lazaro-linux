@@ -481,9 +481,12 @@ es "--estado: compartir encendido, sus carpetas, el nombre y la IP" 'grep -qx CO
 
 # El smb.conf con el testparm de verdad, si está (Alpine en el CI).
 if command -v testparm >/dev/null 2>&1; then
-	rc=0; testparm -s "$CONF" > "$TMP/sal.txt" 2>&1 || rc=$?
+	rc=0; testparm -s "$CONF" > "$TMP/testparm.txt" 2>&1 || rc=$?
+	# Los avisos van al principio (la prueba muestra solo el final).
+	grep -iE "unknown|invalid|error|warn|deprecat" "$TMP/testparm.txt" > "$TMP/sal.txt" || true
+	echo "testparm: código $rc" >> "$TMP/sal.txt"
 	es "el testparm de verdad acepta el smb.conf, sin parámetros desconocidos" \
-		'[ "$rc" = 0 ] && ! grep -qi "unknown parameter\|ignoring unknown\|invalid" "$TMP/sal.txt"'
+		'[ "$rc" = 0 ] && ! grep -qiE "unknown parameter|ignoring unknown|invalid" "$TMP/testparm.txt"'
 fi
 
 # 7. Qué hay instalado (sin ser administrador).
