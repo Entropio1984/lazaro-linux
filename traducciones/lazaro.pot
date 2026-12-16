@@ -2494,6 +2494,10 @@ msgid "El nombre solo puede tener letras, números, espacios, puntos, guiones y 
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
+msgid "El nombre no puede empezar con guion ni terminar en punto."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
 msgid "Descargando lo necesario para compartir carpetas…"
 msgstr ""
 
@@ -2543,6 +2547,14 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-red
 msgid "Ya hay una carpeta compartida con el nombre «%s»."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Elige una carpeta."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "El nombre de esa carpeta termina en espacio: Samba no la encontraría. Cámbiale el nombre y vuelve a intentarlo."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
@@ -2646,7 +2658,7 @@ msgid "Falta la contraseña de red: es la que escribirán los otros equipos para
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
-msgid "Samba no se detuvo: Compartir sigue encendido hasta reiniciar el equipo."
+msgid "Samba no se detuvo: Compartir sigue encendido. Prueba de nuevo o reinicia el equipo."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red live/usr/share/lazaro/bienvenida/funciones/38-red.conf
@@ -2867,6 +2879,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-red
 msgid "No encontrada: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Cambiada por un enlace: nadie puede entrar. Vuelve a compartirla."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red

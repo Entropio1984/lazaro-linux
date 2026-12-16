@@ -436,7 +436,7 @@ es "la contraseña va por la entrada (nunca en argumentos ni en el registro)" \
 	'[ "$(cat "$TMP/smbpasswd.in")" = "$(printf "clave-secreta\nclave-secreta")" ] && ! grep -q clave-secreta "$TMP/servicios.log" "$TMP/red.log" "$TMP/sal.txt"'
 es "queda anotado quién tiene contraseña de red" 'grep -q "\"con_clave\"" "$JSON" && python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))[\"con_clave\"] else 1)" "$JSON"'
 es "smb.conf: sin [homes] ni [printers], sin SMB1 ni NetBIOS, solo redes privadas" \
-	'! grep -q "^\[homes\]\|^\[printers\]" "$CONF" && grep -qx "server min protocol = SMB2_10" "$CONF" && grep -qx "disable netbios = yes" "$CONF" && grep -q "^hosts allow = 127\. 10\. 172\.16\.0\.0/12 192\.168\." "$CONF" && grep -qx "wide links = no" "$CONF" && grep -qx "usershare max shares = 0" "$CONF"'
+	'! grep -q "^\[homes\]\|^\[printers\]" "$CONF" && grep -qx "server min protocol = SMB2_10" "$CONF" && grep -qx "disable netbios = yes" "$CONF" && grep -q "^hosts allow = 127\. ::1 10\. 172\.16\.0\.0/12 192\.168\." "$CONF" && grep -qx "wide links = no" "$CONF" && grep -qx "usershare max shares = 0" "$CONF"'
 es "smb.conf: sin invitados, map to guest Never y restrict anonymous 2" 'grep -qx "map to guest = Never" "$CONF" && grep -qx "restrict anonymous = 2" "$CONF"'
 es "nombre del equipo para Windows: 15 letras" 'grep -qx "netbios name = LAZARO-PENTIUM" "$CONF"'
 es "solo smbd (sin nmbd)" 'grep -q "^daemon_list=\"smbd\"" "$SRV/etc/conf.d/samba" && [ "$(grep -c "^daemon_list=" "$SRV/etc/conf.d/samba")" = 1 ]'
@@ -461,10 +461,14 @@ for malo in / /etc "$CASA" "$CASA/enlace" "$CASA/a/fotos-enlace" "$CASA/no-exist
 	servidor "" agregar "$malo" Malo lectura
 	es "no se comparte: $malo" '[ "$rc" = 2 ] && ! grep -q "^\[Malo\]" "$CONF"'
 done
-mkdir -p "$CASA/100%"
+mkdir -p "$CASA/100%" "$CASA/Fotos "
+servidor "" agregar "$CASA/Fotos " Espacio lectura
+es "carpeta que termina en espacio: no (Samba lo recortaría y abriría otra)" '[ "$rc" = 2 ] && grep -q "termina en espacio" "$TMP/sal.txt"'
+servidor "" agregar "" Vacia lectura
+es "sin carpeta: pide elegir una" '[ "$rc" = 2 ] && grep -q "Elige una carpeta" "$TMP/sal.txt"'
 servidor "" agregar "$CASA/100%" Cien lectura
 es "una ruta con % no (Samba la expandiría)" '[ "$rc" = 2 ]'
-for malo in global HOMES 'IPC$' '[malo]' 'a/b' 'fotos' "$(printf 'x\ny')" ' Fotos' 'un-nombre-de-mas-de-treinta-y-dos-letras'; do
+for malo in global HOMES 'IPC$' '[malo]' 'a/b' 'fotos' -fotos --help 'fotos.' "$(printf 'x\ny')" ' Fotos' 'un-nombre-de-mas-de-treinta-y-dos-letras'; do
 	servidor "" agregar "$CASA/a" "$malo" lectura
 	es "nombre que no sirve: $(printf '%s' "$malo" | tr '\n' ' ')" '[ "$rc" = 2 ] && cmp -s "$CONF" "$TMP/conf-antes"'
 done
@@ -529,6 +533,10 @@ es "smb.conf cambiado a mano: código 3, no se toca ni se instala nada" '[ "$rc"
 rm -f "$TMP/smbconf-cambiado" "$CONF"
 servidor "" activar
 es "sin smb.conf: se escribe el de Lázaro" '[ "$rc" = 0 ] && head -n1 "$CONF" | grep -q "Generado por Lázaro"'
+: > "$TMP/rc-falla-samba"
+servidor "" desactivar
+es "si Samba no se detiene: sigue en el arranque (la ventana lo muestra encendido)" '[ "$rc" = 1 ] && [ -L "$SRV/etc/runlevels/default/samba" ] && grep -q "Samba no se detuvo" "$TMP/sal.txt"'
+rm -f "$TMP/rc-falla-samba"
 servidor "" desactivar
 : > "$TMP/rc-falla-samba"
 servidor "" activar
@@ -552,7 +560,20 @@ servidor "clave-de-ana
 es "otra cuenta con Compartir ya encendido: la contraseña llega al añadir la carpeta" \
 	'[ "$rc" = 0 ] && [ "$(head -n1 "$TMP/smbpasswd.in")" = clave-de-ana ] && con_clave && seccion Ana | grep -qx "valid users = $(id -un)"'
 servidor "" quitar Ana
+python3 - "$JSON" <<'EOP'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["con_clave"] = []
+json.dump(d, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
+EOP
+: > "$TMP/smbpasswd-falla"
+servidor "clave-de-ana
+" agregar "$CASA/a" Ana lectura
+rm -f "$TMP/smbpasswd-falla"
+es "si la contraseña no se guarda, la carpeta no se publica" '[ "$rc" = 1 ] && ! seccion Ana | grep -q . && ! grep -q "\"Ana\"" "$JSON" && ! con_clave'
 : > "$TMP/con-clave"
+servidor "" activar
+es "ya tenía contraseña en Samba (puesta a mano): queda anotada" '[ "$rc" = 0 ] && con_clave'
 # /home por un enlace: la carpeta se guarda con la ruta real.
 ln -s "$CASA" "$TMP/casa-enlace"
 CASA_REAL=$CASA

@@ -3496,9 +3496,6 @@ msgstr "Macs and Linux computers may not see this computer by themselves: type t
 msgid "Quien ya estaba dentro de esa carpeta puede seguir hasta que cierre la conexión o reinicies el equipo."
 msgstr "Anyone already inside that folder can keep using it until they close the connection or you restart the computer."
 
-msgid "Samba no se detuvo: Compartir sigue encendido hasta reiniciar el equipo."
-msgstr "Samba did not stop: Sharing stays on until you restart the computer."
-
 msgid "No se pudo sacar %s del arranque: Compartir sigue encendido."
 msgstr "Could not remove %s from startup: Sharing is still on."
 
@@ -3528,3 +3525,18 @@ msgstr "The network password can have up to 127 letters or numbers."
 
 msgid "Escribe la contraseña sin saltos de línea ni tabulaciones."
 msgstr "Type the password without line breaks or tabs."
+
+msgid "El nombre no puede empezar con guion ni terminar en punto."
+msgstr "The name cannot start with a hyphen or end with a period."
+
+msgid "Elige una carpeta."
+msgstr "Choose a folder."
+
+msgid "El nombre de esa carpeta termina en espacio: Samba no la encontraría. Cámbiale el nombre y vuelve a intentarlo."
+msgstr "That folder's name ends with a space: Samba would not find it. Rename it and try again."
+
+msgid "Samba no se detuvo: Compartir sigue encendido. Prueba de nuevo o reinicia el equipo."
+msgstr "Samba did not stop: Sharing is still on. Try again or restart the computer."
+
+msgid "Cambiada por un enlace: nadie puede entrar. Vuelve a compartirla."
+msgstr "Replaced by a link: nobody can open it. Share it again."
