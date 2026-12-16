@@ -243,6 +243,7 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin
 echo "$*" >> "$T/apk.log"
 case "$1" in
 	info) [ -e "$T/ya-instalado" ] && exit 0; exit 1 ;;
+	audit) [ ! -e "$T/smbconf-cambiado" ] || echo "U etc/samba/smb.conf" ;;
 	add) [ ! -e "$T/apk-falla" ] || { echo "ERROR: unable to select packages"; exit 1; } ;;
 esac
 exit 0
@@ -323,7 +324,194 @@ echo > "$TMP/suelta"
 wait
 es "con otra ventana trabajando: código 75" '[ "$rc" = 75 ] && [ ! -e "$TMP/apk.log" ]'
 
-# 6. Qué hay instalado (sin ser administrador).
+# 6. Compartir mis carpetas (Samba): programas de mentira que anotan lo
+# que se les pide.
+for p in smbpasswd pdbedit rc-update rc-service smbcontrol testparm; do
+	cat > "$A/$p" <<'FAKE'
+#!/bin/sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+p=${0##*/}
+echo "$p $*" >> "$T/servicios.log"
+case "$p" in
+	smbpasswd)
+		[ "$1" != -a ] || { cat > "$T/smbpasswd.in"; [ ! -e "$T/smbpasswd-falla" ] || { echo "Failed to add entry for user"; exit 1; }; } ;;
+	pdbedit) [ -e "$T/con-clave" ] || exit 1 ;;
+	testparm)
+		[ ! -e "$T/testparm-falla" ] || { echo "Unknown parameter encountered: x"; exit 1; }
+		grep -q '^\[global\]$' "$2" || exit 1
+		;;
+	rc-update)
+		case "$1" in
+			add) ln -sf "/etc/init.d/$2" "$T/srv/etc/runlevels/default/$2" ;;
+			del) rm -f "$T/srv/etc/runlevels/default/$2" ;;
+		esac ;;
+	rc-service) [ ! -e "$T/rc-falla-$1" ] || exit 1 ;;
+esac
+exit 0
+FAKE
+	chmod +x "$A/$p"
+done
+SRV="$TMP/srv"
+CASA="$TMP/srvcasa"
+mkdir -p "$SRV/etc/runlevels/default" "$SRV/etc/samba" "$SRV/etc/conf.d" "$CASA/Fotos" "$CASA/Música de mamá" \
+	"$CASA/a/b" "$TMP/afuera"
+echo "lazaro-pentium-dual-core" > "$SRV/etc/hostname"
+printf '# conf.d de Alpine\ndaemon_list="smbd nmbd"\n' > "$SRV/etc/conf.d/samba"
+printf '#WSDD_OPTS="-i eth0"\n' > "$SRV/etc/conf.d/wsdd"
+ln -s "$TMP/afuera" "$CASA/enlace"
+ln -s "$CASA/Fotos" "$CASA/a/fotos-enlace"
+printf '[global]\nworkgroup = WORKGROUP\n[homes]\nbrowseable = no\n[printers]\npath = /var/tmp\n' > "$SRV/etc/samba/smb.conf"
+CONF="$SRV/etc/samba/smb.conf"
+JSON="$SRV/etc/samba/lazaro-compartidos.json"
+YO=$(id -u)
+servidor() { # ENTRADA ORDEN...
+	entrada=$1
+	shift
+	rm -f "$TMP/servicios.log" "$TMP/apk.log"
+	rc=0
+	printf '%s' "$entrada" | LAZARO_DESTINO="$SRV" PKEXEC_UID="$YO" LAZARO_RED_CASA="$CASA" \
+		LAZARO_RED_PATH="$A" LAZARO_RED_LOG="$TMP/red.log" LAZARO_RED_CANDADO="$TMP/red.lock" \
+		LAZARO_RED_CANDADO_APK="$TMP/apk.lock" LAZARO_MEDIA="$TMP/media" LAZARO_APK_KEYS="$LLAVES" \
+		LAZARO_APK_ARCH=x86_64 python3 "$PROG" --raiz "$@" > "$TMP/sal.txt" 2>&1 || rc=$?
+}
+seccion() { # NOMBRE: la sección [NOMBRE] de smb.conf
+	awk -v s="[$1]" '$0 == s {d=1; next} /^\[/ {d=0} d' "$CONF"
+}
+
+servidor "" activar
+es "activar sin contraseña de red la primera vez: no" '[ "$rc" = 2 ] && grep -q "Falta la contraseña de red" "$TMP/sal.txt" && [ ! -e "$SRV/etc/runlevels/default/samba" ]'
+es "instala samba, wsdd y avahi" 'grep -q "^add --no-progress samba-server samba-server-openrc samba-common-tools wsdd wsdd-openrc avahi avahi-openrc$" "$TMP/apk.log"'
+es "el smb.conf de ejemplo de Alpine se guarda y se reemplaza" 'grep -q "^\[homes\]" "$CONF.alpine" && head -n1 "$CONF" | grep -q "Generado por Lázaro"'
+servidor "clave-secreta
+" activar
+es "activar: enciende samba, wsdd y avahi al arrancar" '[ "$rc" = 0 ] && [ -L "$SRV/etc/runlevels/default/samba" ] && [ -L "$SRV/etc/runlevels/default/wsdd" ] && [ -L "$SRV/etc/runlevels/default/avahi-daemon" ] && [ -e "$SRV/etc/lazaro/red-avahi" ]'
+es "activar: arranca los servicios" 'grep -q "^rc-service samba restart$" "$TMP/servicios.log" && grep -q "^rc-service wsdd restart$" "$TMP/servicios.log" && grep -q "^rc-service avahi-daemon start$" "$TMP/servicios.log"'
+es "la contraseña va por la entrada (nunca en argumentos ni en el registro)" \
+	'[ "$(cat "$TMP/smbpasswd.in")" = "$(printf "clave-secreta\nclave-secreta")" ] && ! grep -q clave-secreta "$TMP/servicios.log" "$TMP/red.log" "$TMP/sal.txt"'
+es "queda anotado quién tiene contraseña de red" 'grep -q "\"con_clave\"" "$JSON" && python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))[\"con_clave\"] else 1)" "$JSON"'
+es "smb.conf: sin [homes] ni [printers], sin SMB1 ni NetBIOS, solo redes privadas" \
+	'! grep -q "^\[homes\]\|^\[printers\]" "$CONF" && grep -qx "server min protocol = SMB2_10" "$CONF" && grep -qx "disable netbios = yes" "$CONF" && grep -q "^hosts allow = 127\. 10\. 172\.16\.0\.0/12 192\.168\." "$CONF" && grep -qx "wide links = no" "$CONF" && grep -qx "usershare max shares = 0" "$CONF"'
+es "smb.conf: sin invitados, map to guest Never y restrict anonymous 2" 'grep -qx "map to guest = Never" "$CONF" && grep -qx "restrict anonymous = 2" "$CONF"'
+es "nombre del equipo para Windows: 15 letras" 'grep -qx "netbios name = LAZARO-PENTIUM" "$CONF"'
+es "solo smbd (sin nmbd)" 'grep -q "^daemon_list=\"smbd\"" "$SRV/etc/conf.d/samba" && [ "$(grep -c "^daemon_list=" "$SRV/etc/conf.d/samba")" = 1 ]'
+es "wsdd con el mismo nombre" 'grep -qx "WSDD_OPTS=\"-n LAZARO-PENTIUM\"" "$SRV/etc/conf.d/wsdd" && grep -q "^#WSDD_OPTS=\"-i eth0\"" "$SRV/etc/conf.d/wsdd"'
+es "avahi anuncia _smb._tcp" 'grep -q "<type>_smb._tcp</type>" "$SRV/etc/avahi/services/lazaro-smb.service"'
+: > "$TMP/con-clave"
+servidor "" activar
+es "activar otra vez sin contraseña (ya tiene): sirve, sin repetir bloques" '[ "$rc" = 0 ] && ! grep -q "^smbpasswd -a" "$TMP/servicios.log" && [ "$(grep -c "lazaro-red: inicio" "$SRV/etc/conf.d/wsdd")" = 1 ]'
+
+servidor "" agregar "$CASA/Fotos" Fotos lectura
+es "agregar una carpeta de solo lectura" '[ "$rc" = 0 ] && seccion Fotos | grep -qx "read only = yes" && seccion Fotos | grep -qx "valid users = $(id -un)" && seccion Fotos | grep -qx "force user = $(id -un)" && seccion Fotos | grep -qx "path = $CASA/Fotos"'
+es "testparm antes de recargar" 'grep -n "" "$TMP/servicios.log" | grep -q "testparm" && [ "$(grep -n "" "$TMP/servicios.log" | grep testparm | cut -d: -f1)" -lt "$(grep -n "" "$TMP/servicios.log" | grep reload-config | cut -d: -f1)" ]'
+servidor "" agregar "$CASA/Música de mamá" "Música de mamá" escritura
+es "nombres con tildes y espacios; lectura y escritura" '[ "$rc" = 0 ] && seccion "Música de mamá" | grep -qx "read only = no"'
+servidor "" agregar "$CASA/a/b" Datos escritura invitado
+es "sin contraseña con escritura: no" '[ "$rc" = 2 ] && ! grep -q "^\[Datos\]" "$CONF"'
+servidor "" agregar "$CASA/a/b" Datos lectura invitado
+es "sin contraseña: solo lectura, guest ok, sin valid users" '[ "$rc" = 0 ] && seccion Datos | grep -qx "guest ok = yes" && seccion Datos | grep -qx "read only = yes" && ! seccion Datos | grep -q "valid users" && seccion Datos | grep -qx "force user = $(id -un)"'
+es "con una carpeta sin contraseña: Bad User y restrict anonymous 1" 'grep -qx "map to guest = Bad User" "$CONF" && grep -qx "restrict anonymous = 1" "$CONF"'
+cp "$CONF" "$TMP/conf-antes"
+for malo in / /etc "$CASA" "$CASA/enlace" "$CASA/a/fotos-enlace" "$CASA/no-existe" "$CASA/../afuera" "$TMP/afuera"; do
+	servidor "" agregar "$malo" Malo lectura
+	es "no se comparte: $malo" '[ "$rc" = 2 ] && ! grep -q "^\[Malo\]" "$CONF"'
+done
+mkdir -p "$CASA/100%"
+servidor "" agregar "$CASA/100%" Cien lectura
+es "una ruta con % no (Samba la expandiría)" '[ "$rc" = 2 ]'
+for malo in global HOMES 'IPC$' '[malo]' 'a/b' 'fotos' "$(printf 'x\ny')" ' Fotos' 'un-nombre-de-mas-de-treinta-y-dos-letras'; do
+	servidor "" agregar "$CASA/a" "$malo" lectura
+	es "nombre que no sirve: $(printf '%s' "$malo" | tr '\n' ' ')" '[ "$rc" = 2 ] && cmp -s "$CONF" "$TMP/conf-antes"'
+done
+servidor "" agregar "$CASA/Fotos" Otra lectura
+es "la misma carpeta dos veces: no" '[ "$rc" = 2 ] && grep -q "ya está compartida como «Fotos»" "$TMP/sal.txt"'
+: > "$TMP/testparm-falla"
+servidor "" agregar "$CASA/a" Nueva lectura
+rm -f "$TMP/testparm-falla"
+es "si testparm falla no se cambia nada" '[ "$rc" = 1 ] && cmp -s "$CONF" "$TMP/conf-antes" && [ ! -e "$CONF.nuevo" ] && ! grep -q "\"Nueva\"" "$JSON" && ! grep -q reload "$TMP/servicios.log"'
+
+servidor "" quitar fotos
+es "quitar: sale de smb.conf, recarga y cierra la carpeta" '[ "$rc" = 0 ] && ! grep -q "^\[Fotos\]" "$CONF" && grep -q "^smbcontrol smbd reload-config$" "$TMP/servicios.log" && grep -q "^smbcontrol smbd close-share Fotos$" "$TMP/servicios.log"'
+python3 - "$JSON" <<'EOP'
+import json, sys
+d = json.load(open(sys.argv[1]))
+d["recursos"].append({"nombre": "DeOtra", "ruta": "/home/otra/x", "usuario": "otra", "uid": 4242, "permiso": "lectura", "invitado": False})
+json.dump(d, open(sys.argv[1], "w", encoding="utf-8"), ensure_ascii=False)
+EOP
+servidor "" quitar DeOtra
+es "no se puede quitar la carpeta de otra persona" '[ "$rc" = 2 ] && grep -q "DeOtra" "$JSON"'
+servidor "" quitar NoExiste
+es "quitar una que no existe: código 2" '[ "$rc" = 2 ]'
+
+servidor "otra-clave
+" clave
+es "cambiar la contraseña de red (por la entrada)" '[ "$rc" = 0 ] && [ "$(head -n1 "$TMP/smbpasswd.in")" = otra-clave ] && grep -q "^smbpasswd -a -s $(id -un)$" "$TMP/servicios.log" && ! grep -q otra-clave "$TMP/red.log"'
+servidor "corta12
+" clave
+es "contraseña de red de menos de 8: no" '[ "$rc" = 2 ]'
+
+servidor "" agregar "$CASA/Fotos" Fotos lectura invitado
+es "antes de cada conexión Samba revisa la carpeta" 'seccion Fotos | grep -qx "root preexec = $(cd "$DIR" && pwd -P)/live/usr/sbin/lazaro-red --revisar-recurso \"%S\"" && seccion Fotos | grep -qx "root preexec close = yes"'
+revisar() { LAZARO_DESTINO="$SRV" LAZARO_RED_CASA="$CASA" python3 "$PROG" --revisar-recurso "$1"; }
+es "la carpeta de verdad: se entra" 'revisar fotos'
+mv "$CASA/Fotos" "$CASA/Fotos-movida"
+ln -s "$CASA" "$CASA/Fotos"
+es "cambiada por un enlace a la carpeta personal: no se entra" '! revisar Fotos'
+rm "$CASA/Fotos"
+es "borrada: no se entra" '! revisar Fotos'
+mv "$CASA/Fotos-movida" "$CASA/Fotos"
+es "una que no está en la lista: no se entra" '! revisar Otra'
+servidor "" quitar Fotos
+
+servidor "" desactivar
+es "apagar: samba y wsdd fuera del arranque, avahi también (lo encendió Lázaro)" '[ "$rc" = 0 ] && [ ! -e "$SRV/etc/runlevels/default/samba" ] && [ ! -e "$SRV/etc/runlevels/default/wsdd" ] && [ ! -e "$SRV/etc/runlevels/default/avahi-daemon" ] && [ ! -e "$SRV/etc/lazaro/red-avahi" ]'
+es "apagar: quita el anuncio y el bloque de wsdd, conserva la lista" '[ ! -e "$SRV/etc/avahi/services/lazaro-smb.service" ] && ! grep -q lazaro-red "$SRV/etc/conf.d/wsdd" && grep -q "Música de mamá" "$JSON"'
+ln -s /etc/init.d/avahi-daemon "$SRV/etc/runlevels/default/avahi-daemon"
+servidor "" activar
+servidor "" desactivar
+es "avahi ya encendido (Impresoras): apagar no lo toca" '[ -L "$SRV/etc/runlevels/default/avahi-daemon" ] && ! grep -q "rc-service avahi-daemon stop" "$TMP/servicios.log"'
+rm -f "$SRV/etc/runlevels/default/avahi-daemon"
+servidor "" activar
+ln -s /etc/init.d/cupsd "$SRV/etc/runlevels/default/cupsd"
+servidor "" desactivar
+es "avahi encendido por Lázaro pero Impresoras (CUPS) lo usa: se queda" '[ -L "$SRV/etc/runlevels/default/avahi-daemon" ] && [ ! -e "$SRV/etc/lazaro/red-avahi" ]'
+rm -f "$SRV/etc/runlevels/default/avahi-daemon" "$SRV/etc/runlevels/default/cupsd"
+
+printf '[global]\nworkgroup = CASA\n[mio]\npath = /srv\n' > "$CONF"
+: > "$TMP/smbconf-cambiado"
+servidor "" activar
+es "smb.conf cambiado a mano: código 3 y no se toca" '[ "$rc" = 3 ] && grep -q "^\[mio\]" "$CONF" && [ ! -e "$SRV/etc/runlevels/default/samba" ]'
+rm -f "$TMP/smbconf-cambiado" "$CONF"
+servidor "" activar
+es "sin smb.conf: se escribe el de Lázaro" '[ "$rc" = 0 ] && head -n1 "$CONF" | grep -q "Generado por Lázaro"'
+: > "$TMP/rc-falla-samba"
+servidor "" activar
+rm -f "$TMP/rc-falla-samba"
+es "si Samba no arranca, lo dice y no queda al arrancar" '[ "$rc" = 1 ] && grep -q "Samba no arrancó" "$TMP/sal.txt" && [ ! -e "$SRV/etc/runlevels/default/samba" ] && [ ! -e "$SRV/etc/runlevels/default/wsdd" ]'
+: > "$TMP/rc-falla-wsdd"
+servidor "" activar
+rm -f "$TMP/rc-falla-wsdd"
+es "si wsdd no arranca: se comparte igual, con un aviso" '[ "$rc" = 0 ] && grep -q "^AVISO: Windows puede no ver" "$TMP/sal.txt"'
+rc=0; printf '' | LAZARO_DESTINO="$SRV" LAZARO_RED_PATH="$A" LAZARO_RED_LOG="$TMP/red.log" LAZARO_RED_CANDADO="$TMP/red.lock" \
+	python3 "$PROG" --raiz agregar "$CASA/a" X lectura > "$TMP/sal.txt" 2>&1 || rc=$?
+es "sin PKEXEC_UID no se sabe de quién es: código 2" '[ "$rc" = 2 ]'
+servidor "" activar
+
+# Lo que ve la persona (sin ser administrador).
+if [ "$YO" = 0 ]; then n_mias=2; else n_mias=2; fi
+LAZARO_DESTINO="$SRV" python3 "$PROG" --estado > "$TMP/sal.txt" 2>&1
+es "--estado: compartir encendido, sus carpetas, el nombre y la IP" 'grep -qx COMPARTIR=si "$TMP/sal.txt" && grep -qx COMPARTIDOS=$n_mias "$TMP/sal.txt" && grep -qx EQUIPO=LAZARO-PENTIUM "$TMP/sal.txt" && grep -q "^IP=" "$TMP/sal.txt" && grep -qx SMBCONF=lazaro "$TMP/sal.txt"'
+
+# El smb.conf con el testparm de verdad, si está (Alpine en el CI).
+if command -v testparm >/dev/null 2>&1; then
+	rc=0; testparm -s "$CONF" > "$TMP/testparm.txt" 2>&1 || rc=$?
+	# Los avisos van al principio (la prueba muestra solo el final).
+	grep -iE "unknown|invalid|error|warn|deprecat" "$TMP/testparm.txt" > "$TMP/sal.txt" || true
+	echo "testparm: código $rc" >> "$TMP/sal.txt"
+	es "el testparm de verdad acepta el smb.conf, sin parámetros desconocidos" \
+		'[ "$rc" = 0 ] && ! grep -qiE "unknown parameter|ignoring unknown|invalid" "$TMP/testparm.txt"'
+fi
+
+# 7. Qué hay instalado (sin ser administrador).
 mkdir -p "$TMP/sistema/lib/apk/db"
 printf 'P:gvfs\nV:1\n\n' > "$TMP/sistema/lib/apk/db/installed"
 LAZARO_DESTINO="$TMP/sistema" XDG_CURRENT_DESKTOP=XFCE python3 "$PROG" --estado > "$TMP/sal.txt" 2>&1
@@ -338,7 +526,7 @@ rc=0; python3 "$PROG" --comprobar > "$TMP/sal.txt" 2>&1 || rc=$?
 es "--comprobar responde" 'grep -q "^red: " "$TMP/sal.txt"'
 
 rm -f "$TMP/sal.txt"
-# 7. Llega a la ISO, al instalador y a los equipos instalados.
+# 8. Llega a la ISO, al instalador y a los equipos instalados.
 es "va en lazaro-herramientas" 'grep -qw "lazaro-red" "$DIR/repo/herramientas.sh"'
 es "menú con la ruta completa (paquete e instalador)" \
 	'grep -q "s|^Exec=lazaro-red|Exec=/usr/local/sbin/lazaro-red|" "$DIR/repo/herramientas.sh" && grep -q "s|^Exec=lazaro-red|Exec=/usr/local/sbin/lazaro-red|" "$DIR/live/usr/sbin/lazaro-instalar"'
@@ -346,9 +534,10 @@ es "el instalador lo copia" 'grep -q "install -Dm755 /usr/sbin/lazaro-red " "$DI
 es "menú: Carpetas en red" 'grep -qx "Name=Carpetas en red" "$DIR/live/usr/share/lazaro/lazaro-red.desktop" && grep -qx "Exec=lazaro-red" "$DIR/live/usr/share/lazaro/lazaro-red.desktop"'
 es "botón de la Bienvenida (38, solo en el sistema instalado)" 'grep -qx "Ejecutar=lazaro-red" "$DIR/live/usr/share/lazaro/bienvenida/funciones/38-red.conf" && grep -qx "Donde=instalado" "$DIR/live/usr/share/lazaro/bienvenida/funciones/38-red.conf" && grep -qx "Orden=380" "$DIR/live/usr/share/lazaro/bienvenida/funciones/38-red.conf"'
 es "gvfs-smb en el USB de la Completa" 'grep -A3 "^LAZARO_HARDWARE_COMPLETA=" "$DIR/perfil/mkimg.lazaro.sh" | grep -qw gvfs-smb'
+es "Samba, wsdd y avahi en el USB de la Completa" 'grep -A6 "^LAZARO_HARDWARE_COMPLETA=" "$DIR/perfil/mkimg.lazaro.sh" | grep -qw samba-server && grep -A6 "^LAZARO_HARDWARE_COMPLETA=" "$DIR/perfil/mkimg.lazaro.sh" | grep -qw wsdd-openrc && grep -A6 "^LAZARO_HARDWARE_COMPLETA=" "$DIR/perfil/mkimg.lazaro.sh" | grep -qw avahi-openrc'
 es "el diagnóstico junta su registro" 'grep -q "lazaro-red.log" "$DIR/live/usr/sbin/lazaro-diagnostico"'
 es "pkexec corre el programa de verdad (ruta real, también llamado por nombre)" 'grep -q "os.path.realpath(__file__)" "$PROG"'
-es "capturas para el manual" 'grep -q "foto red " "$DIR/live/usr/share/lazaro/pruebas/zz-lazaro-capturas.start"'
+es "capturas para el manual" 'grep -q "foto red " "$DIR/live/usr/share/lazaro/pruebas/zz-lazaro-capturas.start" && grep -q "foto red-compartir " "$DIR/live/usr/share/lazaro/pruebas/zz-lazaro-capturas.start"'
 
 echo
 if [ "$fallos" -gt 0 ]; then

@@ -409,8 +409,41 @@ Para recuperar tus archivos:
 \section{Carpetas en red}\label{sec:red}
 
 \menu{Carpetas en red}, en la Bienvenida (\emph{Tu equipo}) y en el menú
-de aplicaciones, abre las carpetas que comparten otros equipos de tu casa
-u oficina: un Windows, un Mac, otro Linux o un disco de red.
+de aplicaciones, comparte tus carpetas con los otros equipos de tu casa u
+oficina, y abre las que comparten ellos: un Windows, un Mac, otro Linux,
+un celular Android o un disco de red.
+
+\subsection*{Compartir mis carpetas}
+
+\captura{red-compartir}{Carpetas en red: tus carpetas compartidas}
+
+\begin{enumerate}
+  \item Enciende \menu{Compartir carpetas en esta red local}. La primera
+  vez instala lo necesario (hace falta internet o el USB de la Completa) y
+  pide una \textbf{contraseña de red}: la que escribirán los otros equipos
+  para entrar, junto con tu usuario (al menos 8 caracteres). Puede ser la
+  misma con la que entras a Lázaro.
+  \item Pulsa \menu{Añadir carpeta}, elige una carpeta de tu carpeta
+  personal y el nombre que verán los otros equipos. Elige \menu{Solo ver}
+  o \menu{Ver y cambiar}.
+  \item En el otro equipo, escribe la dirección que muestra la ventana:
+  en Windows, en la barra del Explorador
+  (\texttt{\textbackslash\textbackslash 192.168.1.30}); en un Mac, Linux o
+  Android, \texttt{smb://192.168.1.30/}. Windows también ve el equipo en
+  \menu{Red}. Te pedirá tu usuario y la contraseña de red.
+\end{enumerate}
+
+Con \menu{Permitir entrar sin contraseña}, cualquiera conectado a tu red
+puede ver esa carpeta, sin cambiar nada (Windows~11 puede no aceptarlo: ahí
+usa la contraseña de red). \menu{Quitar} deja de compartir una carpeta sin
+tocar sus archivos.
+
+Solo se comparte con la red de tu casa, nunca con internet, y nunca la
+carpeta personal entera. En redes públicas (un café, un aeropuerto),
+apaga el interruptor: tus carpetas siguen en la lista para la próxima
+vez.
+
+\subsection*{Conectar a otro equipo}
 
 Al abrirse busca los equipos de la red que comparten carpetas y los
 muestra en una lista (pulsa \menu{Actualizar} para buscar de nuevo).

@@ -281,7 +281,7 @@ msgid ""
 "¿Instalarlo ahora? (necesita internet)"
 msgstr ""
 
-#: live/usr/sbin/lazaro-bienvenida
+#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-red
 msgid "Copiar"
 msgstr ""
 
@@ -1415,7 +1415,7 @@ msgstr ""
 msgid "La dirección no es válida."
 msgstr ""
 
-#: live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto
+#: live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto live/usr/sbin/lazaro-red
 msgid "Aceptar"
 msgstr ""
 
@@ -1427,7 +1427,7 @@ msgstr ""
 msgid "No se pudo enviar la página de prueba."
 msgstr ""
 
-#: live/usr/sbin/lazaro-impresoras
+#: live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-red
 msgid "Quitar"
 msgstr ""
 
@@ -2357,7 +2357,7 @@ msgstr ""
 msgid "Elige un USB conectado o el archivo .iso de la Completa."
 msgstr ""
 
-#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-respaldos
+#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-red live/usr/sbin/lazaro-respaldos
 msgid "No se pudo terminar: %s"
 msgstr ""
 
@@ -2486,11 +2486,139 @@ msgid "Revisando lo que hace falta…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
+msgid "Escribe un nombre (sin espacios al principio ni al final)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "El nombre solo puede tener letras, números, espacios, puntos, guiones y guiones bajos."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Descargando lo necesario para compartir carpetas…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Preparando Samba…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Encendiendo el servicio…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Listo: tus carpetas se comparten en la red."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Apagando…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Listo: ya no se comparte nada."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Listo: contraseña de red guardada."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
 msgid "%(carpeta)s en %(equipo)s"
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
+msgid "Descargando lo necesario para abrir carpetas de la red…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
 msgid "Listo: ya estaba instalado."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "El nombre puede tener hasta %d letras."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "«%s» es un nombre reservado de Samba: elige otro."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Ya hay una carpeta compartida con el nombre «%s»."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Esa carpeta tiene un nombre que Samba no acepta (%, comillas, barras invertidas o saltos de línea)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Solo se pueden compartir carpetas que estén dentro de tu carpeta personal (y no la carpeta personal entera)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Comparte carpetas desde tu cuenta, no como administrador."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "La configuración de Samba (/etc/samba/smb.conf) fue cambiada a mano: Lázaro no la toca. Si quieres que Lázaro la maneje, cámbiale el nombre."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Samba no aceptó la configuración nueva: no se cambió nada."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Samba no pudo leer la configuración nueva: apaga y vuelve a encender Compartir."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "No se pudo guardar la contraseña de red."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Windows puede no ver este equipo solo en Red: escribe la dirección que muestra la ventana."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Los Mac y los Linux pueden no ver este equipo solos: escribe la dirección que muestra la ventana."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Las carpetas sin contraseña solo pueden ser de lectura."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Compartiendo %s…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "No hay ninguna carpeta compartida con ese nombre."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Esa carpeta la compartió otra persona: solo ella puede dejar de compartirla."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Quien ya estaba dentro de esa carpeta puede seguir hasta que cierre la conexión o reinicies el equipo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Primero enciende Compartir carpetas."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Compartir mis carpetas"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Conectar a otro equipo"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Cambiar contraseña de red…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Añadir carpeta…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
@@ -2506,7 +2634,19 @@ msgid "Instalando desde el USB de la Completa…"
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
-msgid "Descargando lo necesario para abrir carpetas de la red…"
+msgid "No se sabe quién pidió compartir: abre Carpetas en red desde tu sesión."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "La contraseña de red tiene que tener al menos %d letras o números."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Falta la contraseña de red: es la que escribirán los otros equipos para entrar."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Samba no se detuvo: Compartir sigue encendido hasta reiniciar el equipo."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red live/usr/share/lazaro/bienvenida/funciones/38-red.conf
@@ -2514,7 +2654,15 @@ msgid "Carpetas en red"
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
-msgid "Abre las carpetas que comparten otros equipos de tu casa u oficina (Windows, Mac, Linux o un disco de red)."
+msgid "Comparte tus carpetas con otros equipos de tu casa u oficina, o abre las que otros comparten contigo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Desde Windows:"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Desde Mac, Linux o Android:"
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
@@ -2523,6 +2671,30 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-red
 msgid "Si el otro equipo no aparece en la lista, escribe la dirección que muestra: en Windows, la IP está en Configuración, Red e Internet, Propiedades."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Cambiar contraseña de red"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "La carpeta y sus archivos no se tocan: solo deja de verse desde la red."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Dejar de compartir"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Solo ver (nadie puede cambiar ni borrar nada)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Ver y cambiar (pueden agregar, cambiar y borrar archivos)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Cualquiera conectado a tu red podrá ver esta carpeta, sin cambiar nada. Desde Windows 11 puede no funcionar: ahí usa la contraseña de red."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
@@ -2550,6 +2722,26 @@ msgid "No se pudo instalar lo necesario. Conecta el equipo a internet o el USB d
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
+msgid "Samba no arrancó. Los detalles están en %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "No se pudo sacar %s del arranque: Compartir sigue encendido."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Esa carpeta ya está compartida como «%s»."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Compartir carpetas en esta red local"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Tus carpetas compartidas"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
 msgid "Equipos que comparten carpetas"
 msgstr ""
 
@@ -2559,6 +2751,58 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-red
 msgid "La primera vez se instala lo necesario para abrir carpetas de la red (hace falta internet o el USB de la Completa, y tu contraseña)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Apagado: nadie puede entrar a tus carpetas desde la red."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Este equipo tiene un cortafuegos encendido: si los otros equipos no entran, permite el puerto 445 en la red de la casa."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Usuario: %(usuario)s, con tu contraseña de red. En Windows también sirve \\\\%(nombre)s.local. En redes públicas (café, aeropuerto) apaga Compartir."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Sin contraseña (solo ver)"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Copiado: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Contraseña de red"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red live/usr/sbin/lazaro-usuarios
+msgid "Repítela"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "¿Dejar de compartir «%s»?"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Añadir carpeta"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Carpeta (dentro de tu carpeta personal):"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Elige la carpeta"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Nombre que verán los otros equipos:"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Permitir entrar sin contraseña"
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
@@ -2585,12 +2829,44 @@ msgstr ""
 msgid "Esa carpeta ya está en la barra lateral del explorador de archivos."
 msgstr ""
 
-#: live/usr/sbin/lazaro-red
-msgid "Espera a que termine la instalación."
+#: live/usr/sbin/lazaro-red live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb
+msgid "Espera a que termine."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
 msgid "Otro programa está instalando paquetes desde hace mucho: inténtalo más tarde."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Esa carpeta no existe o es un enlace a otro lugar: elige la carpeta de verdad."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "No se pudo poner %s al arrancar el equipo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "La primera vez instala Samba (hace falta internet o el USB de la Completa)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Ver y cambiar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Solo ver"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "No encontrada: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Todavía no compartes ninguna carpeta. Pulsa Añadir carpeta."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Es la que escribirán los otros equipos para entrar a tus carpetas, junto con tu usuario «%s». Puede ser la misma con la que entras a este equipo."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
@@ -2610,11 +2886,31 @@ msgid "Guardada: «%s» aparece en la barra lateral del explorador de archivos."
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
-msgid "Otra ventana de Carpetas en red está trabajando: espera a que termine."
+msgid "Listo, con un detalle:"
 msgstr ""
 
 #: live/usr/sbin/lazaro-red
 msgid "Los detalles están en %s."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Otra ventana de Carpetas en red está trabajando: espera a que termine."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red live/usr/sbin/lazaro-usuarios
+msgid "Las dos contraseñas no son iguales."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Escribe la contraseña sin saltos de línea."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Contraseña de red guardada."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Compartir"
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
@@ -2879,10 +3175,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb
 msgid "Espera a que termine (o pulsa Cancelar)."
-msgstr ""
-
-#: live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb
-msgid "Espera a que termine."
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
@@ -3314,10 +3606,6 @@ msgid "Escribe la contraseña."
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
-msgid "Las dos contraseñas no son iguales."
-msgstr ""
-
-#: live/usr/sbin/lazaro-usuarios
 msgid "La contraseña no puede tener saltos de línea."
 msgstr ""
 
@@ -3415,10 +3703,6 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
 msgid "Nadie (pedir la contraseña)"
-msgstr ""
-
-#: live/usr/sbin/lazaro-usuarios
-msgid "Repítela"
 msgstr ""
 
 #: live/usr/sbin/lazaro-usuarios
@@ -3726,7 +4010,7 @@ msgid "Mira qué controlador usa tu tarjeta NVIDIA, instala el oficial desde el 
 msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/38-red.conf
-msgid "Abre las carpetas que comparten otros equipos de tu casa u oficina (Windows, Mac, Linux o un disco de red), y guárdalas en la barra lateral del explorador de archivos."
+msgid "Comparte tus carpetas con los otros equipos de tu casa u oficina (Windows, Mac, Linux, Android), o abre las que ellos comparten."
 msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/40-diagnostico.conf

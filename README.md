@@ -1145,9 +1145,39 @@ Con la terminal: `lazaro-respaldos --destinos` muestra los discos,
 
 ### Carpetas en red
 
-Para abrir las carpetas que comparten otros equipos de la casa u oficina:
-un Windows, un Mac, otro Linux o un disco de red (NAS). **Carpetas en
-red** está en la Bienvenida (*Tu equipo*) y en el menú de aplicaciones:
+Para compartir tus carpetas con los otros equipos de la casa u oficina, y
+para abrir las que comparten ellos: un Windows, un Mac, otro Linux, un
+celular Android o un disco de red (NAS). **Carpetas en red** está en la
+Bienvenida (*Tu equipo*) y en el menú de aplicaciones. Tiene dos
+pestañas.
+
+**Compartir mis carpetas:**
+
+<img src="docs/imagenes/red-compartir.png" alt="Pestaña Compartir mis carpetas: el interruptor encendido, la dirección para Windows y para Mac, Linux o Android con botones Copiar, y las carpetas Fotos (solo ver) y Música (sin contraseña) con su botón Quitar" width="480">
+
+- **El interruptor** enciende Samba (el programa que comparte carpetas como
+  lo hace Windows). La primera vez lo instala, desde el USB de la Completa si
+  está conectado o desde internet, y pide una **contraseña de red**: la
+  que escribirán los otros equipos junto con tu usuario (al menos 8
+  caracteres).
+- **La dirección** para escribir en el otro equipo: `\\192.168.1.30` en
+  Windows, `smb://192.168.1.30/` en Mac, Linux o Android, con botones
+  para copiarla. Windows además ve el equipo solo en *Red* (wsdd), y los
+  Mac en el *Finder* (avahi).
+- **Añadir carpeta:** cualquier carpeta dentro de tu carpeta personal (no
+  la carpeta personal entera), con un nombre, **Solo ver** o **Ver y
+  cambiar**. Con **Permitir entrar sin contraseña** la carpeta es siempre
+  de solo ver (Windows 11 puede no aceptarlo: ahí, con la contraseña de
+  red). **Quitar** la deja de compartir sin tocar sus archivos.
+- **Seguro por defecto:** solo atiende a la red de la casa (nunca a quien
+  venga de internet), sin el protocolo viejo SMB1, cada persona solo
+  entra a sus carpetas, y nunca comparte la carpeta personal entera. En
+  redes públicas (café, aeropuerto), apaga el interruptor. Apagar no
+  borra la lista: al encender, vuelven las mismas carpetas.
+- Si alguien ya había cambiado a mano `/etc/samba/smb.conf`, Lázaro no
+  lo toca y lo dice.
+
+**Conectar a otro equipo:**
 
 <img src="docs/imagenes/red.png" alt="Ventana Carpetas en red: la lista de equipos encontrados (PC-SALA con Windows, MacBook de Ana y Disco de la casa), cada uno con su botón Abrir, y abajo el cuadro para escribir la dirección de la carpeta" width="480">
 
@@ -1169,10 +1199,9 @@ red** está en la Bienvenida (*Tu equipo*) y en el menú de aplicaciones:
   está conectado o desde internet, con tu contraseña. Si el explorador ya
   estaba abierto y no la abre, cierra la sesión y vuelve a entrar una vez.
 
-Esta primera parte solo **abre** carpetas de otros equipos; compartir las
-carpetas de Lázaro con los demás llega en la siguiente. Lo que instala
-queda en `/var/log/lazaro-red.log` (lo junta el Diagnóstico). Con la
-terminal: `lazaro-red --equipos` lista los equipos encontrados y
+Lo que hace queda en `/var/log/lazaro-red.log` (lo junta el Diagnóstico,
+sin contraseñas). Con la terminal: `lazaro-red --estado` dice qué se
+comparte, `lazaro-red --equipos` lista los equipos encontrados y
 `lazaro-red --abrir 192.168.1.20` abre sus carpetas (si ya se instaló lo
 necesario desde la ventana; si no, dice qué falta).
 

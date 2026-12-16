@@ -3217,9 +3217,6 @@ msgstr "Baixando o necessário para abrir pastas da rede…"
 msgid "Carpetas en red"
 msgstr "Pastas na rede"
 
-msgid "Abre las carpetas que comparten otros equipos de tu casa u oficina (Windows, Mac, Linux o un disco de red)."
-msgstr "Abra as pastas compartilhadas por outros computadores da sua casa ou escritório (Windows, Mac, Linux ou um disco de rede)."
-
 msgid "Por ejemplo: \\\\192.168.1.20\\Fotos o 192.168.1.20"
 msgstr "Por exemplo: \\\\192.168.1.20\\Fotos ou 192.168.1.20"
 
@@ -3271,9 +3268,6 @@ msgstr "Não foi encontrado um gerenciador de arquivos para abri-la."
 msgid "Esa carpeta ya está en la barra lateral del explorador de archivos."
 msgstr "Essa pasta já está na barra lateral do gerenciador de arquivos."
 
-msgid "Espera a que termine la instalación."
-msgstr "Espere a instalação terminar."
-
 msgid "Otro programa está instalando paquetes desde hace mucho: inténtalo más tarde."
 msgstr "Outro programa está instalando pacotes há muito tempo: tente mais tarde."
 
@@ -3295,5 +3289,224 @@ msgstr "Outra janela de Pastas na rede está trabalhando: espere terminar."
 msgid "Los detalles están en %s."
 msgstr "Os detalhes estão em %s."
 
-msgid "Abre las carpetas que comparten otros equipos de tu casa u oficina (Windows, Mac, Linux o un disco de red), y guárdalas en la barra lateral del explorador de archivos."
-msgstr "Abra as pastas compartilhadas por outros computadores da sua casa ou escritório (Windows, Mac, Linux ou um disco de rede) e salve-as na barra lateral do gerenciador de arquivos."
+msgid "Escribe un nombre (sin espacios al principio ni al final)."
+msgstr "Digite um nome (sem espaços no início ou no fim)."
+
+msgid "El nombre solo puede tener letras, números, espacios, puntos, guiones y guiones bajos."
+msgstr "O nome só pode ter letras, números, espaços, pontos, hifens e sublinhados."
+
+msgid "Descargando lo necesario para compartir carpetas…"
+msgstr "Baixando o necessário para compartilhar pastas…"
+
+msgid "Preparando Samba…"
+msgstr "Preparando o Samba…"
+
+msgid "Encendiendo el servicio…"
+msgstr "Ligando o serviço…"
+
+msgid "Listo: tus carpetas se comparten en la red."
+msgstr "Pronto: suas pastas estão compartilhadas na rede."
+
+msgid "Apagando…"
+msgstr "Desligando…"
+
+msgid "Listo: ya no se comparte nada."
+msgstr "Pronto: nada mais é compartilhado."
+
+msgid "Listo: contraseña de red guardada."
+msgstr "Pronto: senha de rede salva."
+
+msgid "El nombre puede tener hasta %d letras."
+msgstr "O nome pode ter até %d letras."
+
+msgid "«%s» es un nombre reservado de Samba: elige otro."
+msgstr "«%s» é um nome reservado do Samba: escolha outro."
+
+msgid "Ya hay una carpeta compartida con el nombre «%s»."
+msgstr "Já existe uma pasta compartilhada com o nome «%s»."
+
+msgid "Esa carpeta tiene un nombre que Samba no acepta (%, comillas, barras invertidas o saltos de línea)."
+msgstr "Essa pasta tem um nome que o Samba não aceita (%, aspas, barras invertidas ou quebras de linha)."
+
+msgid "Solo se pueden compartir carpetas que estén dentro de tu carpeta personal (y no la carpeta personal entera)."
+msgstr "Só é possível compartilhar pastas dentro da sua pasta pessoal (e não a pasta pessoal inteira)."
+
+msgid "Comparte carpetas desde tu cuenta, no como administrador."
+msgstr "Compartilhe pastas a partir da sua conta, não como administrador."
+
+msgid "La configuración de Samba (/etc/samba/smb.conf) fue cambiada a mano: Lázaro no la toca. Si quieres que Lázaro la maneje, cámbiale el nombre."
+msgstr "A configuração do Samba (/etc/samba/smb.conf) foi alterada à mão: o Lázaro não mexe nela. Se quiser que o Lázaro a gerencie, mude o nome dela."
+
+msgid "Samba no aceptó la configuración nueva: no se cambió nada."
+msgstr "O Samba não aceitou a nova configuração: nada foi alterado."
+
+msgid "No se pudo guardar la contraseña de red."
+msgstr "Não foi possível salvar a senha de rede."
+
+msgid "Las carpetas sin contraseña solo pueden ser de lectura."
+msgstr "Pastas sem senha só podem ser somente leitura."
+
+msgid "Compartiendo %s…"
+msgstr "Compartilhando %s…"
+
+msgid "No hay ninguna carpeta compartida con ese nombre."
+msgstr "Não há nenhuma pasta compartilhada com esse nome."
+
+msgid "Esa carpeta la compartió otra persona: solo ella puede dejar de compartirla."
+msgstr "Essa pasta foi compartilhada por outra pessoa: só ela pode deixar de compartilhá-la."
+
+msgid "Primero enciende Compartir carpetas."
+msgstr "Primeiro ligue Compartilhar pastas."
+
+msgid "Compartir mis carpetas"
+msgstr "Compartilhar minhas pastas"
+
+msgid "Conectar a otro equipo"
+msgstr "Conectar a outro computador"
+
+msgid "Cambiar contraseña de red…"
+msgstr "Mudar senha de rede…"
+
+msgid "Añadir carpeta…"
+msgstr "Adicionar pasta…"
+
+msgid "No se sabe quién pidió compartir: abre Carpetas en red desde tu sesión."
+msgstr "Não se sabe quem pediu para compartilhar: abra Pastas na rede a partir da sua sessão."
+
+msgid "La contraseña de red tiene que tener al menos %d letras o números."
+msgstr "A senha de rede precisa ter pelo menos %d letras ou números."
+
+msgid "Falta la contraseña de red: es la que escribirán los otros equipos para entrar."
+msgstr "Falta a senha de rede: é a que os outros computadores vão digitar para entrar."
+
+msgid "Samba no arrancó. Los detalles están en %s."
+msgstr "O Samba não iniciou. Os detalhes estão em %s."
+
+msgid "Comparte tus carpetas con otros equipos de tu casa u oficina, o abre las que otros comparten contigo."
+msgstr "Compartilhe suas pastas com outros computadores da sua casa ou escritório, ou abra as que eles compartilham com você."
+
+msgid "Desde Windows:"
+msgstr "No Windows:"
+
+msgid "Desde Mac, Linux o Android:"
+msgstr "No Mac, Linux ou Android:"
+
+msgid "Cambiar contraseña de red"
+msgstr "Mudar senha de rede"
+
+msgid "La carpeta y sus archivos no se tocan: solo deja de verse desde la red."
+msgstr "A pasta e seus arquivos não são alterados: ela só deixa de ser vista pela rede."
+
+msgid "Dejar de compartir"
+msgstr "Deixar de compartilhar"
+
+msgid "Solo ver (nadie puede cambiar ni borrar nada)"
+msgstr "Só ver (ninguém pode alterar nem apagar nada)"
+
+msgid "Ver y cambiar (pueden agregar, cambiar y borrar archivos)"
+msgstr "Ver e alterar (podem adicionar, alterar e apagar arquivos)"
+
+msgid "Cualquiera conectado a tu red podrá ver esta carpeta, sin cambiar nada. Desde Windows 11 puede no funcionar: ahí usa la contraseña de red."
+msgstr "Qualquer pessoa conectada à sua rede poderá ver esta pasta, sem alterar nada. No Windows 11 pode não funcionar: lá use a senha de rede."
+
+msgid "Esa carpeta ya está compartida como «%s»."
+msgstr "Essa pasta já está compartilhada como «%s»."
+
+msgid "Compartir carpetas en esta red local"
+msgstr "Compartilhar pastas nesta rede local"
+
+msgid "Tus carpetas compartidas"
+msgstr "Suas pastas compartilhadas"
+
+msgid "Apagado: nadie puede entrar a tus carpetas desde la red."
+msgstr "Desligado: ninguém pode entrar nas suas pastas pela rede."
+
+msgid "Este equipo tiene un cortafuegos encendido: si los otros equipos no entran, permite el puerto 445 en la red de la casa."
+msgstr "Este computador tem um firewall ligado: se os outros computadores não conseguirem entrar, libere a porta 445 na rede de casa."
+
+msgid "Usuario: %(usuario)s, con tu contraseña de red. En Windows también sirve \\\\%(nombre)s.local. En redes públicas (café, aeropuerto) apaga Compartir."
+msgstr "Usuário: %(usuario)s, com sua senha de rede. No Windows também funciona \\\\%(nombre)s.local. Em redes públicas (café, aeroporto) desligue Compartilhar."
+
+msgid "Sin contraseña (solo ver)"
+msgstr "Sem senha (só ver)"
+
+msgid "Copiado: %s"
+msgstr "Copiado: %s"
+
+msgid "Contraseña de red"
+msgstr "Senha de rede"
+
+msgid "¿Dejar de compartir «%s»?"
+msgstr "Deixar de compartilhar «%s»?"
+
+msgid "Añadir carpeta"
+msgstr "Adicionar pasta"
+
+msgid "Carpeta (dentro de tu carpeta personal):"
+msgstr "Pasta (dentro da sua pasta pessoal):"
+
+msgid "Elige la carpeta"
+msgstr "Escolha a pasta"
+
+msgid "Nombre que verán los otros equipos:"
+msgstr "Nome que os outros computadores vão ver:"
+
+msgid "Permitir entrar sin contraseña"
+msgstr "Permitir entrar sem senha"
+
+msgid "Esa carpeta no existe o es un enlace a otro lugar: elige la carpeta de verdad."
+msgstr "Essa pasta não existe ou é um link para outro lugar: escolha a pasta de verdade."
+
+msgid "La primera vez instala Samba (hace falta internet o el USB de la Completa)."
+msgstr "Na primeira vez instala o Samba (é preciso internet ou o USB da Completa)."
+
+msgid "Ver y cambiar"
+msgstr "Ver e alterar"
+
+msgid "Solo ver"
+msgstr "Só ver"
+
+msgid "No encontrada: %s"
+msgstr "Não encontrada: %s"
+
+msgid "Todavía no compartes ninguna carpeta. Pulsa Añadir carpeta."
+msgstr "Você ainda não compartilha nenhuma pasta. Clique em Adicionar pasta."
+
+msgid "Es la que escribirán los otros equipos para entrar a tus carpetas, junto con tu usuario «%s». Puede ser la misma con la que entras a este equipo."
+msgstr "É a que os outros computadores vão digitar para entrar nas suas pastas, junto com seu usuário «%s». Pode ser a mesma com que você entra neste computador."
+
+msgid "Escribe la contraseña sin saltos de línea."
+msgstr "Digite a senha sem quebras de linha."
+
+msgid "Contraseña de red guardada."
+msgstr "Senha de rede salva."
+
+msgid "Compartir"
+msgstr "Compartilhar"
+
+msgid "Comparte tus carpetas con los otros equipos de tu casa u oficina (Windows, Mac, Linux, Android), o abre las que ellos comparten."
+msgstr "Compartilhe suas pastas com os outros computadores da sua casa ou escritório (Windows, Mac, Linux, Android), ou abra as que eles compartilham."
+
+msgid "Samba no pudo leer la configuración nueva: apaga y vuelve a encender Compartir."
+msgstr "O Samba não conseguiu ler a nova configuração: desligue e ligue o Compartilhar de novo."
+
+msgid "Windows puede no ver este equipo solo en Red: escribe la dirección que muestra la ventana."
+msgstr "O Windows pode não ver este computador sozinho em Rede: digite o endereço que a janela mostra."
+
+msgid "Los Mac y los Linux pueden no ver este equipo solos: escribe la dirección que muestra la ventana."
+msgstr "Macs e computadores Linux podem não ver este computador sozinhos: digite o endereço que a janela mostra."
+
+msgid "Quien ya estaba dentro de esa carpeta puede seguir hasta que cierre la conexión o reinicies el equipo."
+msgstr "Quem já estava dentro dessa pasta pode continuar até fechar a conexão ou você reiniciar o computador."
+
+msgid "Samba no se detuvo: Compartir sigue encendido hasta reiniciar el equipo."
+msgstr "O Samba não parou: o Compartilhar continua ligado até reiniciar o computador."
+
+msgid "No se pudo sacar %s del arranque: Compartir sigue encendido."
+msgstr "Não foi possível tirar %s da inicialização: o Compartilhar continua ligado."
+
+msgid "No se pudo poner %s al arrancar el equipo."
+msgstr "Não foi possível colocar %s para iniciar com o computador."
+
+msgid "Listo, con un detalle:"
+msgstr "Pronto, com um detalhe:"

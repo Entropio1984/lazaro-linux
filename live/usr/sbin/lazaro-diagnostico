@@ -361,8 +361,18 @@ _ 'Reuniendo información... (suele tardar menos de un minuto)'; echo
 	corre nmcli -f TYPE,DEVICE,STATE connection show
 	corre ip addr
 	corre rfkill list
-	# Carpetas en red: qué equipos encontró y qué se instaló.
+	# Carpetas en red: qué se instaló, qué se comparte (sin contraseñas:
+	# esas las guarda Samba aparte) y la configuración que ve Samba.
 	archivo /var/log/lazaro-red.log 20
+	for r in /usr/local/sbin/lazaro-red /usr/sbin/lazaro-red; do
+		if [ -x "$r" ]; then
+			corre "$r" --estado
+			break
+		fi
+	done
+	if command -v testparm >/dev/null 2>&1; then
+		corre testparm -s
+	fi
 
 	seccion "Sonido"
 	archivo /proc/asound/cards
