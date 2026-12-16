@@ -923,7 +923,7 @@ ARRANQUE = DESTINO + "/etc/runlevels/default"
 MARCA = "# Generado por Lázaro (lazaro-red): Carpetas en red."
 INICIO_WSDD = "# lazaro-red: inicio"
 FIN_WSDD = "# lazaro-red: fin"
-REDES_PRIVADAS = "127. 10. 172.16.0.0/12 192.168. 169.254. fe80::/10 fd00::/8"
+REDES_PRIVADAS = "127. ::1 10. 172.16.0.0/12 192.168. 169.254. fe80::/10 fd00::/8"
 RESERVADOS = {"global", "homes", "printers", "print$", "ipc$", "admin$"}
 MAX_NOMBRE = 32
 MIN_CLAVE = 8
@@ -969,6 +969,10 @@ def validar_nombre(nombre, recursos=()):
         return _("El nombre puede tener hasta %d letras.") % MAX_NOMBRE
     if not all(c.isalnum() or c in " ._-" for c in nombre) or nombre.strip(".") == "":
         return _("El nombre solo puede tener letras, números, espacios, puntos, guiones y guiones bajos.")
+    if nombre.startswith("-") or nombre.endswith("."):
+        # -fotos parecería una opción (smbcontrol close-share) y Windows no
+        # abre bien los nombres terminados en punto.
+        return _("El nombre no puede empezar con guion ni terminar en punto.")
     if nombre.lower() in RESERVADOS:
         return _("«%s» es un nombre reservado de Samba: elige otro.") % nombre
     if any(r["nombre"].lower() == nombre.lower() for r in recursos):
@@ -979,7 +983,13 @@ def validar_nombre(nombre, recursos=()):
 def validar_ruta(ruta, casa):
     """La carpeta real a compartir: dentro de la casa (no la casa entera),
     sin enlaces en ningún tramo. Problema si no sirve."""
-    if not ruta or _RUTA_PROHIBIDA.search(ruta) or not os.path.isabs(ruta):
+    if not ruta:
+        raise Problema(_("Elige una carpeta."), 2)
+    if ruta != ruta.rstrip():
+        # Samba recorta los espacios del final de «path =»: abriría otra.
+        raise Problema(_("El nombre de esa carpeta termina en espacio: Samba no la encontraría. Cámbiale el "
+                         "nombre y vuelve a intentarlo."), 2)
+    if _RUTA_PROHIBIDA.search(ruta) or not os.path.isabs(ruta):
         raise Problema(_("Esa carpeta tiene un nombre que Samba no acepta (%, comillas, barras invertidas o "
                          "saltos de línea)."), 2)
     real = os.path.realpath(casa)
@@ -1303,6 +1313,8 @@ def raiz_activar(clave):
         anotar_clave(u["usuario"])
     elif not usuario_con_clave(u["usuario"]):
         raise Problema(_("Falta la contraseña de red: es la que escribirán los otros equipos para entrar."), 2)
+    else:
+        anotar_clave(u["usuario"])  # ya la tenía en Samba (puesta a mano)
     netbios = nombre_netbios()
     ajustar_conf_samba()
     paso(80, _("Encendiendo el servicio…"))
@@ -1340,10 +1352,13 @@ def raiz_activar(clave):
 def raiz_desactivar():
     paso(10, _("Apagando…"))
     for s in ("wsdd", "samba"):
+        # Primero se detiene: si Samba no para, sigue en el arranque y la
+        # ventana lo muestra encendido (es la verdad).
+        if servicio_orden("stop", s) != 0 and s == "samba":
+            raise Problema(_("Samba no se detuvo: Compartir sigue encendido. Prueba de nuevo o reinicia el "
+                             "equipo."))
         if correr(["rc-update", "del", s, "default"], 60)[0] != 0 and en_arranque(s):
             raise Problema(_("No se pudo sacar %s del arranque: Compartir sigue encendido.") % s)
-        if servicio_orden("stop", s) != 0 and s == "samba":
-            raise Problema(_("Samba no se detuvo: Compartir sigue encendido hasta reiniciar el equipo."))
     ajustar_conf_wsdd(None)
     try:
         os.unlink(SERVICIO_AVAHI)
@@ -1379,6 +1394,9 @@ def raiz_agregar(argumentos):
         revisar_clave(clave)
         if not shutil.which("smbpasswd"):
             raise Problema(_("Primero enciende Compartir carpetas."), 2)
+        if estado_smb_conf() == "otro" and not smb_conf_original():
+            raise Problema(_("La configuración de Samba (/etc/samba/smb.conf) fue cambiada a mano: Lázaro no la "
+                             "toca. Si quieres que Lázaro la maneje, cámbiale el nombre."), 3)
     ruta = validar_ruta(ruta, u["casa"])
     datos = leer_compartidos()
     error = validar_nombre(nombre, datos["recursos"])
@@ -1388,12 +1406,15 @@ def raiz_agregar(argumentos):
         if r["ruta"] == ruta:
             raise Problema(_("Esa carpeta ya está compartida como «%s».") % r["nombre"], 2)
     paso(30, _("Compartiendo %s…") % nombre)
+    if clave:
+        # La contraseña antes que la carpeta: si no se puede guardar, la
+        # carpeta no se publica.
+        poner_clave(u["usuario"], clave)
+        if u["usuario"] not in datos["con_clave"]:
+            datos["con_clave"].append(u["usuario"])
     datos["recursos"].append({"nombre": nombre, "ruta": ruta, "usuario": u["usuario"], "uid": u["uid"],
                               "permiso": permiso, "invitado": invitado})
     aplicar(datos)
-    if clave:
-        poner_clave(u["usuario"], clave)
-        anotar_clave(u["usuario"])
     registrar("compartida %s (%s, %s%s)" % (nombre, ruta, permiso, ", sin contraseña" if invitado else ""))
     paso(100, _("Listo."))
     return 0
@@ -1842,8 +1863,14 @@ def ventana_principal():
                 fila = Gtk.ListBoxRow()
                 caja = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, margin=8)
                 existe = os.path.isdir(r["ruta"])
+                try:
+                    # Lo mismo que revisa Samba antes de cada conexión.
+                    valida = validar_ruta(r["ruta"], os.environ.get("LAZARO_RED_CASA")
+                                          or os.path.expanduser("~")) == r["ruta"]
+                except (Problema, OSError):
+                    valida = False
                 caja.pack_start(Gtk.Image.new_from_icon_name(
-                    "folder-publicshare" if existe else "dialog-warning", Gtk.IconSize.DND), False, False, 0)
+                    "folder-publicshare" if valida else "dialog-warning", Gtk.IconSize.DND), False, False, 0)
                 tx = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
                 n = Gtk.Label(xalign=0)
                 n.set_markup("<b>%s</b>" % GLib.markup_escape_text(r["nombre"]))
@@ -1857,6 +1884,8 @@ def ventana_principal():
                 detalle = "%s  ·  %s" % (r["ruta"], permiso)
                 if not existe:
                     detalle = _("No encontrada: %s") % r["ruta"]
+                elif not valida:
+                    detalle = _("Cambiada por un enlace: nadie puede entrar. Vuelve a compartirla.")
                 d = etiqueta(detalle, ("dim-label",))
                 d.set_line_wrap(False)
                 d.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
@@ -2253,6 +2282,8 @@ def ventana_principal():
             if paginas.get_visible_child_name() == "conectar" and not estado["buscado"]:
                 estado["buscado"] = True
                 buscar()
+            elif paginas.get_visible_child_name() == "compartir" and not estado["trabajando"] and estado["compartir"]:
+                refrescar()  # la IP puede haber cambiado (se conectó al wifi)
         paginas.connect("notify::visible-child-name", al_cambiar_pagina)
         if os.environ.get("LAZARO_RED_PAGINA") == "conectar":
             paginas.set_visible_child_name("conectar")

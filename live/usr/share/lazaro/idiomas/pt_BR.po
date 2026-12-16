@@ -3496,9 +3496,6 @@ msgstr "Macs e computadores Linux podem não ver este computador sozinhos: digit
 msgid "Quien ya estaba dentro de esa carpeta puede seguir hasta que cierre la conexión o reinicies el equipo."
 msgstr "Quem já estava dentro dessa pasta pode continuar até fechar a conexão ou você reiniciar o computador."
 
-msgid "Samba no se detuvo: Compartir sigue encendido hasta reiniciar el equipo."
-msgstr "O Samba não parou: o Compartilhar continua ligado até reiniciar o computador."
-
 msgid "No se pudo sacar %s del arranque: Compartir sigue encendido."
 msgstr "Não foi possível tirar %s da inicialização: o Compartilhar continua ligado."
 
@@ -3528,3 +3525,18 @@ msgstr "A senha de rede pode ter até 127 letras ou números."
 
 msgid "Escribe la contraseña sin saltos de línea ni tabulaciones."
 msgstr "Digite a senha sem quebras de linha nem tabulações."
+
+msgid "El nombre no puede empezar con guion ni terminar en punto."
+msgstr "O nome não pode começar com hífen nem terminar em ponto."
+
+msgid "Elige una carpeta."
+msgstr "Escolha uma pasta."
+
+msgid "El nombre de esa carpeta termina en espacio: Samba no la encontraría. Cámbiale el nombre y vuelve a intentarlo."
+msgstr "O nome dessa pasta termina com espaço: o Samba não a encontraria. Mude o nome e tente de novo."
+
+msgid "Samba no se detuvo: Compartir sigue encendido. Prueba de nuevo o reinicia el equipo."
+msgstr "O Samba não parou: o Compartilhar continua ligado. Tente de novo ou reinicie o computador."
+
+msgid "Cambiada por un enlace: nadie puede entrar. Vuelve a compartirla."
+msgstr "Trocada por um link: ninguém pode entrar. Compartilhe de novo."

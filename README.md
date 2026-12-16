@@ -1172,7 +1172,9 @@ pestañas.
   la carpeta personal entera), con un nombre, **Solo ver** o **Ver y
   cambiar**. Con **Permitir entrar sin contraseña** la carpeta es siempre
   de solo ver (Windows 11 puede no aceptarlo: ahí, con la contraseña de
-  red). **Quitar** la deja de compartir sin tocar sus archivos.
+  red). **Quitar** la deja de compartir sin tocar sus archivos. Si una
+  carpeta compartida se borra o se cambia por un enlace, la lista la
+  marca con un aviso (y nadie puede entrar a ella).
 - **Seguro por defecto:** solo atiende a la red de la casa (nunca a quien
   venga de internet), sin el protocolo viejo SMB1, cada persona solo
   entra a sus carpetas, y nunca comparte la carpeta personal entera. En
