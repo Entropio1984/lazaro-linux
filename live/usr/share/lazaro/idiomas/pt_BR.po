@@ -3195,3 +3195,105 @@ msgstr "O driver em uso não foi alterado. Os detalhes estão em «Detalhes téc
 
 msgid "El equipo sigue con el controlador libre. Los detalles están en «Detalles técnicos» y en %s."
 msgstr "O computador continua com o driver livre. Os detalhes estão em «Detalhes técnicos» e em %s."
+
+msgid "Revisando lo que hace falta…"
+msgstr "Verificando o que é necessário…"
+
+msgid "%(carpeta)s en %(equipo)s"
+msgstr "%(carpeta)s em %(equipo)s"
+
+msgid "Listo: ya estaba instalado."
+msgstr "Pronto: já estava instalado."
+
+msgid "Guardar en la barra lateral"
+msgstr "Salvar na barra lateral"
+
+msgid "Instalando desde el USB de la Completa…"
+msgstr "Instalando a partir do USB da Completa…"
+
+msgid "Descargando lo necesario para abrir carpetas de la red…"
+msgstr "Baixando o necessário para abrir pastas da rede…"
+
+msgid "Carpetas en red"
+msgstr "Pastas na rede"
+
+msgid "Abre las carpetas que comparten otros equipos de tu casa u oficina (Windows, Mac, Linux o un disco de red)."
+msgstr "Abra as pastas compartilhadas por outros computadores da sua casa ou escritório (Windows, Mac, Linux ou um disco de rede)."
+
+msgid "Por ejemplo: \\\\192.168.1.20\\Fotos o 192.168.1.20"
+msgstr "Por exemplo: \\\\192.168.1.20\\Fotos ou 192.168.1.20"
+
+msgid "Si el otro equipo no aparece en la lista, escribe la dirección que muestra: en Windows, la IP está en Configuración, Red e Internet, Propiedades."
+msgstr "Se o outro computador não aparece na lista, digite o endereço que ele mostra: no Windows, o IP está em Configurações, Rede e Internet, Propriedades."
+
+msgid "Buscando equipos en la red…"
+msgstr "Procurando computadores na rede…"
+
+msgid "Abriendo %s…"
+msgstr "Abrindo %s…"
+
+msgid "Listo: ya se pueden abrir carpetas de la red."
+msgstr "Pronto: já é possível abrir pastas da rede."
+
+msgid "Si el explorador de archivos no la abre, cierra la sesión y vuelve a entrar (solo esta vez)."
+msgstr "Se o gerenciador de arquivos não abrir, saia da sessão e entre de novo (só desta vez)."
+
+msgid "No se pudo abrir el candado %s: %s"
+msgstr "Não foi possível abrir a trava %s: %s"
+
+msgid "No se pudo instalar lo necesario. Conecta el equipo a internet o el USB de la Completa y vuelve a intentarlo."
+msgstr "Não foi possível instalar o necessário. Conecte o computador à internet ou o USB da Completa e tente de novo."
+
+msgid "Equipos que comparten carpetas"
+msgstr "Computadores que compartilham pastas"
+
+msgid "Dirección de la carpeta"
+msgstr "Endereço da pasta"
+
+msgid "La primera vez se instala lo necesario para abrir carpetas de la red (hace falta internet o el USB de la Completa, y tu contraseña)."
+msgstr "Na primeira vez é instalado o necessário para abrir pastas da rede (é preciso internet ou o USB da Completa, e sua senha)."
+
+msgid "Pulsa Abrir para ver sus carpetas. Te pedirá el usuario y la contraseña de ese equipo si hace falta."
+msgstr "Clique em Abrir para ver as pastas. Será pedido o usuário e a senha desse computador se for preciso."
+
+msgid "No apareció ningún equipo. Puede que el otro equipo no se anuncie en la red: escribe su dirección abajo."
+msgstr "Nenhum computador apareceu. Talvez o outro computador não se anuncie na rede: digite o endereço abaixo."
+
+msgid "Esa dirección no sirve."
+msgstr "Esse endereço não serve."
+
+msgid "Escríbela como \\\\192.168.1.20\\Fotos, smb://192.168.1.20/Fotos o solo la IP (192.168.1.20)."
+msgstr "Digite como \\\\192.168.1.20\\Fotos, smb://192.168.1.20/Fotos ou só o IP (192.168.1.20)."
+
+msgid "No se encontró un explorador de archivos para abrirla."
+msgstr "Não foi encontrado um gerenciador de arquivos para abri-la."
+
+msgid "Esa carpeta ya está en la barra lateral del explorador de archivos."
+msgstr "Essa pasta já está na barra lateral do gerenciador de arquivos."
+
+msgid "Espera a que termine la instalación."
+msgstr "Espere a instalação terminar."
+
+msgid "Otro programa está instalando paquetes desde hace mucho: inténtalo más tarde."
+msgstr "Outro programa está instalando pacotes há muito tempo: tente mais tarde."
+
+msgid "¿Instalar lo necesario para abrir carpetas de la red?"
+msgstr "Instalar o necessário para abrir pastas da rede?"
+
+msgid "Se instala una sola vez, desde el USB de la Completa si está conectado o desde internet. Te pedirá tu contraseña."
+msgstr "É instalado uma única vez, a partir do USB da Completa se estiver conectado ou da internet. Será pedida sua senha."
+
+msgid "No se pudo guardar en la barra lateral."
+msgstr "Não foi possível salvar na barra lateral."
+
+msgid "Guardada: «%s» aparece en la barra lateral del explorador de archivos."
+msgstr "Salva: «%s» aparece na barra lateral do gerenciador de arquivos."
+
+msgid "Otra ventana de Carpetas en red está trabajando: espera a que termine."
+msgstr "Outra janela de Pastas na rede está trabalhando: espere terminar."
+
+msgid "Los detalles están en %s."
+msgstr "Os detalhes estão em %s."
+
+msgid "Abre las carpetas que comparten otros equipos de tu casa u oficina (Windows, Mac, Linux o un disco de red), y guárdalas en la barra lateral del explorador de archivos."
+msgstr "Abra as pastas compartilhadas por outros computadores da sua casa ou escritório (Windows, Mac, Linux ou um disco de rede) e salve-as na barra lateral do gerenciador de arquivos."

@@ -35,11 +35,11 @@ msgstr ""
 msgid "Solo actualizar"
 msgstr ""
 
-#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-espejo live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
+#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-afinador live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-diagnostico live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-espejo live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-kernel live/usr/sbin/lazaro-nubes live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-red live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
 msgid "Cerrar"
 msgstr ""
 
-#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
+#: live/usr/sbin/lazaro-actualizador live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-red live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
 msgid "Escribe tu contraseña en la ventana que aparece…"
 msgstr ""
 
@@ -333,7 +333,7 @@ msgstr ""
 msgid "No se pudo abrir: %s"
 msgstr ""
 
-#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
+#: live/usr/sbin/lazaro-bienvenida live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-idioma live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-instalar-texto live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-red live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/sbin/lazaro-usuarios
 msgid "Cancelar"
 msgstr ""
 
@@ -491,7 +491,7 @@ msgstr ""
 msgid "Falta algo para tu hardware:"
 msgstr ""
 
-#: live/usr/sbin/lazaro-controladores live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-nubes live/usr/sbin/lazaro-nvidia-ventana live/usr/share/lazaro/bienvenida/funciones/05-instalar.conf
+#: live/usr/sbin/lazaro-controladores live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-nubes live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-red live/usr/share/lazaro/bienvenida/funciones/05-instalar.conf
 msgid "Instalar"
 msgstr ""
 
@@ -930,7 +930,7 @@ msgstr ""
 msgid "Descargando %s (paso %s de %s). Puede tardar varios minutos…"
 msgstr ""
 
-#: live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-nvidia-ventana
+#: live/usr/sbin/lazaro-flatpak live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-red
 msgid "Listo."
 msgstr ""
 
@@ -1403,7 +1403,7 @@ msgstr ""
 msgid "Puedes cerrar la ventana cuando aparezca el resultado."
 msgstr ""
 
-#: live/usr/sbin/lazaro-impresoras
+#: live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-red
 msgid "Instalando…"
 msgstr ""
 
@@ -2081,7 +2081,7 @@ msgstr ""
 msgid "Elige el archivo .iso de la Completa de 64 bits."
 msgstr ""
 
-#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-usb
+#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-red live/usr/sbin/lazaro-usb
 msgid "No se pudo terminar."
 msgstr ""
 
@@ -2129,7 +2129,7 @@ msgstr ""
 msgid "Volver al controlador libre"
 msgstr ""
 
-#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/share/lazaro/bienvenida/funciones/12-actualizar.conf
+#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-red live/usr/sbin/lazaro-respaldos live/usr/sbin/lazaro-usb live/usr/share/lazaro/bienvenida/funciones/12-actualizar.conf
 msgid "Actualizar"
 msgstr ""
 
@@ -2385,7 +2385,7 @@ msgstr ""
 msgid "Para borrar los archivos, primero vuelve al controlador libre y reinicia."
 msgstr ""
 
-#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-usb
+#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-red live/usr/sbin/lazaro-usb
 msgid "No se hizo nada: no se escribió la contraseña."
 msgstr ""
 
@@ -2445,7 +2445,7 @@ msgstr ""
 msgid "Listo: los juegos y aplicaciones de Flatpak ya usan la tarjeta NVIDIA."
 msgstr ""
 
-#: live/usr/sbin/lazaro-nvidia-ventana
+#: live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-red
 msgid "Esperando a que termine otra instalación…"
 msgstr ""
 
@@ -2479,6 +2479,142 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-nvidia-ventana
 msgid "Borrar"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Revisando lo que hace falta…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "%(carpeta)s en %(equipo)s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Listo: ya estaba instalado."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Guardar en la barra lateral"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red live/usr/sbin/lazaro-bienvenida
+msgid "Abrir"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Instalando desde el USB de la Completa…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Descargando lo necesario para abrir carpetas de la red…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red live/usr/share/lazaro/bienvenida/funciones/38-red.conf
+msgid "Carpetas en red"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Abre las carpetas que comparten otros equipos de tu casa u oficina (Windows, Mac, Linux o un disco de red)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Por ejemplo: \\\\192.168.1.20\\Fotos o 192.168.1.20"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Si el otro equipo no aparece en la lista, escribe la dirección que muestra: en Windows, la IP está en Configuración, Red e Internet, Propiedades."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Buscando equipos en la red…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Abriendo %s…"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Listo: ya se pueden abrir carpetas de la red."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Si el explorador de archivos no la abre, cierra la sesión y vuelve a entrar (solo esta vez)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "No se pudo abrir el candado %s: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "No se pudo instalar lo necesario. Conecta el equipo a internet o el USB de la Completa y vuelve a intentarlo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Equipos que comparten carpetas"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Dirección de la carpeta"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "La primera vez se instala lo necesario para abrir carpetas de la red (hace falta internet o el USB de la Completa, y tu contraseña)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Pulsa Abrir para ver sus carpetas. Te pedirá el usuario y la contraseña de ese equipo si hace falta."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "No apareció ningún equipo. Puede que el otro equipo no se anuncie en la red: escribe su dirección abajo."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Esa dirección no sirve."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Escríbela como \\\\192.168.1.20\\Fotos, smb://192.168.1.20/Fotos o solo la IP (192.168.1.20)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "No se encontró un explorador de archivos para abrirla."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Esa carpeta ya está en la barra lateral del explorador de archivos."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Espera a que termine la instalación."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Otro programa está instalando paquetes desde hace mucho: inténtalo más tarde."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "¿Instalar lo necesario para abrir carpetas de la red?"
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Se instala una sola vez, desde el USB de la Completa si está conectado o desde internet. Te pedirá tu contraseña."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "No se pudo guardar en la barra lateral."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Guardada: «%s» aparece en la barra lateral del explorador de archivos."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Otra ventana de Carpetas en red está trabajando: espera a que termine."
+msgstr ""
+
+#: live/usr/sbin/lazaro-red
+msgid "Los detalles están en %s."
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
@@ -3457,10 +3593,6 @@ msgstr ""
 msgid "Ya puede entrar con el usuario «%s» y su contraseña."
 msgstr ""
 
-#: live/usr/sbin/lazaro-bienvenida
-msgid "Abrir"
-msgstr ""
-
 #: live/usr/share/lazaro/bienvenida/funciones/05-instalar.conf
 msgid "Instalar Lázaro"
 msgstr ""
@@ -3545,7 +3677,7 @@ msgstr ""
 msgid "Ver el hardware"
 msgstr ""
 
-#: live/usr/share/lazaro/bienvenida/funciones/30-hardware.conf live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf live/usr/share/lazaro/bienvenida/funciones/32-usb.conf live/usr/share/lazaro/bienvenida/funciones/33-usuarios.conf live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf live/usr/share/lazaro/bienvenida/funciones/35-respaldos.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf live/usr/share/lazaro/bienvenida/funciones/37-nvidia.conf
+#: live/usr/share/lazaro/bienvenida/funciones/30-hardware.conf live/usr/share/lazaro/bienvenida/funciones/31-espacio.conf live/usr/share/lazaro/bienvenida/funciones/32-afinador.conf live/usr/share/lazaro/bienvenida/funciones/32-usb.conf live/usr/share/lazaro/bienvenida/funciones/33-usuarios.conf live/usr/share/lazaro/bienvenida/funciones/34-kernel.conf live/usr/share/lazaro/bienvenida/funciones/35-respaldos.conf live/usr/share/lazaro/bienvenida/funciones/36-resolucion.conf live/usr/share/lazaro/bienvenida/funciones/37-nvidia.conf live/usr/share/lazaro/bienvenida/funciones/38-red.conf
 msgid "Tu equipo"
 msgstr ""
 
@@ -3591,6 +3723,10 @@ msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/37-nvidia.conf
 msgid "Mira qué controlador usa tu tarjeta NVIDIA, instala el oficial desde el USB de la Completa o vuelve al libre si algo falla."
+msgstr ""
+
+#: live/usr/share/lazaro/bienvenida/funciones/38-red.conf
+msgid "Abre las carpetas que comparten otros equipos de tu casa u oficina (Windows, Mac, Linux o un disco de red), y guárdalas en la barra lateral del explorador de archivos."
 msgstr ""
 
 #: live/usr/share/lazaro/bienvenida/funciones/40-diagnostico.conf

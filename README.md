@@ -706,7 +706,7 @@ Al iniciar sesión (también en la sesión de prueba) se abre la **Bienvenida**,
 todo lo que trae Lázaro: instalar (en la sesión de prueba), actualizar,
 controladores, tienda de aplicaciones, aplicaciones de Flathub, nubes
 (Google Drive, OneDrive y Dropbox), revisión del hardware, Liberar
-espacio, Cuentas de usuario, Memorias USB, Copias de seguridad, Controlador NVIDIA (solo con tarjeta NVIDIA), Afinador, Kernel Lázaro, Diagnóstico y cómo pedir ayuda. Toma los colores,
+espacio, Cuentas de usuario, Memorias USB, Copias de seguridad, Carpetas en red, Controlador NVIDIA (solo con tarjeta NVIDIA), Afinador, Kernel Lázaro, Diagnóstico y cómo pedir ayuda. Toma los colores,
 letras e iconos del escritorio que hayas elegido. Si no quieres verla en
 cada inicio, desmarca la casilla "Mostrar esta ventana al iniciar sesión";
 siempre queda en el menú como **Bienvenida**. La página de **Inicio** deja a mano
@@ -1142,6 +1142,39 @@ hace queda en `~/.cache/lazaro/respaldos.log` (lo junta el Diagnóstico).
 Con la terminal: `lazaro-respaldos --destinos` muestra los discos,
 `lazaro-respaldos --respaldar DISCO Documentos Imágenes` hace la copia y
 `lazaro-respaldos --restaurar COPIA conservar` la trae de vuelta.
+
+### Carpetas en red
+
+Para abrir las carpetas que comparten otros equipos de la casa u oficina:
+un Windows, un Mac, otro Linux o un disco de red (NAS). **Carpetas en
+red** está en la Bienvenida (*Tu equipo*) y en el menú de aplicaciones:
+
+<img src="docs/imagenes/red.png" alt="Ventana Carpetas en red: la lista de equipos encontrados (PC-SALA con Windows, MacBook de Ana y Disco de la casa), cada uno con su botón Abrir, y abajo el cuadro para escribir la dirección de la carpeta" width="480">
+
+- **Equipos que comparten carpetas:** busca en la red los equipos que se
+  anuncian: los Windows (por WS-Discovery, como el explorador de Windows)
+  y los Mac, Linux y discos de red (por mDNS). **Abrir** abre sus carpetas
+  en el explorador de archivos del escritorio; si hace falta, el
+  explorador pide el usuario y la contraseña de ese equipo.
+- **Dirección de la carpeta:** si el equipo no aparece, escribe la
+  dirección como la muestra Windows (`\\192.168.1.20\Fotos`), como
+  `smb://192.168.1.20/Fotos` o solo la IP. Mejor por IP: Alpine no trae
+  lo necesario para nombres como `pc-sala.local`, así que esos no se
+  aceptan.
+- **Guardar en la barra lateral:** deja la carpeta a mano en el
+  explorador de archivos (Thunar, Caja, Nautilus, PCManFM). En Plasma no
+  aparece: en Dolphin se agrega desde su propio panel *Lugares*.
+- **La primera vez** instala lo necesario para abrir carpetas de la red
+  (`gvfs-smb`, o `kio-extras` en Plasma), desde el USB de la Completa si
+  está conectado o desde internet, con tu contraseña. Si el explorador ya
+  estaba abierto y no la abre, cierra la sesión y vuelve a entrar una vez.
+
+Esta primera parte solo **abre** carpetas de otros equipos; compartir las
+carpetas de Lázaro con los demás llega en la siguiente. Lo que instala
+queda en `/var/log/lazaro-red.log` (lo junta el Diagnóstico). Con la
+terminal: `lazaro-red --equipos` lista los equipos encontrados y
+`lazaro-red --abrir 192.168.1.20` abre sus carpetas (si ya se instaló lo
+necesario desde la ventana; si no, dice qué falta).
 
 ### Actualizaciones de las herramientas
 

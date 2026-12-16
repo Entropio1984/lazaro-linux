@@ -185,6 +185,20 @@ capturas() {
 	foto respaldos-restaurar 15 /tmp/lazaro-respaldos-restaurar
 	pkill -u prueba -f /usr/local/sbin/lazaro-respaldos 2>/dev/null || true
 	sleep 2
+	# Carpetas en red: la máquina virtual no tiene otros equipos en la red;
+	# la ventana muestra una lista de ejemplo (LAZARO_RED_EQUIPOS).
+	printf 'wsd\tPC-SALA\t192.168.1.20\t445\nmdns\tMacBook de Ana\t192.168.1.31\t445\nmdns\tDisco de la casa (NAS)\t192.168.1.40\t445\n' \
+		> /tmp/lazaro-red-equipos.tsv
+	chmod 644 /tmp/lazaro-red-equipos.tsv
+	cat > /tmp/lazaro-red-captura <<-'RED'
+		#!/bin/sh
+		export LAZARO_RED_EQUIPOS=/tmp/lazaro-red-equipos.tsv
+		exec /usr/local/sbin/lazaro-red
+	RED
+	chmod 755 /tmp/lazaro-red-captura
+	foto red 15 /tmp/lazaro-red-captura
+	pkill -u prueba -f /usr/local/sbin/lazaro-red 2>/dev/null || true
+	sleep 2
 	# Controlador NVIDIA: la máquina virtual no tiene una NVIDIA; la
 	# ventana muestra un estado de ejemplo (LAZARO_NVIDIA_ESTADO): una RTX
 	# 3060 con el controlador libre y el USB de la Completa conectado, y

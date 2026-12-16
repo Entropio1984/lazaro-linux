@@ -1,0 +1,1241 @@
+#!/usr/bin/python3
+# lazaro-red: Carpetas en red. Abre las carpetas que comparten otros
+# equipos de la casa u oficina (Windows, Mac, Linux, un disco de red) en
+# el explorador de archivos, sin escribir comandos.
+#
+# Lo que hace (primera parte, "Conectar a otro equipo"):
+#   - busca los equipos que comparten carpetas en la red local: los Mac,
+#     los Linux y los discos de red se anuncian por mDNS (_smb._tcp); los
+#     Windows, por WS-Discovery (lo mismo que usa la "Red" de Windows).
+#     Sin avahi: las consultas las hace este programa;
+#   - deja escribir la dirección como la da el otro equipo
+#     (\\192.168.1.20\Fotos, smb://..., o solo la IP);
+#   - la abre en el explorador de archivos del escritorio; la primera vez
+#     instala lo que hace falta para smb:// (gvfs-smb; en Plasma ya viene
+#     con kio-extras), desde el USB de la Completa si está conectado;
+#   - la guarda en la barra lateral del explorador (marcadores de GTK, que
+#     leen Thunar, Caja, Nautilus, PCManFM y PCManFM-Qt).
+# Lázaro no resuelve nombres .local (Alpine no tiene nss-mdns): siempre se
+# abre por IP.
+#
+# Uso:
+#   lazaro-red                         abre la ventana
+#   lazaro-red --comprobar             dice si puede abrir (sin ventana)
+#   lazaro-red --estado                CLAVE=valor (soporte, escritorio...)
+#   lazaro-red --equipos               equipos de la red: origen, nombre, ip, puerto (TSV)
+#   lazaro-red --normalizar TEXTO      la dirección smb:// de TEXTO
+#   lazaro-red --abrir DIRECCION       la abre en el explorador de archivos
+#   lazaro-red --raiz [--idioma L] cliente gvfs-smb|kio-extras
+#                                      instala el soporte smb:// (con pkexec)
+#
+# Salida: 0 bien, 1 error, 2 uso incorrecto, 75 otra ventana trabajando.
+#
+# Para las pruebas: LAZARO_RED_LOG (en vez de /var/log/lazaro-red.log),
+# LAZARO_RED_PATH (dónde busca apk la parte de administrador; permite
+# probarla sin ser root), LAZARO_RED_CANDADO y LAZARO_RED_CANDADO_APK (en
+# vez de /run/lazaro-red.lock y /run/lazaro-apk.lock), LAZARO_RED_ORDEN
+# (orden que reemplaza a "pkexec lazaro-red --raiz"), LAZARO_RED_EQUIPOS
+# (archivo TSV con los equipos, en vez de buscar en la red),
+# LAZARO_RED_SIN_RED=1 (no busca), LAZARO_DESTINO (raíz del sistema para
+# ver qué está instalado), LAZARO_MEDIA, LAZARO_APK_KEYS y LAZARO_APK_ARCH
+# (el USB de la Completa, como en lazaro-impresoras).
+
+import fcntl
+import ipaddress
+import os
+import re
+import shlex
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tarfile
+import tempfile
+import threading
+import time
+import urllib.parse
+import urllib.request
+import uuid
+import xml.etree.ElementTree as ET
+
+# Traducciones (idiomas/*.po junto a lazaro_texto.py). Sin ellas, español.
+sys.path.insert(0, os.environ.get("LAZARO_TEXTO_DIR", "/usr/share/lazaro"))
+try:
+    from lazaro_texto import _
+except ImportError:
+    def _(texto):
+        return texto
+
+ID_APP = "io.github.entropio1984.lazaro.Red"
+DESTINO = os.environ.get("LAZARO_DESTINO") or ""
+LOG = os.environ.get("LAZARO_RED_LOG") or DESTINO + "/var/log/lazaro-red.log"
+CANDADO = os.environ.get("LAZARO_RED_CANDADO") or "/run/lazaro-red.lock"
+CANDADO_APK = os.environ.get("LAZARO_RED_CANDADO_APK") or "/run/lazaro-apk.lock"
+ESPERA_CANDADO = 15 * 60
+OCUPADO = 75
+RUTA_SISTEMA = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+LOGOS = [
+    "/etc/lazaro/bienvenida/logo.png",
+    "/usr/local/share/lazaro/bienvenida/logo.png",
+    "/usr/share/lazaro/bienvenida/logo.png",
+]
+# Lo que se puede instalar desde aquí (nada más).
+PAQUETES_CLIENTE = ("gvfs-smb", "kio-extras")
+# Lo que deja cada uno (para saber si ya está sin preguntarle a apk).
+SOPORTE = {
+    "gvfs-smb": ["/usr/share/gvfs/mounts/smb.mount"],
+    "kio-extras": ["/usr/lib/qt6/plugins/kf6/kio/smb.so", "/usr/lib/qt6/plugins/kf6/kio/kio_smb.so",
+                   "/usr/lib/qt5/plugins/kf5/kio/smb.so"],
+}
+ESPERA_BUSQUEDA = 3.0
+MAX_DATAGRAMA = 65536
+MAX_WSD = 32767           # lo más largo que manda WS-Discovery
+MAX_METADATOS = 65536     # respuesta de un equipo Windows con su nombre
+
+
+class Problema(Exception):
+    def __init__(self, texto, codigo=1):
+        super().__init__(texto)
+        self.codigo = codigo
+
+
+# --- Direcciones -----------------------------------------------------------
+
+_HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}))*\.?")
+_PROHIBIDO = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def normalizar(texto):
+    """La dirección smb:// de lo que escribió la persona, o "" si no sirve.
+    Acepta \\\\equipo\\carpeta, //equipo/carpeta, smb://equipo/carpeta,
+    equipo/carpeta y solo el equipo (nombre o IP)."""
+    t = (texto or "").strip()
+    if not t or _PROHIBIDO.search(t) or len(t) > 1024:
+        return ""
+    if re.match(r"(?i)smb://", t):
+        t = t[6:]
+    elif re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", t):
+        return ""  # http://, ftp://...: no es una carpeta compartida
+    t = t.replace("\\", "/").lstrip("/")
+    host, _sep, ruta = t.partition("/")
+    if not host or "@" in host:
+        return ""
+    if ":" in host:
+        return ""  # sin puertos ni IPv6: Windows y Samba usan el 445
+    try:
+        ipaddress.IPv4Address(host)
+    except ValueError:
+        if not _HOST.fullmatch(host):
+            return ""
+        if host.rstrip(".").lower().endswith(".local"):
+            return ""  # Alpine no resuelve .local (sin nss-mdns): por IP
+    # Lo que ya venía codificado (%20) se decodifica una vez y se vuelve a
+    # codificar igual para todos. Se revisa ya decodificado: %2e%2e es "..".
+    partes = [urllib.parse.unquote(p) for p in ruta.split("/")]
+    partes = [p for p in partes if p not in ("", ".")]
+    if any(p == ".." or "/" in p or "\\" in p or _PROHIBIDO.search(p) for p in partes):
+        return ""
+    partes = [urllib.parse.quote(p, safe="") for p in partes]
+    return "smb://%s/%s" % (host.rstrip(".").lower(),
+                            "/".join(partes) + ("/" if partes and ruta.endswith("/") else ""))
+
+
+def nombre_de_direccion(uri, equipo=""):
+    """Lo que se lee en la barra lateral: «Fotos en PC-SALA» (o en la IP,
+    si no se sabe el nombre del equipo)."""
+    resto = uri[len("smb://"):] if uri.startswith("smb://") else uri
+    host, _sep, ruta = resto.partition("/")
+    equipo = equipo or host
+    partes = [urllib.parse.unquote(p) for p in ruta.split("/") if p]
+    if partes:
+        return _("%(carpeta)s en %(equipo)s") % {"carpeta": partes[-1], "equipo": equipo}
+    return equipo
+
+
+# --- Las direcciones propias (para no mostrarse a sí mismo) -----------------
+
+def direcciones_propias():
+    propias = {"127.0.0.1"}
+    try:
+        interfaces = [n for _i, n in socket.if_nameindex()]
+    except OSError:
+        interfaces = []
+    for nombre in interfaces:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            pedido = struct.pack("256s", nombre.encode()[:15])
+            r = fcntl.ioctl(s.fileno(), 0x8915, pedido)  # SIOCGIFADDR
+            propias.add(socket.inet_ntoa(r[20:24]))
+        except OSError:
+            pass
+        finally:
+            s.close()
+    return propias
+
+
+# --- mDNS: Mac, Linux y discos de red (_smb._tcp) ---------------------------
+# Una consulta "legacy unicast" (desde un puerto cualquiera) a la que cada
+# equipo responde directamente, como en lazaro-impresoras.
+
+SERVICIO_SMB = "_smb._tcp.local"
+
+
+def _nombre_dns(nombre):
+    r = b""
+    for p in nombre.strip(".").split("."):
+        b = p.encode("utf-8")
+        r += bytes([len(b)]) + b
+    return r + b"\0"
+
+
+def _leer_nombre(datos, pos, saltos=0):
+    partes = []
+    while True:
+        if pos >= len(datos) or saltos > 20:
+            raise ValueError("nombre roto")
+        n = datos[pos]
+        if n == 0:
+            return ".".join(partes), pos + 1
+        if n & 0xC0 == 0xC0:
+            destino = struct.unpack("!H", datos[pos:pos + 2])[0] & 0x3FFF
+            resto, _p = _leer_nombre(datos, destino, saltos + 1)
+            if resto:
+                partes.append(resto)
+            return ".".join(partes), pos + 2
+        partes.append(datos[pos + 1:pos + 1 + n].decode("utf-8", "replace"))
+        pos += 1 + n
+
+
+def leer_respuesta_mdns(datos):
+    """Los registros de una respuesta: lista de (nombre, tipo, valor)."""
+    regs = []
+    _id, _fl, qd, an, ns, ar = struct.unpack("!6H", datos[:12])
+    pos = 12
+    for _i in range(qd):
+        _n, pos = _leer_nombre(datos, pos)
+        pos += 4
+    for _i in range(an + ns + ar):
+        nombre, pos = _leer_nombre(datos, pos)
+        tipo, _clase, _ttl, largo = struct.unpack("!HHIH", datos[pos:pos + 10])
+        pos += 10
+        rd = datos[pos:pos + largo]
+        if tipo == 12:      # PTR
+            regs.append((nombre, "PTR", _leer_nombre(datos, pos)[0]))
+        elif tipo == 33:    # SRV
+            puerto = struct.unpack("!H", rd[4:6])[0]
+            regs.append((nombre, "SRV", (_leer_nombre(datos, pos + 6)[0], puerto)))
+        elif tipo == 1 and largo == 4:  # A
+            regs.append((nombre, "A", socket.inet_ntoa(rd)))
+        pos += largo
+    return regs
+
+
+def equipos_de_mdns(regs):
+    """Los equipos (nombre, ip, puerto) de los registros mDNS."""
+    srv, a = {}, {}
+    instancias = []
+    for nombre, tipo, valor in regs:
+        n = nombre.lower().rstrip(".")
+        if tipo == "PTR" and n == SERVICIO_SMB and valor not in instancias:
+            instancias.append(valor)
+        elif tipo == "SRV":
+            srv[n] = valor
+        elif tipo == "A":
+            a.setdefault(n, valor)
+    salida = []
+    for inst in instancias:
+        destino = srv.get(inst.lower().rstrip("."))
+        if not destino:
+            continue
+        ip = a.get(destino[0].lower().rstrip("."))
+        if not ip:
+            continue
+        visible = inst[:-len("." + SERVICIO_SMB)] if inst.lower().endswith("." + SERVICIO_SMB) else inst
+        salida.append({"origen": "mdns", "nombre": visible.replace("\\.", ".") or ip,
+                       "ip": ip, "puerto": destino[1]})
+    return salida
+
+
+def buscar_mdns(espera=ESPERA_BUSQUEDA):
+    consulta = struct.pack("!6H", 0, 0, 1, 0, 0, 0) + _nombre_dns(SERVICIO_SMB) + struct.pack("!HH", 12, 0x8001)
+    regs = []
+    try:
+        so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    except OSError:
+        return []
+    try:
+        so.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
+        so.settimeout(0.3)
+        fin = time.time() + espera
+        siguiente = 0
+        while time.time() < fin:
+            if time.time() >= siguiente:
+                try:
+                    so.sendto(consulta, ("224.0.0.251", 5353))
+                except OSError:
+                    pass
+                siguiente = time.time() + 1.0
+            try:
+                datos, _origen = so.recvfrom(MAX_DATAGRAMA)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            try:
+                regs += leer_respuesta_mdns(datos)
+            except (ValueError, struct.error, IndexError):
+                continue
+    finally:
+        so.close()
+    return equipos_de_mdns(regs)
+
+
+# --- WS-Discovery: equipos Windows ------------------------------------------
+
+NS = {
+    "soap": "http://www.w3.org/2003/05/soap-envelope",
+    "wsa": "http://schemas.xmlsoap.org/ws/2004/08/addressing",
+    "wsd": "http://schemas.xmlsoap.org/ws/2005/04/discovery",
+    "wsx": "http://schemas.xmlsoap.org/ws/2004/09/mex",
+    "wsdp": "http://schemas.xmlsoap.org/ws/2006/02/devprof",
+    "pub": "http://schemas.microsoft.com/windows/pub/2005/07",
+}
+WSD_GRUPO = ("239.255.255.250", 3702)
+WSD_PROBE = NS["wsd"] + "/Probe"
+WSD_PROBE_MATCHES = NS["wsd"] + "/ProbeMatches"
+WSD_GET = "http://schemas.xmlsoap.org/ws/2004/09/transfer/Get"
+
+
+def _sobre(destino, accion, id_mensaje, cuerpo=""):
+    espacios = " ".join('xmlns:%s="%s"' % (k, v) for k, v in NS.items())
+    return ('<?xml version="1.0" encoding="utf-8"?>'
+            '<soap:Envelope %s><soap:Header><wsa:To>%s</wsa:To><wsa:Action>%s</wsa:Action>'
+            '<wsa:MessageID>%s</wsa:MessageID></soap:Header><soap:Body>%s</soap:Body></soap:Envelope>'
+            % (espacios, destino, accion, id_mensaje, cuerpo)).encode("utf-8")
+
+
+def mensaje_probe(id_mensaje):
+    """Busca equipos (wsdp:Device) que además son computadoras."""
+    return _sobre("urn:schemas-xmlsoap-org:ws:2005:04:discovery", WSD_PROBE, id_mensaje,
+                  "<wsd:Probe><wsd:Types>wsdp:Device pub:Computer</wsd:Types></wsd:Probe>")
+
+
+def _xml(datos):
+    """ElementTree de un mensaje (sin entidades externas: ElementTree no las
+    resuelve). Nada si es demasiado largo o no es XML."""
+    if not datos or len(datos) > MAX_METADATOS:
+        return None
+    try:
+        return ET.fromstring(datos)
+    except (ET.ParseError, ValueError):
+        return None
+
+
+def leer_probe_match(datos, id_mensaje, origen):
+    """La dirección (http://IP:puerto/...) para pedirle el nombre a un
+    equipo que respondió a nuestra búsqueda, o "". Solo si responde a esta
+    búsqueda, es una computadora y la dirección es la misma IP de la que
+    vino la respuesta (así nadie puede hacer que pidamos a otro lado)."""
+    if len(datos) > MAX_WSD:
+        return ""
+    raiz = _xml(datos)
+    if raiz is None:
+        return ""
+    if (raiz.findtext("soap:Header/wsa:Action", "", NS) or "").strip() != WSD_PROBE_MATCHES:
+        return ""
+    if (raiz.findtext("soap:Header/wsa:RelatesTo", "", NS) or "").strip() != id_mensaje:
+        return ""
+    for pm in raiz.findall("soap:Body/wsd:ProbeMatches/wsd:ProbeMatch", NS):
+        tipos = (pm.findtext("wsd:Types", "", NS) or "").split()
+        if not any(t.split(":")[-1] == "Computer" for t in tipos):
+            continue
+        for x in (pm.findtext("wsd:XAddrs", "", NS) or "").split():
+            u = urllib.parse.urlsplit(x)
+            try:
+                puerto_ok = u.port is None or 0 < u.port < 65536
+            except ValueError:
+                puerto_ok = False
+            if u.scheme == "http" and u.hostname == origen and puerto_ok:
+                return x
+    return ""
+
+
+def leer_nombre_wsd(datos):
+    """El nombre de la computadora en la respuesta a Get
+    (<pub:Computer>PC-SALA/Workgroup:WORKGROUP</pub:Computer>)."""
+    raiz = _xml(datos)
+    if raiz is None:
+        return ""
+    for c in raiz.iter("{%s}Computer" % NS["pub"]):
+        nombre = (c.text or "").strip().partition("/")[0].strip()
+        if nombre and not _PROHIBIDO.search(nombre):
+            return nombre[:64]
+    return ""
+
+
+class _SinRedirecciones(urllib.request.HTTPRedirectHandler):
+    """La dirección ya se revisó (la misma IP que respondió): no se sigue a
+    ninguna otra."""
+
+    def redirect_request(self, *_a, **_k):
+        return None
+
+
+def pedir_nombre_wsd(xaddr, tiempo=2.0):
+    cuerpo = _sobre(urllib.parse.urlsplit(xaddr).geturl(), WSD_GET, uuid.uuid4().urn)
+    pedido = urllib.request.Request(xaddr, data=cuerpo, method="POST",
+                                    headers={"Content-Type": "application/soap+xml", "User-Agent": "lazaro-red"})
+    # Sin proxy: es la red local.
+    abridor = urllib.request.build_opener(urllib.request.ProxyHandler({}), _SinRedirecciones())
+    try:
+        with abridor.open(pedido, timeout=tiempo) as r:
+            return leer_nombre_wsd(r.read(MAX_METADATOS + 1))
+    except (OSError, ValueError, urllib.error.URLError):
+        return ""
+
+
+def buscar_wsd(espera=ESPERA_BUSQUEDA):
+    id_mensaje = uuid.uuid4().urn
+    probe = mensaje_probe(id_mensaje)
+    encontrados = {}
+    try:
+        so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    except OSError:
+        return []
+    try:
+        so.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 1)
+        so.settimeout(0.3)
+        fin = time.time() + espera
+        envios = 0
+        siguiente = 0
+        while time.time() < fin:
+            if envios < 3 and time.time() >= siguiente:
+                try:
+                    so.sendto(probe, WSD_GRUPO)
+                except OSError:
+                    pass
+                envios += 1
+                siguiente = time.time() + 0.5
+            try:
+                datos, (ip, _p) = so.recvfrom(MAX_DATAGRAMA)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            x = leer_probe_match(datos, id_mensaje, ip)
+            if x and ip not in encontrados:
+                encontrados[ip] = x
+    finally:
+        so.close()
+    salida = []
+    nombres = {}
+
+    def nombre_de(ip, x):
+        nombres[ip] = pedir_nombre_wsd(x)
+    hilos = [threading.Thread(target=nombre_de, args=(ip, x), daemon=True) for ip, x in encontrados.items()]
+    for h in hilos:
+        h.start()
+    limite = time.time() + 2.5
+    for h in hilos:
+        h.join(max(0.0, limite - time.time()))
+    for ip in encontrados:
+        salida.append({"origen": "wsd", "nombre": nombres.get(ip) or ip, "ip": ip, "puerto": 445})
+    return salida
+
+
+# --- Los equipos de la red -------------------------------------------------
+
+def juntar(listas, propias=()):
+    """Una entrada por IP (sin el propio equipo), ordenadas por nombre. Si
+    un equipo responde por las dos vías, se queda con su nombre de verdad."""
+    por_ip = {}
+    for lista in listas:
+        for e in lista:
+            ip = e.get("ip", "")
+            if not ip or ip in propias:
+                continue
+            try:
+                ipaddress.IPv4Address(ip)
+            except ValueError:
+                continue
+            # El nombre lo eligió el otro equipo: sin saltos de línea ni
+            # códigos de la terminal (y sin tabuladores, por --equipos).
+            nombre = " ".join(_PROHIBIDO.sub(" ", str(e.get("nombre") or "")).split())[:64] or ip
+            e = dict(e, nombre=nombre)
+            previo = por_ip.get(ip)
+            if previo is None or previo["nombre"] == ip:
+                por_ip[ip] = e
+    return sorted(por_ip.values(), key=lambda e: (e["nombre"].lower(), e["ip"]))
+
+
+def leer_equipos_tsv(ruta):
+    salida = []
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            for linea in f:
+                c = linea.rstrip("\n").split("\t")
+                if len(c) >= 3 and not linea.startswith("#"):
+                    try:
+                        puerto = int(c[3]) if len(c) > 3 else 445
+                    except ValueError:
+                        puerto = 445
+                    salida.append({"origen": c[0], "nombre": c[1], "ip": c[2], "puerto": puerto})
+    except OSError:
+        pass
+    return salida
+
+
+def equipos(espera=ESPERA_BUSQUEDA):
+    if os.environ.get("LAZARO_RED_EQUIPOS"):
+        return juntar([leer_equipos_tsv(os.environ["LAZARO_RED_EQUIPOS"])])
+    if os.environ.get("LAZARO_RED_SIN_RED") == "1":
+        return []
+    resultados = {}
+
+    def correr(clave, funcion):
+        try:
+            resultados[clave] = funcion(espera)
+        except Exception:  # una búsqueda rota no tira la otra
+            resultados[clave] = []
+    hilos = [threading.Thread(target=correr, args=(k, f), daemon=True)
+             for k, f in (("mdns", buscar_mdns), ("wsd", buscar_wsd))]
+    for h in hilos:
+        h.start()
+    for h in hilos:
+        h.join(espera + 4)
+    return juntar([resultados.get("mdns", []), resultados.get("wsd", [])], direcciones_propias())
+
+
+# --- El escritorio y el explorador de archivos -----------------------------
+
+def escritorio():
+    return (os.environ.get("XDG_CURRENT_DESKTOP") or os.environ.get("DESKTOP_SESSION") or "").upper()
+
+
+def es_plasma():
+    return "KDE" in escritorio() or "PLASMA" in escritorio()
+
+
+def paquete_cliente():
+    return "kio-extras" if es_plasma() else "gvfs-smb"
+
+
+def paquete_en_db(paquete):
+    """Si apk lo tiene instalado (su base de datos se puede leer sin ser
+    administrador)."""
+    try:
+        with open(DESTINO + "/lib/apk/db/installed", encoding="utf-8", errors="replace") as f:
+            return any(linea.rstrip("\n") == "P:" + paquete for linea in f)
+    except OSError:
+        return False
+
+
+def hay_soporte(paquete=None):
+    paquete = paquete or paquete_cliente()
+    return any(os.path.exists(DESTINO + r) for r in SOPORTE[paquete]) or paquete_en_db(paquete)
+
+
+# Explorador de cada escritorio (el primero que esté); si no, cualquiera.
+EXPLORADORES = [
+    ("KDE", "dolphin"), ("PLASMA", "dolphin"), ("MATE", "caja"), ("GNOME", "nautilus"),
+    ("XFCE", "thunar"), ("SWAY", "thunar"), ("LXQT", "pcmanfm-qt"), ("ICEWM", "pcmanfm"),
+]
+OTROS = ["thunar", "caja", "nautilus", "pcmanfm-qt", "pcmanfm", "dolphin"]
+
+
+def orden_abrir(uri):
+    esc = escritorio()
+    candidatos = [p for clave, p in EXPLORADORES if clave in esc] + OTROS
+    for p in candidatos:
+        if shutil.which(p):
+            return [p, uri]
+    for p in (["xdg-open", uri], ["gio", "open", uri]):
+        if shutil.which(p[0]):
+            return p
+    return []
+
+
+def abrir(uri):
+    orden = orden_abrir(uri)
+    if not orden:
+        return False
+    try:
+        subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+        return True
+    except OSError:
+        return False
+
+
+def avisar_gvfsd():
+    """gvfsd vuelve a leer qué sabe abrir (SIGUSR1): así ve gvfs-smb recién
+    instalado sin cerrar la sesión. Solo el de esta persona."""
+    uid = os.getuid()
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            if os.stat("/proc/" + d).st_uid != uid:
+                continue
+            with open("/proc/%s/comm" % d, encoding="utf-8") as f:
+                if f.read().strip() == "gvfsd":
+                    os.kill(int(d), signal.SIGUSR1)
+        except (OSError, ValueError):
+            continue
+
+
+# --- Marcadores de la barra lateral (GTK) -----------------------------------
+
+def archivo_marcadores():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    return os.path.join(base, "gtk-3.0", "bookmarks")
+
+
+def puede_marcar():
+    """Dolphin usa user-places.xbel, no los marcadores de GTK."""
+    return not es_plasma()
+
+
+def agregar_marcador(uri, nombre=""):
+    """Agrega la dirección a la barra lateral. Devuelve "agregado" o "ya"."""
+    if not normalizar(uri) or normalizar(uri) != uri:
+        raise ValueError("dirección no válida")
+    ruta = archivo_marcadores()
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    # Dos ventanas a la vez (dos sesiones de la misma persona) no se pisan:
+    # candado sobre la carpeta, y se lee el archivo ya con el candado.
+    carpeta = os.open(os.path.dirname(ruta), os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(carpeta, fcntl.LOCK_EX)
+        return _agregar_marcador(ruta, uri, nombre)
+    finally:
+        os.close(carpeta)
+
+
+def _agregar_marcador(ruta, uri, nombre):
+    lineas = []
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            lineas = f.read().splitlines()
+    except FileNotFoundError:
+        pass
+    for linea in lineas:
+        if linea.split(" ", 1)[0].rstrip("/") == uri.rstrip("/"):
+            return "ya"
+    nombre = _PROHIBIDO.sub(" ", nombre or "").strip()
+    lineas.append(uri + (" " + nombre if nombre else ""))
+    fd, tmp = tempfile.mkstemp(prefix=".bookmarks.", dir=os.path.dirname(ruta))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write("\n".join(lineas) + "\n")
+        os.replace(tmp, ruta)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    return "agregado"
+
+
+# --- Parte de administrador ------------------------------------------------
+
+def registrar(texto):
+    try:
+        os.makedirs(os.path.dirname(LOG) or ".", exist_ok=True)
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write("%s %s\n" % (time.strftime("%F %T"), texto))
+    except OSError:
+        pass
+
+
+def decir(texto):
+    print(texto, flush=True)
+
+
+def paso(pct, texto):
+    decir("#%% %d %s" % (pct, texto))
+    registrar("# " + texto)
+
+
+def abrir_candado(ruta, espera):
+    """El candado (flock): si otro lo tiene, se espera hasta `espera`
+    segundos y luego se rinde."""
+    try:
+        f = open(ruta, "a")
+    except OSError as e:
+        raise Problema(_("No se pudo abrir el candado %s: %s") % (ruta, e.strerror or e))
+    fin = time.time() + espera
+    avisado = False
+    while True:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return f
+        except BlockingIOError:
+            if time.time() >= fin:
+                f.close()
+                if ruta == CANDADO:
+                    raise Problema(_("Otra ventana de Carpetas en red está trabajando: espera a que termine."),
+                                   OCUPADO)
+                raise Problema(_("Otro programa está instalando paquetes desde hace mucho: inténtalo más "
+                                 "tarde."), OCUPADO)
+            if not avisado:
+                decir("# " + _("Esperando a que termine otra instalación…"))
+                avisado = True
+            time.sleep(2)
+
+
+def correr(orden, tiempo=1800):
+    registrar("$ " + " ".join(shlex.quote(o) for o in orden))
+    try:
+        p = subprocess.run(orden, capture_output=True, text=True, timeout=tiempo, stdin=subprocess.DEVNULL)
+        sal = (p.stdout + p.stderr).strip()
+        rc = p.returncode
+    except subprocess.TimeoutExpired:
+        sal, rc = "tiempo agotado", 124
+    except (OSError, subprocess.SubprocessError) as e:
+        sal, rc = str(e), 1
+    if sal:
+        registrar(sal)
+    return rc, sal
+
+
+def instalado(paquete):
+    return correr(["apk", "info", "-e", paquete], 60)[0] == 0
+
+
+def paquetes_del_indice(ruta):
+    nombres = set()
+    try:
+        with tarfile.open(ruta, "r:gz") as t:
+            for m in t.getmembers():
+                if m.name != "APKINDEX":
+                    continue
+                f = t.extractfile(m)
+                for linea in (f.read().decode("utf-8", "replace").splitlines() if f else []):
+                    if linea.startswith("P:"):
+                        nombres.add(linea[2:].strip())
+    except (OSError, tarfile.TarError, EOFError):
+        pass
+    return nombres
+
+
+def firma_conocida(ruta):
+    """Si este equipo confía en quien firmó el APKINDEX.tar.gz (su llave
+    está en /etc/apk/keys): el USB de la Completa va firmado con la llave
+    oficial de Lázaro."""
+    llaves = os.environ.get("LAZARO_APK_KEYS") or DESTINO + "/etc/apk/keys"
+    try:
+        with tarfile.open(ruta, "r:gz") as t:
+            for m in t:
+                if m.name.startswith(".SIGN."):
+                    partes = m.name.split(".", 3)
+                    if len(partes) == 4 and "/" not in partes[3] and \
+                            os.path.isfile(os.path.join(llaves, partes[3])):
+                        return True
+                elif m.name == "APKINDEX":
+                    break
+    except (OSError, tarfile.TarError, EOFError):
+        pass
+    return False
+
+
+def arquitectura():
+    if os.environ.get("LAZARO_APK_ARCH"):
+        return os.environ["LAZARO_APK_ARCH"]
+    try:
+        with open(DESTINO + "/etc/apk/arch", encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def repos_usb(paquetes):
+    """Repositorios de un USB de Lázaro conectado que traen esos paquetes
+    firmados con una llave conocida (el de la Completa)."""
+    r = []
+    base = os.environ.get("LAZARO_MEDIA", "/media")
+    try:
+        nombres = sorted(os.listdir(base))
+    except OSError:
+        return r
+    for d in nombres:
+        ruta = os.path.join(base, d, "apks")
+        if not os.path.isdir(ruta):
+            continue
+        arqs = [arquitectura()] if arquitectura() else sorted(os.listdir(ruta))
+        hay = set()
+        for a in arqs:
+            i = os.path.join(ruta, a, "APKINDEX.tar.gz")
+            if os.path.isfile(i) and firma_conocida(i):
+                hay |= paquetes_del_indice(i)
+        if set(paquetes) <= hay:
+            r.append(ruta)
+    return r
+
+
+def raiz_cliente(paquete):
+    if paquete not in PAQUETES_CLIENTE:
+        print("Paquete no permitido: %s" % paquete, file=sys.stderr)
+        return 2
+    paso(5, _("Revisando lo que hace falta…"))
+    if instalado(paquete):
+        paso(100, _("Listo: ya estaba instalado."))
+        return 0
+    candado_apk = abrir_candado(CANDADO_APK, ESPERA_CANDADO)
+    try:
+        usb = repos_usb([paquete])
+        rc = 1
+        if usb:
+            # La Completa trae todo: solo desde el USB (con internet, apk
+            # querría bajar versiones más nuevas).
+            paso(30, _("Instalando desde el USB de la Completa…"))
+            orden = ["apk", "add", "--no-progress", "--no-network", "--repositories-file", "/dev/null"]
+            for u in usb:
+                orden += ["--repository", u]
+            rc, _s = correr(orden + [paquete])
+        if rc != 0:
+            paso(20, _("Descargando lo necesario para abrir carpetas de la red…"))
+            correr(["apk", "update", "--no-progress"], 600)
+            paso(50, _("Instalando…"))
+            rc, sal = correr(["apk", "add", "--no-progress", paquete])
+            if rc != 0:
+                decir(sal.splitlines()[-1] if sal else "")
+                raise Problema(_("No se pudo instalar lo necesario. Conecta el equipo a internet o el USB de la "
+                                 "Completa y vuelve a intentarlo."))
+    finally:
+        candado_apk.close()
+    registrar("instalado %s" % paquete)
+    paso(100, _("Listo."))
+    return 0
+
+
+def raiz(argv):
+    if os.geteuid() != 0 and os.environ.get("LAZARO_RED_PATH") is None:
+        print("Hace falta ser administrador", file=sys.stderr)
+        return 1
+    if len(argv) >= 2 and argv[0] == "--idioma":
+        if re.fullmatch(r"[A-Za-z_]{1,10}(\.[A-Za-z0-9-]+)?(@[A-Za-z0-9_]+)?", argv[1]):
+            os.environ["LANG"] = argv[1]
+            for v in ("LC_ALL", "LC_MESSAGES", "LANGUAGE"):
+                os.environ.pop(v, None)
+        argv = argv[2:]
+    # pkexec borra el entorno: la variable solo sirve en las pruebas.
+    os.environ["PATH"] = os.environ.get("LAZARO_RED_PATH") or RUTA_SISTEMA
+    if len(argv) == 2 and argv[0] == "cliente":
+        trabajo = lambda: raiz_cliente(argv[1])  # noqa: E731
+    else:
+        print("Uso: lazaro-red --raiz [--idioma L] cliente gvfs-smb|kio-extras", file=sys.stderr)
+        return 2
+    candado = None
+    try:
+        candado = abrir_candado(CANDADO, 0)
+        return trabajo()
+    except Problema as e:
+        registrar("ERROR: %s" % e)
+        decir(str(e))
+        return e.codigo
+    finally:
+        if candado:
+            candado.close()
+
+
+def orden_raiz(argumentos):
+    if os.environ.get("LAZARO_RED_ORDEN"):
+        return shlex.split(os.environ["LAZARO_RED_ORDEN"]) + argumentos
+    idioma = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "es"
+    return ["pkexec", os.path.realpath(__file__), "--raiz", "--idioma", idioma] + argumentos
+
+
+# --- Ventana -------------------------------------------------------------
+
+def comprobar():
+    problemas = []
+    try:
+        import gi
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gtk  # noqa: F401
+    except (ImportError, ValueError) as e:
+        problemas.append("Python no encuentra GTK 3: %s" % e)
+    if not os.path.isdir("/sys/class/net"):
+        problemas.append("sin /sys/class/net")
+    for p in problemas:
+        print(p, file=sys.stderr)
+    print("red: %s" % ("listo" if not problemas else "%d problemas" % len(problemas)))
+    return 1 if problemas else 0
+
+
+def estado_texto():
+    datos = [
+        ("ESCRITORIO", escritorio()),
+        ("PAQUETE_CLIENTE", paquete_cliente()),
+        ("CLIENTE", "si" if hay_soporte() else "no"),
+        ("MARCADORES", "si" if puede_marcar() else "no"),
+        ("EXPLORADOR", (orden_abrir("smb://x/") or ["ninguno"])[0]),
+    ]
+    return "".join("%s=%s\n" % (k, v) for k, v in datos)
+
+
+def ventana_principal():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf, Gio, GLib, Gtk, Pango
+
+    estado = {"trabajando": False, "buscando": False, "equipos": [], "instalado_ahora": False}
+
+    def etiqueta(texto, clases=(), **props):
+        e = Gtk.Label(label=texto, xalign=0, wrap=True, **props)
+        e.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        for c in clases:
+            e.get_style_context().add_class(c)
+        return e
+
+    def boton(texto, clase=None, al_pulsar=None):
+        b = Gtk.Button(label=texto)
+        if clase:
+            b.get_style_context().add_class(clase)
+        if al_pulsar:
+            b.connect("clicked", lambda *_a: al_pulsar())
+        return b
+
+    def al_activar(app):
+        if app.get_windows():
+            app.get_windows()[0].present()
+            return
+        v = Gtk.ApplicationWindow(application=app, title=_("Carpetas en red"))
+        v.set_default_size(700, 580)
+        v.set_position(Gtk.WindowPosition.CENTER)
+        v.set_icon_name("folder-remote")
+
+        raizc = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=20,
+                        margin_start=24, margin_end=24)
+        cab = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        for logo in LOGOS:
+            if os.path.isfile(logo):
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_size(logo, 56, 56)
+                    cab.pack_start(Gtk.Image.new_from_pixbuf(pb), False, False, 0)
+                except GLib.Error:
+                    pass
+                break
+        textos = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        titulo = Gtk.Label(xalign=0)
+        titulo.set_markup("<span size='x-large' weight='bold'>%s</span>"
+                          % GLib.markup_escape_text(_("Carpetas en red")))
+        textos.pack_start(titulo, False, False, 0)
+        textos.pack_start(etiqueta(_("Abre las carpetas que comparten otros equipos de tu casa u oficina "
+                                     "(Windows, Mac, Linux o un disco de red)."), ("dim-label",)), False, False, 0)
+        cab.pack_start(textos, True, True, 0)
+        raizc.pack_start(cab, False, False, 0)
+
+        # --- Equipos encontrados -----------------------------------------
+        fila_t = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        t_equipos = Gtk.Label(xalign=0)
+        t_equipos.set_markup("<b>%s</b>" % GLib.markup_escape_text(_("Equipos que comparten carpetas")))
+        fila_t.pack_start(t_equipos, True, True, 0)
+        b_buscar = boton(_("Actualizar"), None, lambda: buscar())
+        fila_t.pack_end(b_buscar, False, False, 0)
+        raizc.pack_start(fila_t, False, False, 0)
+
+        lista = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
+        lista.get_style_context().add_class("frame")
+        desplaza = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, min_content_height=150)
+        desplaza.add(lista)
+        raizc.pack_start(desplaza, True, True, 0)
+        l_lista = etiqueta("", ("dim-label",))
+        raizc.pack_start(l_lista, False, False, 0)
+
+        # --- Dirección escrita -------------------------------------------
+        t_dir = Gtk.Label(xalign=0)
+        t_dir.set_markup("<b>%s</b>" % GLib.markup_escape_text(_("Dirección de la carpeta")))
+        raizc.pack_start(t_dir, False, False, 0)
+        entrada = Gtk.Entry(placeholder_text=_("Por ejemplo: \\\\192.168.1.20\\Fotos o 192.168.1.20"))
+        raizc.pack_start(entrada, False, False, 0)
+        raizc.pack_start(etiqueta(_("Si el otro equipo no aparece en la lista, escribe la dirección que muestra: "
+                                    "en Windows, la IP está en Configuración, Red e Internet, Propiedades."),
+                                  ("dim-label",)), False, False, 0)
+        fila_b = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        b_marcar = boton(_("Guardar en la barra lateral"), None, lambda: marcar())
+        b_abrir = boton(_("Abrir"), "suggested-action", lambda: abrir_escrita())
+        fila_b.pack_end(b_abrir, False, False, 0)
+        fila_b.pack_end(b_marcar, False, False, 0)
+        raizc.pack_start(fila_b, False, False, 0)
+        l_soporte = etiqueta("", ("dim-label",))
+        raizc.pack_start(l_soporte, False, False, 0)
+
+        # --- Abajo -------------------------------------------------------
+        abajo = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        giro = Gtk.Spinner()
+        abajo.pack_start(giro, False, False, 0)
+        resumen = etiqueta("")
+        resumen.set_ellipsize(Pango.EllipsizeMode.END)
+        resumen.set_line_wrap(False)
+        abajo.pack_start(resumen, True, True, 0)
+        b_cerrar = boton(_("Cerrar"), None, lambda: v.close())
+        abajo.pack_end(b_cerrar, False, False, 0)
+        raizc.pack_end(abajo, False, False, 0)
+
+        def aviso(texto, tipo=Gtk.MessageType.INFO, secundario=""):
+            d = Gtk.MessageDialog(transient_for=v, modal=True, message_type=tipo,
+                                  buttons=Gtk.ButtonsType.OK, text=texto)
+            if secundario:
+                d.format_secondary_text(secundario)
+            d.run()
+            d.destroy()
+
+        def pregunta(texto, secundario, si):
+            d = Gtk.MessageDialog(transient_for=v, modal=True, message_type=Gtk.MessageType.QUESTION,
+                                  buttons=Gtk.ButtonsType.NONE, text=texto)
+            d.format_secondary_text(secundario)
+            d.add_button(_("Cancelar"), Gtk.ResponseType.CANCEL)
+            d.add_button(si, Gtk.ResponseType.OK).get_style_context().add_class("suggested-action")
+            r = d.run()
+            d.destroy()
+            return r == Gtk.ResponseType.OK
+
+        def botones():
+            libre = not estado["trabajando"]
+            b_buscar.set_sensitive(libre and not estado["buscando"])
+            b_abrir.set_sensitive(libre)
+            b_marcar.set_visible(puede_marcar())
+            b_marcar.set_sensitive(libre)
+            for fila in lista.get_children():
+                for b in getattr(fila, "botones", []):
+                    b.set_sensitive(libre)
+            l_soporte.set_text("" if hay_soporte() else
+                               _("La primera vez se instala lo necesario para abrir carpetas de la red (hace falta "
+                                 "internet o el USB de la Completa, y tu contraseña)."))
+            l_soporte.set_visible(not hay_soporte())
+
+        def ocupado(si):
+            estado["trabajando"] = si
+            (giro.start if si or estado["buscando"] else giro.stop)()
+            botones()
+
+        # --- Buscar ------------------------------------------------------
+        def buscar():
+            if estado["buscando"]:
+                return
+            estado["buscando"] = True
+            giro.start()
+            l_lista.set_text(_("Buscando equipos en la red…"))
+            botones()
+
+            def trabajo():
+                try:
+                    r = equipos()
+                except Exception as ex:  # que la ventana no quede buscando para siempre
+                    print("lazaro-red: no se pudo buscar: %s" % ex, file=sys.stderr)
+                    r = []
+                GLib.idle_add(mostrar, r)
+            threading.Thread(target=trabajo, daemon=True).start()
+
+        def mostrar(r):
+            estado["buscando"] = False
+            estado["equipos"] = r
+            if not estado["trabajando"]:
+                giro.stop()
+            for h in lista.get_children():
+                lista.remove(h)
+            for e in r:
+                fila = Gtk.ListBoxRow()
+                caja = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, margin=8)
+                caja.pack_start(Gtk.Image.new_from_icon_name(
+                    "computer" if e["origen"] == "wsd" else "network-server", Gtk.IconSize.DND), False, False, 0)
+                tx = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                n = Gtk.Label(xalign=0)
+                n.set_markup("<b>%s</b>" % GLib.markup_escape_text(e["nombre"]))
+                n.set_ellipsize(Pango.EllipsizeMode.END)
+                tx.pack_start(n, False, False, 0)
+                tx.pack_start(etiqueta(e["ip"] + ("  ·  Windows" if e["origen"] == "wsd" else ""),
+                                       ("dim-label",)), False, False, 0)
+                caja.pack_start(tx, True, True, 0)
+                b = boton(_("Abrir"), None)
+                b.connect("clicked", lambda _b, ip=e["ip"]: abrir_uri("smb://%s/" % ip))
+                b.set_valign(Gtk.Align.CENTER)
+                caja.pack_end(b, False, False, 0)
+                fila.add(caja)
+                fila.equipo = e
+                fila.botones = [b]
+                lista.add(fila)
+            lista.show_all()
+            if r:
+                l_lista.set_text(_("Pulsa Abrir para ver sus carpetas. Te pedirá el usuario y la contraseña de ese "
+                                   "equipo si hace falta."))
+            else:
+                l_lista.set_text(_("No apareció ningún equipo. Puede que el otro equipo no se anuncie en la red: "
+                                   "escribe su dirección abajo."))
+            botones()
+            return False
+
+        def al_elegir(_l, fila):
+            if fila is not None and getattr(fila, "equipo", None):
+                entrada.set_text("smb://%s/" % fila.equipo["ip"])
+        lista.connect("row-selected", al_elegir)
+
+        # --- Abrir y marcar ----------------------------------------------
+        def direccion():
+            uri = normalizar(entrada.get_text())
+            if not uri:
+                aviso(_("Esa dirección no sirve."), Gtk.MessageType.WARNING,
+                      _("Escríbela como \\\\192.168.1.20\\Fotos, smb://192.168.1.20/Fotos o solo la IP "
+                        "(192.168.1.20)."))
+            return uri
+
+        def abrir_escrita():
+            uri = direccion()
+            if uri:
+                abrir_uri(uri)
+
+        def abrir_uri(uri):
+            if estado["trabajando"]:
+                return
+            if not hay_soporte():
+                if not pregunta(_("¿Instalar lo necesario para abrir carpetas de la red?"),
+                                _("Se instala una sola vez, desde el USB de la Completa si está conectado o desde "
+                                  "internet. Te pedirá tu contraseña."), _("Instalar")):
+                    return
+                en_raiz(["cliente", paquete_cliente()], lambda: tras_instalar(uri))
+                return
+            if not abrir(uri):
+                aviso(_("No se encontró un explorador de archivos para abrirla."), Gtk.MessageType.WARNING)
+                return
+            avisar_abriendo(uri)
+
+        def avisar_abriendo(uri):
+            texto = _("Abriendo %s…") % uri
+            resumen.set_text(texto)
+
+            def borrar():
+                if resumen.get_text() == texto:
+                    resumen.set_text("")
+                return False
+            GLib.timeout_add_seconds(6, borrar)
+
+        def tras_instalar(uri):
+            estado["instalado_ahora"] = True
+            avisar_gvfsd()
+            botones()
+            aviso(_("Listo: ya se pueden abrir carpetas de la red."), Gtk.MessageType.INFO,
+                  _("Si el explorador de archivos no la abre, cierra la sesión y vuelve a entrar (solo esta "
+                    "vez)."))
+            if abrir(uri):
+                avisar_abriendo(uri)
+
+        def marcar():
+            uri = direccion()
+            if not uri:
+                return
+            conocido = [e["nombre"] for e in estado["equipos"] if uri.startswith("smb://%s/" % e["ip"])]
+            nombre = nombre_de_direccion(uri, conocido[0] if conocido else "")
+            try:
+                r = agregar_marcador(uri, nombre)
+            except (OSError, ValueError) as ex:
+                aviso(_("No se pudo guardar en la barra lateral."), Gtk.MessageType.ERROR, str(ex))
+                return
+            if r == "ya":
+                aviso(_("Esa carpeta ya está en la barra lateral del explorador de archivos."))
+            else:
+                aviso(_("Guardada: «%s» aparece en la barra lateral del explorador de archivos.") % nombre)
+
+        # --- Parte de administrador --------------------------------------
+        def en_raiz(argumentos, al_terminar):
+            ocupado(True)
+            resumen.set_text(_("Escribe tu contraseña en la ventana que aparece…"))
+
+            def trabajo():
+                sal = ""
+                rc = 1
+                try:
+                    p = subprocess.Popen(orden_raiz(argumentos), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                         stdin=subprocess.DEVNULL, text=True, bufsize=1)
+                    with p.stdout:
+                        for linea in p.stdout:
+                            if linea.startswith("#% "):
+                                partes = linea[3:].strip().split(" ", 1)
+                                GLib.idle_add(resumen.set_text, partes[1] if len(partes) > 1 else "")
+                            elif linea.startswith("# "):
+                                GLib.idle_add(resumen.set_text, linea[2:].strip())
+                            elif linea.strip():
+                                sal += linea
+                    rc = p.wait()
+                except (OSError, subprocess.SubprocessError) as ex:
+                    rc, sal = 1, str(ex)
+                GLib.idle_add(terminado, rc, sal, al_terminar)
+            threading.Thread(target=trabajo, daemon=True).start()
+
+        def terminado(rc, sal, al_terminar):
+            ocupado(False)
+            resumen.set_text("")
+            if rc == 0:
+                al_terminar()
+            elif rc in (126, 127):
+                aviso(_("No se hizo nada: no se escribió la contraseña."))
+            else:
+                lineas = [x for x in sal.strip().splitlines() if x.strip()]
+                aviso(lineas[-1] if lineas else _("No se pudo terminar."), Gtk.MessageType.ERROR,
+                      _("Los detalles están en %s.") % "/var/log/lazaro-red.log")
+            botones()
+            return False
+
+        def al_cerrar(*_a):
+            if estado["trabajando"]:
+                resumen.set_text(_("Espera a que termine la instalación."))
+                return True
+            return False
+
+        entrada.connect("activate", lambda *_a: abrir_escrita())
+        v.connect("delete-event", al_cerrar)
+        v.add(raizc)
+        v.show_all()
+        botones()
+        buscar()
+
+    app = Gtk.Application(application_id=ID_APP, flags=Gio.ApplicationFlags.FLAGS_NONE)
+    app.connect("activate", al_activar)
+    return app.run([sys.argv[0]])
+
+
+def main(argv):
+    orden = argv[1] if len(argv) > 1 else ""
+    if orden == "--raiz":
+        return raiz(argv[2:])
+    if orden == "--comprobar":
+        return comprobar()
+    if orden == "--estado":
+        sys.stdout.write(estado_texto())
+        return 0
+    if orden == "--equipos":
+        for e in equipos():
+            print("%s\t%s\t%s\t%s" % (e["origen"], e["nombre"], e["ip"], e["puerto"]))
+        return 0
+    if orden == "--normalizar" and len(argv) == 3:
+        uri = normalizar(argv[2])
+        if not uri:
+            print("Dirección no válida", file=sys.stderr)
+            return 1
+        print(uri)
+        return 0
+    if orden == "--abrir" and len(argv) == 3:
+        uri = normalizar(argv[2])
+        if not uri:
+            print("Dirección no válida", file=sys.stderr)
+            return 1
+        if not hay_soporte():
+            # Instalarlo pide contraseña: eso lo hace la ventana.
+            print("Falta %s para abrir carpetas de la red: ábrela una vez desde la ventana Carpetas en red "
+                  "(o instala %s)." % (paquete_cliente(), paquete_cliente()), file=sys.stderr)
+            return 3
+        return 0 if abrir(uri) else 1
+    if orden:
+        print("Uso: lazaro-red [--comprobar | --estado | --equipos | --normalizar TEXTO | --abrir DIRECCION]",
+              file=sys.stderr)
+        return 2
+    return ventana_principal()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
