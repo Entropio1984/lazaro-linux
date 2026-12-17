@@ -656,5 +656,29 @@ comprobar "quitar-todo: akms antes que apk" sh -c 'grep -q "^uninstall -k all nv
 comprobar "quitar-todo: quita los paquetes instalados" grep -qx "del --no-progress nvidia-open-src nvidia-470-src" "$F/apk.log"
 comprobar "quitar-todo: queda anotado" sh -c 'tail -n 1 "$1" | grep -q " quitado$"' _ "$dest/var/log/lazaro-nvidia.log"
 
+# Turno de apk: si la ventana ya lo tiene (LAZARO_APK_CANDADO_TOMADO=1),
+# el motor no lo pide otra vez (se quedarían esperándose para siempre).
+if command -v flock >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
+	AT="$TMP/apk-turno"
+	mkdir -p "$AT/bin"
+	printf '#!/bin/sh\necho "apk $*" >> "%s/apk.log"\n' "$AT" > "$AT/bin/apk"
+	chmod +x "$AT/bin/apk"
+	{ echo 'DESTINO=""'; sed -n '/^apk_turno() {/,/^}/p' "$PROG" | sed "s|/run/lazaro-apk.lock|$AT/candado|g; s|\[ -w /run \]|true|"; echo 'apk_turno add algo'; } > "$AT/turno.sh"
+	flock "$AT/candado" sleep 20 &
+	at_pid=$!
+	sleep 0.5
+	rc=0; PATH="$AT/bin:$PATH" LAZARO_APK_CANDADO_TOMADO=1 timeout 5 sh "$AT/turno.sh" || rc=$?
+	comprobar "turno de apk: con el candado ya tomado por la ventana, no lo espera" [ "$rc" = 0 ]
+	# (El código de timeout cambia: 124 en GNU, 143 en busybox. Lo que
+	# importa es que apk no llegó a correr.)
+	rm -f "$AT/apk.log"
+	rc=0; PATH="$AT/bin:$PATH" timeout 2 sh "$AT/turno.sh" || rc=$?
+	comprobar "turno de apk: sin eso, espera a quien lo tiene" sh -c '[ "$1" != 0 ] && [ ! -e "$2" ]' _ "$rc" "$AT/apk.log"
+	# El timeout de busybox solo mata a sh: la subshell que espera el
+	# candado queda; se termina antes de soltarlo.
+	pkill -f "$AT/turno.sh" 2>/dev/null || true
+	kill "$at_pid" 2>/dev/null; wait "$at_pid" 2>/dev/null || true
+fi
+
 echo
 if [ "$fallos" -eq 0 ]; then echo "Todo bien ($n casos)."; else echo "$fallos de $n casos fallaron." >&2; exit 1; fi

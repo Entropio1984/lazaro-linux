@@ -760,8 +760,11 @@ version_instalada() { # PAQUETE
 # Un programa de Lázaro a la vez instala paquetes (el mismo candado que
 # usan Controladores, el repositorio y el primer arranque): se espera el
 # turno en vez de chocar con "Unable to lock database".
+# Sin el turno si la ventana ya lo tiene (LAZARO_APK_CANDADO_TOMADO=1):
+# pedirlo otra vez dejaría al motor esperando a la ventana, que lo espera a él.
 apk_turno() { # ARGUMENTOS DE APK...
-	if [ -z "$DESTINO" ] && command -v flock >/dev/null 2>&1 && [ -w /run ]; then
+	if [ -z "$DESTINO" ] && [ "${LAZARO_APK_CANDADO_TOMADO:-}" != 1 ] &&
+		command -v flock >/dev/null 2>&1 && [ -w /run ]; then
 		(exec 8>/run/lazaro-apk.lock && flock 8 && apk "$@" 8>&-)
 	else
 		apk "$@"

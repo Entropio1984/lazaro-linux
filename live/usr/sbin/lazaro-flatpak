@@ -252,12 +252,13 @@ brave_origin() { # [RAIZ]
 discover_escondido() {
 	de_pids="$(pgrep -u "$(id -u)" -x plasma-discover 2>/dev/null)" || return 0
 	# apk o flatpak trabajando: puede ser una instalación de esa tienda.
-	# Discover no lanza apk ni flatpak: instala con sus ayudantes
-	# (apk-polkit para Alpine, flatpak-system-helper para Flathub), o
-	# toma el candado de apk. Si alguno está, no se toca.
+	# Discover no lanza apk ni flatpak: instala con sus ayudantes. El de
+	# Flathub (flatpak-system-helper) solo corre cuando lo llaman. El de
+	# Alpine (apk-polkit-server) es un servicio que corre siempre: por él
+	# no se pregunta, sino si alguien tiene abierta la base de apk (su
+	# candado, que toma mientras instala). Si algo de eso pasa, no se toca.
 	if pgrep -x apk >/dev/null 2>&1 ||
 		pgrep -f 'flatpak (install|update|uninstall)' >/dev/null 2>&1 ||
-		pgrep -f 'apk-polkit' >/dev/null 2>&1 ||
 		pgrep -f 'flatpak-system-helper' >/dev/null 2>&1; then
 		return 0
 	fi
