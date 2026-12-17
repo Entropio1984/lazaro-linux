@@ -61,6 +61,10 @@ Reglas:
 - **Título traducido.** `python3 traducciones/extraer.py --actualizar` lo
   agrega a los archivos de idiomas; hay que traducirlo ahí.
 - **Una prueba** en `pruebas/arreglos.sh`.
+- **Con apk directo.** Los arreglos corren con el turno de apk de Lázaro
+  ya tomado (`/run/lazaro-apk.lock`): un arreglo no llama a programas de
+  Lázaro que esperan ese turno (Controladores, Flathub, NVIDIA...),
+  porque se esperarían para siempre.
 
 ## Cuando cambia la versión de Alpine
 

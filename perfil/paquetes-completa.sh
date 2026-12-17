@@ -58,7 +58,8 @@ grep -v '^[[:space:]]*#' "$script" |
 # Alpine; PipeWire solo si alguien lo pide, y entonces se descarga.
 LAZARO_NUNCA="${LAZARO_NUNCA:-} pipewire-pulse"
 for x in ${LAZARO_EXCLUIR:-}; do
-	grep -vx -- "$x" "$tmp/semillas" > "$tmp/semillas.n" || true
+	# -F: nombres como gtk+3.0 son texto, no una expresión regular.
+	grep -vxF -- "$x" "$tmp/semillas" > "$tmp/semillas.n" || true
 	mv "$tmp/semillas.n" "$tmp/semillas"
 done
 printf '%s\n' "$@" >> "$tmp/semillas"
@@ -98,11 +99,16 @@ awk -v fuera="$(echo ${LAZARO_NUNCA:-})" '
 	archivo == 1 { next }
 	archivo == 2 && NF { pedido[$1] = 1 }
 	END {
+		# Un paquete que nunca va tampoco cumple dependencias de otros (si
+		# no, ganaba un nombre y la dependencia quedaba sin nadie). Con la
+		# misma prioridad, el primero por orden alfabético: el resultado no
+		# depende del orden en que awk recorre la lista.
 		for (p in prov) {
+			if (p in nunca) continue
 			k = split(prov[p], lista, " ")
 			for (j = 1; j <= k; j++) {
 				v = limpiar(lista[j])
-				if (!(v in provee) || prio[p] > prio[provee[v]]) provee[v] = p
+				if (!(v in provee) || prio[p] > prio[provee[v]] || (prio[p] == prio[provee[v]] && p < provee[v])) provee[v] = p
 			}
 		}
 		for (n in pedido) {

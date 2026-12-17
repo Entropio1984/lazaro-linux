@@ -125,12 +125,16 @@ es "el Diagnóstico tapa la IPv6 pública y deja la local" '[ "$(censura "inet6 
 # El Actualizador (lazaro-actualizador), sin abrir la ventana: cuándo
 # ofrece pasar a la versión siguiente de Alpine y cómo limpia el avance.
 cat > "$TMP/act.py" <<'EOS'
-import importlib.machinery, importlib.util, os, sys, tempfile
+import atexit, importlib.machinery, importlib.util, os, shutil, sys, tempfile
 cargador = importlib.machinery.SourceFileLoader("act", sys.argv[1])
 act = importlib.util.module_from_spec(importlib.util.spec_from_loader("act", cargador))
 cargador.exec_module(act)
 os.environ.pop("LAZARO_ACTUALIZADOR_SIGUIENTE", None)
 d = tempfile.mkdtemp()
+atexit.register(shutil.rmtree, d, True)
+# En un equipo con Lázaro instalado existe el lazaro-actualizar-raiz de
+# verdad: la prueba no lo mira.
+act.RAIZ_LAZARO = os.path.join(d, "no-existe")
 def repos(texto):
     r = os.path.join(d, "repositories")
     open(r, "w").write(texto)

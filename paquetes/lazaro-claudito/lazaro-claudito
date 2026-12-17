@@ -47,9 +47,11 @@ pkill -x waybar 2>/dev/null || true
 inicio=$(date +%s)
 rc=0
 sh "$QS/sway-bar/launch-with-icon-theme.sh" > "$REGISTRO" 2>&1 || rc=$?
-# Cerrada por otra recarga (pkill) o tras un buen rato: nada que hacer.
+# Cerrada por otra recarga (pkill: TERM), al cerrar la sesión (HUP, INT)
+# o tras un buen rato: nada que hacer. Si Quickshell se cae solo (SEGV o
+# ABRT, por ejemplo con un Qt nuevo), sí queda waybar.
 [ "$rc" -ne 0 ] || exit 0
-[ "$rc" -lt 128 ] || exit 0
+case "$rc" in 129 | 130 | 143) exit 0 ;; esac
 [ $(($(date +%s) - inicio)) -lt 30 ] || exit 0
 echo "lazaro-claudito: Quickshell no arrancó (código $rc); queda waybar." >> "$REGISTRO"
 command -v waybar >/dev/null 2>&1 && exec waybar

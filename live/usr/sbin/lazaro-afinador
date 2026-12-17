@@ -550,10 +550,12 @@ ventana() {
 			--column="$(_ 'Acción')" --hide-header "$b1" "$o_mit" ${hay_ker:+"$o_ker"} "$o_inf" "$o_cer" 2>/dev/null)" || return 0
 		case "$eleccion" in
 			"$b1")
-				if salida="$(como_root "$0" --"$a1" 2>&1)"; then
+				rc=0
+				salida="$(como_root "$0" --"$a1" 2>&1)" || rc=$?
+				if [ "$rc" = 0 ]; then
 					zenity --info --width=420 --title="$(_ 'Afinador')" \
 						--text="$(_ 'Listo. Algunos ajustes se notan después de reiniciar.')" >/dev/null 2>&1 || true
-				else
+				elif [ "$rc" != 126 ]; then # 126: cerró la ventana de la contraseña
 					zenity --error --width=420 --title="$(_ 'Afinador')" \
 						--text="$(_ 'No se pudo.')\n\n$(printf '%s' "$salida" | tail -n 3 | sin_marcas)" >/dev/null 2>&1 || true
 				fi ;;

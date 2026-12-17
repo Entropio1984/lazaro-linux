@@ -16,6 +16,9 @@ n=0
 # prueba (la 470 no vale con IBT activo).
 CPU_SIN_IBT="$(mktemp)"
 CPU_CON_IBT="$(mktemp)"
+TMP="" EU=""
+# Desde ya: lo temporal se borra aunque la prueba se corte antes.
+trap 'rm -rf "$CPU_SIN_IBT" "$CPU_CON_IBT" ${TMP:+"$TMP"} ${EU:+"$EU"}' EXIT
 echo "flags		: fpu vme sse sse2 ssse3" > "$CPU_SIN_IBT"
 echo "flags		: fpu vme sse sse2 ssse3 ibt user_shstk" > "$CPU_CON_IBT"
 export LAZARO_CPUINFO="$CPU_SIN_IBT"
@@ -124,7 +127,6 @@ rm -rf "$EU"
 # --activar y --desactivar en una raíz falsa (LAZARO_DESTINO): qué archivos
 # deja y que desactivar vuelva a nouveau sin borrar el sysroot.
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP" "$CPU_SIN_IBT" "$CPU_CON_IBT"' EXIT
 dest="$TMP/sistema"
 mkdir -p "$TMP/raiz/usr/bin" "$TMP/raiz/etc" "$TMP/raiz/usr/lib/x86_64-linux-gnu"
 : > "$TMP/raiz/usr/bin/Xorg"; chmod +x "$TMP/raiz/usr/bin/Xorg"
@@ -204,7 +206,7 @@ fi
 # Sin lazaro-graficas (sistema instalado) --rama sin generación falla en
 # vez de decir que no hay NVIDIA.
 n=$((n + 1))
-if PATH=/usr/bin:/bin sh "$PROG" --rama >/dev/null 2>&1; then echo "FALLO $n --rama sin lazaro-graficas no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n --rama sin lazaro-graficas: falla"; fi
+if LAZARO_GRAFICAS_PROG= PATH=/usr/bin:/bin sh "$PROG" --rama >/dev/null 2>&1; then echo "FALLO $n --rama sin lazaro-graficas no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n --rama sin lazaro-graficas: falla"; fi
 n=$((n + 1))
 if LAZARO_DESTINO="$TMP/vacio" sh "$PROG" --activar >/dev/null 2>&1; then echo "FALLO $n activar sin sysroot no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n activar sin sysroot: falla"; fi
 
@@ -522,7 +524,9 @@ if command -v flock >/dev/null 2>&1; then
 	: > "$TMP/candado"
 	mkfifo "$TMP/candado-listo" "$TMP/candado-suelta"
 	( exec 8>>"$TMP/candado"; flock 8; echo > "$TMP/candado-listo"; read -r _ < "$TMP/candado-suelta" ) &
-	read -r _ < "$TMP/candado-listo"
+	# Con tiempo límite: si el que toma el candado falla, la prueba no se
+	# queda esperando para siempre.
+	timeout 60 sh -c 'read -r _ < "$1"' sh "$TMP/candado-listo" || { echo "FALLO: el candado de prueba no se tomó" >&2; exit 1; }
 	desde_usb
 	echo > "$TMP/candado-suelta"
 	wait
@@ -573,11 +577,13 @@ comprobar "desde-usb: avisa los pasos a la ventana" sh -c 'grep -qx PASO=paquete
 mkdir -p "$dest/usr/share/kernel/lazaro"
 echo 7.3.8-0-lazaro > "$dest/usr/share/kernel/lazaro/kernel.release"
 printf 'C:Q3\nP:linux-lazaro\nV:7.3.8-r0\n\n' >> "$dest/lib/apk/db/installed"
-echo "linux-lazaro-dev=7.3.8-r0" > "$F/apk-falla-paq"
+echo "linux-lazaro-dev@lazaro" > "$F/apk-falla-paq"
 desde_usb
 rm -f "$F/apk-falla-paq"
 comprobar "desde-usb: sin las cabeceras de otro kernel, termina bien" sh -c '[ "$1" = 0 ]' _ "$rc"
-comprobar "desde-usb: las del kernel en uso, obligatorias y aparte" sh -c 'grep -q "build-base linux-lts-dev=6.18.66-r0$" "$1" && grep -q " linux-lazaro-dev=7.3.8-r0$" "$1"' _ "$F/apk.log"
+comprobar "desde-usb: las del kernel en uso, obligatorias y aparte" sh -c 'grep -q "build-base linux-lts-dev=6.18.66-r0$" "$1" && grep -q " linux-lazaro-dev@lazaro$" "$1"' _ "$F/apk.log"
+# Primero solo con el USB (sin internet); el kernel Lázaro, con su etiqueta.
+comprobar "desde-usb: primero solo con el USB" grep -q -- "--no-network --repositories-file /dev/null --repository $USB/apks build-base" "$F/apk.log"
 comprobar "desde-usb: avisa del otro kernel" grep -q "aviso: no se pudieron instalar linux-lazaro-dev" "$TMP/salida"
 echo "linux-lts-dev=6.18.66-r0" > "$F/apk-falla-paq"
 desde_usb

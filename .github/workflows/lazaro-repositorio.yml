@@ -69,7 +69,7 @@ on:
   workflow_dispatch:
     inputs:
       forzar:
-        description: "Compilar el kernel aunque ya esté publicada esta versión"
+        description: "Compilar el kernel y Quickshell aunque ya estén publicados"
         type: boolean
         default: false
 
@@ -94,6 +94,7 @@ jobs:
       claudito: ${{ steps.r.outputs.claudito }}
       qs_rel: ${{ steps.r.outputs.qs_rel }}
       publicar: ${{ steps.r.outputs.publicar }}
+      rama: ${{ steps.r.outputs.rama }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -135,6 +136,16 @@ jobs:
                 if [ -n "$ultima" ]; then
                   fuente="$ultima"
                   publicar=si
+                  # La versión de Alpine también es la de esa versión de
+                  # Lázaro, no la de main: si main ya pasó a otra versión
+                  # de Alpine, el kernel se compila con la receta (y para
+                  # la versión de Alpine) de la etiqueta, y se publica en
+                  # la Release de esa versión (repo-vX.Y de la etiqueta).
+                  rama_etiqueta="$(git show "$ultima:config.env" | sed -n 's/^ALPINE_BRANCH="\${ALPINE_BRANCH:-\(.*\)}"$/\1/p')"
+                  [ -n "$rama_etiqueta" ] || { echo "::error::No se encontró ALPINE_BRANCH en config.env de $ultima."; exit 1; }
+                  export ALPINE_BRANCH="$rama_etiqueta"
+                  LAZARO_DIR=$PWD . ./lib.sh
+                  echo "Versión $ultima: Alpine $ALPINE_BRANCH"
                   git checkout -q "$ultima" -- kernel
                   # Quickshell: también con la receta de esa versión (si ya
                   # la tenía).
@@ -195,7 +206,11 @@ jobs:
             fi
             case "$EVENTO" in
               schedule) [ -n "$qs_pub" ] && [ "$qt_pub" != "$qt_hoy" ] && claudito=si ;;
-              workflow_dispatch) claudito=si ;;
+              # A mano: como la diaria (o si no hay nada publicado), salvo
+              # con "forzar".
+              workflow_dispatch)
+                if [ "$FORZAR" = true ] || [ -z "$qs_pub" ] || [ "$qt_pub" != "$qt_hoy" ]; then claudito=si; fi
+                ;;
               push) claudito=no ;;
               *)
                 if [ -n "$ANTES" ] && git cat-file -e "$ANTES" 2>/dev/null; then
@@ -218,6 +233,7 @@ jobs:
           echo "fuente=$fuente" >> "$GITHUB_OUTPUT"
           echo "herramientas=$herramientas" >> "$GITHUB_OUTPUT"
           echo "publicar=$publicar" >> "$GITHUB_OUTPUT"
+          echo "rama=$ALPINE_BRANCH" >> "$GITHUB_OUTPUT"
           echo "linux-lazaro $version ($etiqueta): publicado=$publicado compilar=$kernel"
           echo "Desde: $fuente  herramientas=$herramientas  publicar=$publicar"
 
@@ -400,6 +416,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
           ETIQUETA: ${{ needs.revisar.outputs.etiqueta }}
           LAZARO_APK_KEY: ${{ secrets.LAZARO_APK_KEY }}
+          # La versión de Alpine de lo que se publica (en la revisión
+          # diaria, la de la última versión de Lázaro, no la de main).
+          ALPINE_BRANCH: ${{ needs.revisar.outputs.rama }}
         run: |
           # Solo se publica lo firmado con la clave oficial.
           for r in nuevo/*/resumen.txt; do
@@ -420,10 +439,16 @@ jobs:
           # 32 bits: un índice aparte (APKINDEX-x86.tar.gz) con las mismas
           # herramientas, que no dependen del procesador. El kernel Lázaro
           # es de 64 bits y no va.
+          # Una Release nueva que todavía no tiene herramientas (solo el
+          # kernel) no tiene índice de 32 bits.
           mkdir -p repo-x86
-          cp repo-x86_64/lazaro-herramientas-*.apk repo-x86/
-          ALPINE_ARCH=x86 ./repo/indexar.sh repo-x86 | tee indexar-x86.txt
-          grep -qx 'FIRMA=oficial' indexar-x86.txt
+          if ls repo-x86_64/lazaro-herramientas-*.apk >/dev/null 2>&1; then
+            cp repo-x86_64/lazaro-herramientas-*.apk repo-x86/
+            ALPINE_ARCH=x86 ./repo/indexar.sh repo-x86 | tee indexar-x86.txt
+            grep -qx 'FIRMA=oficial' indexar-x86.txt
+          else
+            echo "Sin lazaro-herramientas en $ETIQUETA: no hay índice de 32 bits."
+          fi
 
       - name: Actualizar la Release
         env:
@@ -478,8 +503,10 @@ jobs:
             [ -n "$qt" ] && printf '%s %s\n' "$QS_REL" "$qt" > quickshell-qt.txt &&
               gh release upload "$ETIQUETA" quickshell-qt.txt --clobber
           fi
-          cp repo-x86/APKINDEX.tar.gz APKINDEX-x86.tar.gz
-          gh release upload "$ETIQUETA" APKINDEX-x86.tar.gz --clobber
+          if [ -f repo-x86/APKINDEX.tar.gz ]; then
+            cp repo-x86/APKINDEX.tar.gz APKINDEX-x86.tar.gz
+            gh release upload "$ETIQUETA" APKINDEX-x86.tar.gz --clobber
+          fi
           # Las versiones anteriores ya no las nombra el índice.
           quedan="$(cd repo-x86_64 && ls ./*.apk | sed 's|^\./||')"
           printf '%s\n' "$publicados" | grep '\.apk$' | while read -r a; do

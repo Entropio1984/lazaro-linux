@@ -3540,3 +3540,12 @@ msgstr "O Samba não parou: o Compartilhar continua ligado. Tente de novo ou rei
 
 msgid "Cambiada por un enlace: nadie puede entrar. Vuelve a compartirla."
 msgstr "Trocada por um link: ninguém pode entrar. Compartilhe de novo."
+
+msgid "Ya hay una actualización en curso. Espera a que termine (su ventana puede estar detrás de otras)."
+msgstr "Já há uma atualização em andamento. Espere ela terminar (a janela dela pode estar atrás de outras)."
+
+msgid "No se pudo reiniciar la sesión. Cierra la sesión y vuelve a entrar para ver el idioma nuevo."
+msgstr "Não foi possível reiniciar a sessão. Saia da sessão e entre de novo para ver o novo idioma."
+
+msgid "Esa carpeta no se guarda en las copias (caché o papelera): %s"
+msgstr "Essa pasta não entra nas cópias (cache ou lixeira): %s"

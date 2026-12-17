@@ -74,7 +74,8 @@ case "\$1" in
 			printf 'P:%s\nV:%s\n\n' "\$p" "\${v%.apk}" >> "$R/lib/apk/db/installed"
 			[ "\$p" != linux-lazaro ] || { mkdir -p "$R/boot"; : > "$R/boot/vmlinuz-lazaro"; }
 		done ;;
-	del) rm -f "$R/boot/vmlinuz-lazaro"; sed -i '/^P:linux-lazaro/d' "$R/lib/apk/db/installed" ;;
+	del) [ ! -e "$TMP/apk-del-falla" ] || exit 1
+		rm -f "$R/boot/vmlinuz-lazaro"; sed -i '/^P:linux-lazaro/d' "$R/lib/apk/db/installed" ;;
 	info) [ "\$2" = -e ] && grep -qx "P:\$3" "$R/lib/apk/db/installed" && exit 0; exit 1 ;;
 esac
 FIN
@@ -307,10 +308,19 @@ lr --sincronizar
 [ ! -e "$L/linux-lazaro-6.18.59-r0.apk" ] && ok "kernel nuevo: borra el viejo" || mal "kernel nuevo: dejó el viejo"
 
 # --- Quitar ---------------------------------------------------------------------
+# Si apk no puede quitar el paquete, no se toca nada más (antes quedaba el
+# kernel en /boot sin GRUB_DEFAULT=saved).
+: > "$TMP/apk-del-falla"
+estado_antes="$(sed -n 's/^ESTADO=//p' "$R/etc/lazaro/kernel.conf")"
+if lk 6.18.60-0-lazaro --quitar >/dev/null 2>&1; then mal "quitar: con apk fallando dijo que quitó"; else ok "quitar: si apk falla, avisa"; fi
+[ -e "$R/boot/vmlinuz-lazaro" ] && grep -q 'GRUB_DEFAULT=saved' "$R/etc/default/grub" &&
+	[ "$(sed -n 's/^ESTADO=//p' "$R/etc/lazaro/kernel.conf")" = "$estado_antes" ] &&
+	ok "quitar: si apk falla, todo queda como estaba" || mal "quitar: con apk fallando cambió la configuración"
+rm -f "$TMP/apk-del-falla"
 : > "$ANOTA"
 salida="$(lk 6.18.60-0-lazaro --quitar 2>&1)" || mal "quitar terminó con error: $salida"
 contiene "quitar: el de Alpine por defecto" "grub-set-default $LTS" "$ANOTA"
-contiene "quitar: desinstala" "apk del linux-lazaro linux-lazaro-dev" "$ANOTA"
+contiene "quitar: desinstala (solo lo instalado)" "apk del linux-lazaro" "$ANOTA"
 espera "quitar: GRUB como estaba" "$(cat "$R/etc/default/grub")" "$(printf 'GRUB_TIMEOUT=2\nGRUB_CMDLINE_LINUX_DEFAULT="quiet"')"
 contiene "quitar: el repositorio sigue (herramientas)" "@lazaro" "$R/etc/apk/repositories"
 [ ! -e "$R/etc/runlevels/default/lazaro-kernel" ] && [ ! -e "$R/etc/apk/commit_hooks.d/lazaro-kernel.hook" ] \
@@ -376,6 +386,16 @@ cp "$PUB"/APKINDEX.tar.gz "$PUB"/lazaro-herramientas-*.apk "$TMP/releases/repo-v
 rv --sincronizar 2>/dev/null && [ -s "$LV/APKINDEX.tar.gz" ] &&
 	ok "versión: si repo-v3.25 todavía no está, usa la de la ISO" || mal "versión: no usó repo-v3.24 de respaldo"
 contiene "versión: lo anota en el registro" "se prueba con repo-v3.24" "$RV/var/log/lazaro-repositorio.log"
+# Con la Release de respaldo (otra versión de Alpine) solo sirven las
+# herramientas: el kernel Lázaro de 3.24 no se baja en un sistema 3.25,
+# aunque esté instalado, y --con-kernel no sigue.
+printf 'P:linux-lazaro\nV:6.18.50-r0\n\n' >> "$RV/lib/apk/db/installed"
+rv --sincronizar 2>/dev/null && [ ! -e "$LV/linux-lazaro-6.18.59-r0.apk" ] &&
+	ok "versión: con la de respaldo no baja el kernel de otra versión de Alpine" || mal "versión: con la de respaldo bajó el kernel de otra versión"
+rc=0
+rv --sincronizar --con-kernel 2>/dev/null || rc=$?
+espera "versión: con la de respaldo, --con-kernel avisa que falta publicarlo" "$rc" 3
+: > "$RV/lib/apk/db/installed"
 mkdir -p "$TMP/releases/repo-v3.25"
 (cd "$TMP/indice" && printf 'C:Q1abc=\nP:lazaro-herramientas\nV:0.2-r1\n\n' > APKINDEX && tar -czf "$TMP/releases/repo-v3.25/APKINDEX.tar.gz" APKINDEX)
 echo "lazaro-herramientas 0.2-r1" > "$TMP/releases/repo-v3.25/lazaro-herramientas-0.2-r1.apk"

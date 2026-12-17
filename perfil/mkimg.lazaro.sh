@@ -179,7 +179,7 @@ LAZARO_HARDWARE="sane sane-airscan simple-scan gvfs-mtp gvfs-gphoto2 gvfs-afc
 # (fwupd), braille con lector de pantalla (brltty, orca) y abrir carpetas
 # compartidas de otros equipos (gvfs-smb, y kio-extras para Plasma) y
 # compartir las propias (Samba, wsdd para Windows y avahi): Carpetas en red.
-LAZARO_HARDWARE_COMPLETA="sof-firmware hplip epson-inkjet-printer-escpr
+LAZARO_HARDWARE_COMPLETA="sof-firmware hplip hplip-ppd epson-inkjet-printer-escpr
 	gutenprint-cups brlaser splix power-profiles-daemon fwupd fwupd-openrc
 	brltty orca gvfs-smb kio-extras samba-server samba-server-openrc
 	samba-common-tools wsdd wsdd-openrc avahi avahi-openrc"

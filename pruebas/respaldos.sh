@@ -27,7 +27,9 @@ if [ -d /dev/shm ] && [ -w /dev/shm ]; then
 	SHM="$(mktemp -d /dev/shm/lazaro-respaldos.XXXXXX)"
 	[ "$(stat -c %d "$SHM")" != "$(stat -c %d "$TMP")" ] || { rm -rf "$SHM"; SHM=""; }
 fi
-trap '[ -n "${GUARDAR:-}" ] || rm -rf "$TMP" ${SHM:+"$SHM"}' EXIT
+# Si la prueba se corta, tampoco queda corriendo la copia lenta de mentira.
+pid=""
+trap '[ -z "$pid" ] || kill "$pid" 2>/dev/null; [ -n "${GUARDAR:-}" ] || rm -rf "$TMP" ${SHM:+"$SHM"}' EXIT
 export PYTHONDONTWRITEBYTECODE=1
 export LAZARO_TEXTO_DIR="$DIR/live/usr/share/lazaro"
 unset LC_ALL LC_MESSAGES LANGUAGE
@@ -308,6 +310,7 @@ es "dos copias no se pisan (la segunda se niega y avisa)" '[ "$rc" = 75 ] && gre
 kill -TERM "$pid"
 rc=0
 wait "$pid" || rc=$?
+pid=""
 es "cancelar detiene la copia (código 4)" '[ "$rc" = 4 ]'
 es "una copia cancelada no deja .lazaro-respaldo.json" '[ ! -e "$M/ana/EXT4b/$R/.lazaro-respaldo.json" ]'
 rc=0
@@ -332,6 +335,13 @@ g["analizar"] = falla
 sys.exit(g["orden_cli"](["--respaldar", sys.argv[2], "Documentos"]))
 EOF
 es "un error del sistema se explica sin mostrar el error de Python" '[ "$rc" = 1 ] && grep -q "No se pudo terminar" "$TMP/sal.txt" && ! grep -q Traceback "$TMP/sal.txt"'
+
+es "carpetas anidadas se cuentan una vez (Documentos y Documentos/sub)" \
+	'python3 -c "import runpy,sys; g=runpy.run_path(sys.argv[1]); sys.exit(g[\"sin_anidadas\"]([\"Documentos\", \"Documentos/sub\", \"Imágenes\", \"Doc\"]) != [\"Documentos\", \"Imágenes\", \"Doc\"])" "$PROG"'
+rc=0
+mkdir -p "$C/.cache"
+respaldar "$M/ana/EXT4" .cache > "$TMP/sal.txt" 2>&1 || rc=$?
+es "la caché no se puede elegir para copiar" '[ "$rc" != 0 ] && grep -q "caché o papelera" "$TMP/sal.txt"'
 
 # 8. Llega a la ISO, al instalador y a los equipos instalados.
 es "va en lazaro-herramientas" 'grep -qw "lazaro-respaldos" "$DIR/repo/herramientas.sh"'

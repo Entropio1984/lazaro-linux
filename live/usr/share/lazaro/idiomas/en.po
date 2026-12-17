@@ -3540,3 +3540,12 @@ msgstr "Samba did not stop: Sharing is still on. Try again or restart the comput
 
 msgid "Cambiada por un enlace: nadie puede entrar. Vuelve a compartirla."
 msgstr "Replaced by a link: nobody can open it. Share it again."
+
+msgid "Ya hay una actualización en curso. Espera a que termine (su ventana puede estar detrás de otras)."
+msgstr "An update is already running. Wait for it to finish (its window may be behind others)."
+
+msgid "No se pudo reiniciar la sesión. Cierra la sesión y vuelve a entrar para ver el idioma nuevo."
+msgstr "Could not restart the session. Log out and log back in to see the new language."
+
+msgid "Esa carpeta no se guarda en las copias (caché o papelera): %s"
+msgstr "That folder is not included in backups (cache or trash): %s"

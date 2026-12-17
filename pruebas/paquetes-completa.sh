@@ -71,6 +71,25 @@ S:1000
 
 P:mate-media
 S:1000
+
+P:libfalsa-pw
+p:so:libfalsa.so.1=1
+k:5
+S:1000
+
+P:libfalsa-real
+p:so:libfalsa.so.1=1
+S:1000
+
+P:usa-falsa
+D:so:libfalsa.so.1
+S:1000
+
+P:gtk+3.0
+S:1000
+
+P:gtkx3.0
+S:1000
 IDX
 tar -czf "$TMP/main.tar.gz" -C "$TMP/i" APKINDEX
 # Los otros dos índices, vacíos.
@@ -83,7 +102,7 @@ tar -czf "$TMP/vacio.tar.gz" -C "$TMP/v" APKINDEX
 cat > "$TMP/script.sh" <<'SCR'
 install_pkgs pipewire wireplumber pipewire-pulse pipewire-alsa
 install_pkgs pulseaudio
-install_pkgs xfce4-pulseaudio-plugin vlc mate-media
+install_pkgs xfce4-pulseaudio-plugin vlc mate-media usa-falsa gtk+3.0 gtkx3.0
 SCR
 
 lista() {
@@ -101,6 +120,13 @@ es "PipeWire en sí sí entra" 'grep -qx pipewire "$TMP/lista" && grep -qx wirep
 LAZARO_EXCLUIR="vlc" LAZARO_NUNCA="mate-media" lista openrc
 es "LAZARO_EXCLUIR y LAZARO_NUNCA siguen funcionando" '! grep -qx vlc "$TMP/lista" && ! grep -qx mate-media "$TMP/lista" && ! grep -qx pipewire-pulse "$TMP/lista" && grep -qx openrc "$TMP/lista" && grep -qx pulseaudio "$TMP/lista"'
 
+# Un paquete vetado no cumple dependencias de otro, aunque tenga más
+# prioridad: entra el otro que da lo mismo.
+LAZARO_NUNCA="libfalsa-pw" lista openrc
+es "un vetado no gana una dependencia: entra el otro proveedor" 'grep -qx usa-falsa "$TMP/lista" && grep -qx libfalsa-real "$TMP/lista" && ! grep -qx libfalsa-pw "$TMP/lista"'
+# LAZARO_EXCLUIR con un nombre que tiene "+" (texto, no expresión regular).
+LAZARO_EXCLUIR="gtk+3.0" lista openrc
+es "LAZARO_EXCLUIR con gtk+3.0 lo saca a él y a nadie más" '! grep -qx "gtk+3.0" "$TMP/lista" && grep -qx gtkx3.0 "$TMP/lista"'
 echo
 if [ "$fallos" -eq 0 ]; then
 	echo "Las $n pruebas pasaron."

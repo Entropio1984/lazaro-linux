@@ -286,11 +286,13 @@ def exigir(rc_sal, que):
 
 
 def quien_pide():
-    """La cuenta de quien abrió la ventana (pkexec la deja en PKEXEC_UID)."""
+    """La cuenta de quien abrió la ventana (pkexec la deja en PKEXEC_UID;
+    doas y sudo, el nombre en DOAS_USER o SUDO_USER)."""
     try:
         uid = int(os.environ.get("PKEXEC_UID", ""))
     except ValueError:
-        return ""
+        nombre = os.environ.get("DOAS_USER") or os.environ.get("SUDO_USER") or ""
+        return nombre if nombre in cuentas_todas() else ""
     for usuario, datos in cuentas_todas().items():
         if datos[0] == uid:
             return usuario
@@ -345,8 +347,9 @@ def raiz_crear(usuario, nombre, tipo):
         if g in hay and g != "wheel":
             correr(["addgroup", usuario, g])
     # Las carpetas personales (Documentos, Descargas...) en su idioma.
+    # correr() pone LC_ALL=C, que su hereda y manda sobre LANG: se quita.
     if shutil.which("xdg-user-dirs-update"):
-        correr(["su", "-s", "/bin/sh", usuario, "-c", "HOME=%s LANG=%s xdg-user-dirs-update"
+        correr(["su", "-s", "/bin/sh", usuario, "-c", "unset LC_ALL LC_MESSAGES; HOME=%s LANG=%s xdg-user-dirs-update"
                 % (shlex.quote("/home/" + usuario), shlex.quote(os.environ.get("LANG", "C")))])
     registrar("creada la cuenta %s (%s)" % (usuario, tipo))
 
@@ -1096,6 +1099,8 @@ def ventana_principal():
             caja.pack_start(error, False, False, 0)
             d.add_button(_("Cancelar"), Gtk.ResponseType.CANCEL)
             d.add_button(_("Eliminar"), Gtk.ResponseType.OK).get_style_context().add_class("destructive-action")
+            # Intro no elimina: lo que queda marcado es Cancelar.
+            d.set_default_response(Gtk.ResponseType.CANCEL)
             d.show_all()
             r = d.run()
             modo = "borrar" if borrar.get_active() else "conservar"

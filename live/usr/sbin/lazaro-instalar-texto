@@ -246,7 +246,9 @@ while :; do
 				dlg --msgbox "$(_ 'Usa solo minúsculas, números, - y _, empezando con una letra.')" 7 64
 			# Las cuentas del sistema (bin, daemon, nobody...): sin esto, el
 			# disco se borraba y recién después fallaba al crear la cuenta.
-			elif grep -q "^$usuario:" /etc/passwd /etc/group 2>/dev/null; then
+			# Más de 32 letras: adduser no la crea (y el disco ya estaría
+			# borrado).
+			elif [ "${#usuario}" -gt 32 ] || grep -q "^$usuario:" /etc/passwd /etc/group 2>/dev/null; then
 				dlg --msgbox "$(_ 'Ese nombre no se puede usar; elige otro.')" 7 50
 			else
 				break

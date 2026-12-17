@@ -182,8 +182,12 @@ decidir() { # GENERACIONES OPTIMUS
 # --- Activar y desactivar --------------------------------------------------
 
 # Archivos de live/usr/share/lazaro/nvidia: junto a este programa, tanto en
-# el repositorio como en el sistema (/usr/sbin y /usr/share).
+# el repositorio como en la live (/usr/sbin y /usr/share). Instalado, el
+# programa está en /usr/local/sbin y sus archivos en /usr/share/lazaro
+# (los pone al día lazaro-herramientas); /usr/local/share/lazaro/nvidia
+# era una copia vieja del instalador y no se usa.
 DATOS="${LAZARO_NVIDIA_DATOS:-$(cd "$(dirname "$0")/../share/lazaro/nvidia" 2>/dev/null && pwd || echo /usr/share/lazaro/nvidia)}"
+[ -n "${LAZARO_NVIDIA_DATOS:-}" ] || [ "$DATOS" != /usr/local/share/lazaro/nvidia ] || DATOS=/usr/share/lazaro/nvidia
 DESTINO="${LAZARO_DESTINO:-}"   # raíz del sistema (para las pruebas)
 RAIZ_NV="$DESTINO/opt/lazaro-nvidia/raiz"
 MODPROBE_NV="$DESTINO/etc/modprobe.d/lazaro-nvidia.conf"
@@ -414,7 +418,13 @@ espacio_usuario() { # VERSION [ARCHIVO.run]
 	for d in dev dev/pts proc sys; do
 		mkdir -p "$RAIZ_NV/$d"
 		if ! montado "$RAIZ_NV/$d"; then
-			mount -o bind "/$d" "$RAIZ_NV/$d" || { rm -f "$run"; die "no se pudo montar /$d en el sysroot"; }
+			mount -o bind "/$d" "$RAIZ_NV/$d" || {
+				rm -f "$run"
+				# Lo ya montado se suelta: si no, el sysroot queda con
+				# carpetas del sistema adentro y no se puede borrar.
+				for p in $puesto; do umount "$RAIZ_NV/$p" 2>/dev/null || umount -l "$RAIZ_NV/$p" 2>/dev/null || true; done
+				die "no se pudo montar /$d en el sysroot"
+			}
 			puesto="$d $puesto"
 		fi
 	done
@@ -481,7 +491,10 @@ parches() {
 	for d in dev dev/pts proc; do
 		mkdir -p "$RAIZ_NV/$d"
 		if ! montado "$RAIZ_NV/$d"; then
-			mount -o bind "/$d" "$RAIZ_NV/$d" || die "no se pudo montar /$d en el sysroot"
+			mount -o bind "/$d" "$RAIZ_NV/$d" || {
+				for p in $puesto; do umount "$RAIZ_NV/$p" 2>/dev/null || umount -l "$RAIZ_NV/$p" 2>/dev/null || true; done
+				die "no se pudo montar /$d en el sysroot"
+			}
 			puesto="$d $puesto"
 		fi
 	done
@@ -523,6 +536,11 @@ usuario_persistenced() {
 # Se busca también fuera del PATH: la sesión del escritorio no siempre
 # tiene /usr/local/sbin.
 graficas() {
+	# LAZARO_GRAFICAS_PROG (pruebas): ese programa, o vacío para "no hay".
+	if [ -n "${LAZARO_GRAFICAS_PROG+x}" ]; then
+		[ -n "$LAZARO_GRAFICAS_PROG" ] && echo "$LAZARO_GRAFICAS_PROG"
+		return
+	fi
 	PATH="$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin" command -v lazaro-graficas 2>/dev/null
 }
 
@@ -739,6 +757,17 @@ version_instalada() { # PAQUETE
 # ese); las de los otros kernels instalados (por ejemplo, el Kernel
 # Lázaro junto al LTS) se intentan aparte: sin internet, el USB de la
 # Completa puede no traerlas, y eso no tiene que frenar la instalación.
+# Un programa de Lázaro a la vez instala paquetes (el mismo candado que
+# usan Controladores, el repositorio y el primer arranque): se espera el
+# turno en vez de chocar con "Unable to lock database".
+apk_turno() { # ARGUMENTOS DE APK...
+	if [ -z "$DESTINO" ] && command -v flock >/dev/null 2>&1 && [ -w /run ]; then
+		(exec 8>/run/lazaro-apk.lock && flock 8 && apk "$@" 8>&-)
+	else
+		apk "$@"
+	fi
+}
+
 cabeceras() { # [REPOSITORIO]
 	c_uso=$(uname -r)
 	c_uso=${c_uso##*-}
@@ -748,16 +777,31 @@ cabeceras() { # [REPOSITORIO]
 		[ -f "$c_f" ] || continue
 		c_sabor=$(basename "$(dirname "$c_f")")
 		c_v=$(version_instalada "linux-$c_sabor")
-		if [ "$c_sabor" = "$c_uso" ]; then
-			c_paq="$c_paq linux-$c_sabor-dev${c_v:+=$c_v}"
+		# El kernel Lázaro está en el repositorio de Lázaro, que lleva la
+		# etiqueta @lazaro: sin ella apk no lo mira. Ahí solo está la
+		# última versión (la del kernel instalado, si está al día).
+		if [ "$c_sabor" = lazaro ]; then
+			c_dev="linux-lazaro-dev@lazaro"
 		else
-			c_otros="$c_otros linux-$c_sabor-dev${c_v:+=$c_v}"
+			c_dev="linux-$c_sabor-dev${c_v:+=$c_v}"
+		fi
+		if [ "$c_sabor" = "$c_uso" ]; then
+			c_paq="$c_paq $c_dev"
+		else
+			c_otros="$c_otros $c_dev"
 		fi
 	done
+	# Con el USB de la Completa, primero solo con el USB (sin internet):
+	# si el equipo ya actualizó su lista de paquetes, apk elegiría
+	# versiones nuevas que el USB no trae. Si no alcanza, con todo.
 	# shellcheck disable=SC2086
-	apk add --no-progress ${1:+--repository "$1"} $c_paq </dev/null || return 1
+	if [ -z "${1:-}" ] || ! apk_turno add --no-progress --no-network --repositories-file /dev/null \
+		--repository "$1" $c_paq </dev/null 2>/dev/null; then
+		# shellcheck disable=SC2086
+		apk_turno add --no-progress ${1:+--repository "$1"} $c_paq </dev/null || return 1
+	fi
 	for c_p in $c_otros; do
-		apk add --no-progress ${1:+--repository "$1"} "$c_p" </dev/null \
+		apk_turno add --no-progress ${1:+--repository "$1"} "$c_p" </dev/null \
 			|| echo "aviso: no se pudieron instalar $c_p (ese kernel queda sin el controlador hasta Reparar con internet)" >&2
 	done
 	return 0
@@ -779,11 +823,13 @@ fuente_modulo() { # PAQUETE VERSION
 	return 1
 }
 
-compilar_modulo() { # PAQUETE VERSION
+compilar_modulo() { # PAQUETE VERSION [siempre]
 	cm_src=$(fuente_modulo "$1" "$2") || falla modulo "no está el código del módulo $2 (paquete $1)"
 	# Al instalar el paquete, akms ya intenta compilarlo; si no quedó el
-	# de esta versión para el kernel en uso, otra vez, desde cero.
-	if [ "$(version_modulo)" != "$2" ]; then
+	# de esta versión para el kernel en uso, otra vez, desde cero. Reparar
+	# lo hace siempre: puede faltar en otro kernel instalado (el kernel
+	# Lázaro) aunque el que está en uso lo tenga.
+	if [ "${3:-}" = siempre ] || [ "$(version_modulo)" != "$2" ]; then
 		akms install -k all -r "$cm_src" </dev/null || true
 	fi
 	[ "$(version_modulo)" = "$2" ] \
@@ -912,8 +958,10 @@ desde_usb() { # CARPETA
 instalar_desde() { # CARPETA TAR RUN
 	paso paquetes
 	cabeceras "$1/apks" || falla cabeceras "no se pudieron instalar las cabeceras del kernel $(uname -r) (si actualizaste el kernel, conecta internet)"
-	# shellcheck disable=SC2086
-	apk add --no-progress --repository "$1/apks" "$PAQUETE~$VERSION" zstd </dev/null \
+	# Primero solo con el USB (sin internet), como las cabeceras.
+	apk_turno add --no-progress --no-network --repositories-file /dev/null --repository "$1/apks" \
+		"$PAQUETE~$VERSION" zstd </dev/null 2>/dev/null \
+		|| apk_turno add --no-progress --repository "$1/apks" "$PAQUETE~$VERSION" zstd </dev/null \
 		|| falla paquetes "no se pudo instalar $PAQUETE $VERSION desde el USB"
 	paso compilar
 	compilar_modulo "$PAQUETE" "$VERSION"
@@ -950,7 +998,7 @@ reparar() {
 	paso paquetes
 	cabeceras || echo "aviso: no se pudieron instalar las cabeceras del kernel (¿hay internet?)" >&2
 	paso compilar
-	compilar_modulo "$r_paq" "$r_v"
+	compilar_modulo "$r_paq" "$r_v" siempre
 	paso activar
 	SIN_INITRAMFS=1
 	activar ""
@@ -990,7 +1038,7 @@ quitar_todo() {
 		# Si falla, el initramfs igual tiene que quedar sin la lista
 		# negra de nouveau (desactivar no lo rehízo: SIN_INITRAMFS).
 		# shellcheck disable=SC2086
-		apk del --no-progress $quitar </dev/null \
+		apk_turno del --no-progress $quitar </dev/null \
 			|| { rehacer_initramfs_todos; falla quitar "no se pudieron quitar los paquetes$quitar: el controlador queda desactivado (nouveau) y sus archivos siguen ahí"; }
 	fi
 	# Los módulos que compiló el instalador (akms no podía en el chroot).

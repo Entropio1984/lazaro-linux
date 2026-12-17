@@ -200,7 +200,11 @@ fi
 if ! command -v apk >/dev/null 2>&1; then
 	echo "(sin apk: la parte de apk se prueba dentro de Alpine)"
 else
-	apk add -q openssl python3
+	# Solo lo que falte (y solo como root: en un equipo propio no se instala nada).
+	{ command -v openssl && command -v python3; } >/dev/null 2>&1 || [ "$(id -u)" -ne 0 ] || apk add -q openssl python3
+	for h in openssl python3; do
+		command -v "$h" >/dev/null 2>&1 || { echo "Falta $h para estas pruebas (como root se instala solo)." >&2; exit 1; }
+	done
 	ARCH="$(apk --print-arch)"
 	mkdir -p "$TMP/repo/$ARCH" "$TMP/confia" "$TMP/otra"
 	# Un paquete de Alpine (firmado por Alpine, llave que el equipo de

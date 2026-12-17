@@ -325,6 +325,11 @@ def ventana_principal():
             despues = version_de_alpine()
             if codigo == 0:
                 decir(_("El sistema quedó al día."))
+            elif codigo == 75:
+                # Otra actualización (otra ventana, la tarea diaria) ya
+                # estaba trabajando: no es un error de conexión.
+                decir(_("Ya hay una actualización en curso. Espera a que termine "
+                        "(su ventana puede estar detrás de otras)."))
             else:
                 decir(_("La actualización terminó con errores."))
                 aviso(_("Revisa la conexión a internet y vuelve a intentar. Los detalles "
@@ -365,8 +370,10 @@ def ventana_principal():
                     estado["fase"] = "trabajo"
                 elif proc.poll() is not None:
                     # Terminó sin llegar a trabajar como administrador:
-                    # contraseña cancelada o equivocada.
+                    # contraseña cancelada o equivocada. La marca vacía
+                    # que creó esta ventana tampoco queda en /tmp.
                     leer_registro()
+                    quitar_marca()
                     barra.set_fraction(0.0)
                     decir(_("No se actualizó: no se aceptó la contraseña."))
                     estado["fase"] = "fin"

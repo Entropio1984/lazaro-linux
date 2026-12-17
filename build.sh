@@ -270,11 +270,15 @@ if [ "$ALPINE_ARCH" != x86 ] && [ "$LAZARO_EDICION" = completa ]; then
 	mkdir -p "$CACHE/nvidia-470"
 	if ! echo "$N4_SUMA  $LAZARO_NVIDIA_470_RUN" | sha512sum -c - >/dev/null 2>&1; then
 		msg "Descargando $N4_RUN_NOMBRE para el USB"
-		wget -q -c -T 30 -O "$LAZARO_NVIDIA_470_RUN" \
+		# Se baja (o se sigue bajando) a .part y solo se deja en la caché
+		# si la suma es la buena.
+		rm -f "$LAZARO_NVIDIA_470_RUN"
+		wget -q -c -T 30 -O "$LAZARO_NVIDIA_470_RUN.part" \
 			"https://us.download.nvidia.com/XFree86/Linux-x86_64/$N4_VER/$N4_RUN_NOMBRE" \
 			|| die "no se pudo descargar $N4_RUN_NOMBRE"
-		echo "$N4_SUMA  $LAZARO_NVIDIA_470_RUN" | sha512sum -c - >/dev/null \
-			|| { rm -f "$LAZARO_NVIDIA_470_RUN"; die "la suma SHA-512 de $N4_RUN_NOMBRE no es la de paquetes/nvidia-470/APKBUILD"; }
+		echo "$N4_SUMA  $LAZARO_NVIDIA_470_RUN.part" | sha512sum -c - >/dev/null \
+			|| { rm -f "$LAZARO_NVIDIA_470_RUN.part"; die "la suma SHA-512 de $N4_RUN_NOMBRE no es la de paquetes/nvidia-470/APKBUILD"; }
+		mv -f "$LAZARO_NVIDIA_470_RUN.part" "$LAZARO_NVIDIA_470_RUN"
 	fi
 	chown -R constructor:abuild "$CACHE/nvidia-470"
 	fi

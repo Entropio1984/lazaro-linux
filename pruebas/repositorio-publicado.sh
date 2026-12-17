@@ -32,12 +32,15 @@ def clave(nombre):
     subprocess.run(["openssl", "rsa", "-in", k, "-pubout", "-out", k + ".pub"], check=True, capture_output=True)
     return k
 
-def tar(archivos, cortar=False):
+def tar(archivos, cortar=False, pax=False):
     b = io.BytesIO()
-    with tarfile.open(fileobj=b, mode="w", format=tarfile.USTAR_FORMAT) as t:
+    formato = tarfile.PAX_FORMAT if pax else tarfile.USTAR_FORMAT
+    with tarfile.open(fileobj=b, mode="w", format=formato) as t:
         for nombre, datos in archivos.items():
             i = tarfile.TarInfo(nombre)
             i.size = len(datos)
+            if pax:  # como GNU tar: una cabecera extendida antes del archivo
+                i.pax_headers = {"mtime": "1765000000.5"}
             t.addfile(i, io.BytesIO(datos))
     datos = b.getvalue()
     if cortar:  # abuild-tar --cut: sin los bloques del final
@@ -48,13 +51,13 @@ def tar(archivos, cortar=False):
 def gz(datos):
     return gzip.compress(datos, mtime=0)
 
-def firma(k, datos, sha256=False):
+def firma(k, datos, sha256=False, pax=False):
     f = os.path.join(TMP, "a-firmar")
     open(f, "wb").write(datos)
     s = subprocess.run(["openssl", "dgst", "-sha256" if sha256 else "-sha1", "-sign", k, f],
                        check=True, capture_output=True).stdout
     nombre = (".SIGN.RSA256." if sha256 else ".SIGN.RSA.") + "lazaro.rsa.pub"
-    return gz(tar({nombre: s}, cortar=True))
+    return gz(tar({nombre: s}, cortar=True, pax=pax))
 
 def paquete(k, nombre, ver, contenido):
     datos = gz(tar({"usr/bin/" + nombre: contenido}))
@@ -125,6 +128,18 @@ ok(rc == 1 and "sus archivos" in s, "paquete con otros archivos (mismo control):
 otro = paquete(K, "lazaro-herramientas", "0.3-r1", b"otro")[0]
 rc, s = correr(armar("control", {"APKINDEX.tar.gz": idx, "lazaro-herramientas-0.3-r1.apk": otro}), K)
 ok(rc == 1 and "control" in s, "paquete cambiado entero, aunque firmado: error")
+
+# Firma con cabeceras PAX (./PaxHeaders/...), como la de GNU tar.
+idx_pax = firma(K, bueno, pax=True) + bueno
+rc, s = correr(armar("pax", {"APKINDEX.tar.gz": idx_pax, "lazaro-herramientas-0.3-r1.apk": apk}), K)
+ok(rc == 0, "firma con cabeceras PAX: se lee igual")
+
+# Cabecera de tar dañada (tamaño que no es un número): error, no un cuelgue.
+roto = bytearray(tar({"APKINDEX": b"x"}))
+roto[124:136] = b"zzzzzzzzzzz\0"
+roto_idx = firma(K, gz(bytes(roto))) + gz(bytes(roto))
+rc, s = correr(armar("tar-roto", {"APKINDEX.tar.gz": roto_idx}), K)
+ok(rc == 1 and "Traceback" not in s, "tar dañado: error claro, sin cuelgue")
 
 if fallos:
     print(f"\n{fallos} de {n} pruebas fallaron.", file=sys.stderr)

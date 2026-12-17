@@ -23,6 +23,8 @@
 # Para las pruebas: LAZARO_IDIOMA_RAIZ escribe en otra carpeta en vez de /.
 
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -98,7 +100,13 @@ def valido_idioma(codigo):
 
 
 def valido_teclado(clave):
-    return any(clave == c for c, _n in TECLADOS)
+    # Los de la lista y también el que tenía el equipo al abrir la ventana
+    # aunque no esté en ella (dvorak, por ejemplo), para poder volver a
+    # él: solo letras, números, - y _, y una distribución que X conoce.
+    if any(clave == c for c, _n in TECLADOS):
+        return True
+    return bool(re.fullmatch(r"[a-z]{2,8}(:[A-Za-z0-9_-]{1,32})?", clave or "")) and \
+        os.path.isfile(os.path.join("/usr/share/X11/xkb/symbols", clave.split(":")[0]))
 
 
 def idioma_guardado():
@@ -434,12 +442,21 @@ def ventana(argv):
             # La sesión gráfica se cierra y LightDM vuelve a entrar solo
             # (inicio automático) con el idioma nuevo. Se lanza aparte para
             # que no se corte al cerrarse esta ventana.
-            orden = " ".join(como_root([sys.executable, os.path.abspath(__file__),
-                                        "--reiniciar-sesion"]))
+            orden = " ".join(shlex.quote(a) for a in como_root(
+                [sys.executable, os.path.abspath(__file__), "--reiniciar-sesion"]))
             subprocess.Popen(["setsid", "-f", "sh", "-c", "sleep 1; exec " + orden],
                              env=entorno, stdin=subprocess.DEVNULL,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             texto_espera.set_text(_("Reiniciando la sesión…"))
+
+            # Si en medio minuto la sesión no se cerró, algo falló: la
+            # ventana vuelve a responder en lugar de quedar esperando.
+            def no_reinicio():
+                ocupado(False)
+                aviso(v, _("No se pudo reiniciar la sesión. Cierra la sesión y vuelve a "
+                         "entrar para ver el idioma nuevo."), Gtk.MessageType.WARNING)
+                return False
+            GLib.timeout_add_seconds(30, no_reinicio)
 
         def cambiar_idioma(_boton):
             codigo = combo_idioma.get_active_id()

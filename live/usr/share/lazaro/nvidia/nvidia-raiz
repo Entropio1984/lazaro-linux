@@ -80,7 +80,7 @@ case "${1:-}" in
 		;;
 esac
 
-montado() { grep -q " $1 " "$PROC/mounts"; }
+montado() { grep -qF " $1 " "$PROC/mounts"; }
 
 origen() { # carpeta del sistema que se monta en $RAIZ/$1
 	case "$1" in
@@ -170,7 +170,7 @@ case "${1:-}" in
 			ap=$(for f in "$sd"/*.conf "${LAZARO_SDDM_PRINCIPAL:-/etc/sddm.conf}"; do
 				[ -f "$f" ] && cat "$f" && echo
 			done 2>/dev/null | awk '
-				/^[[:space:]]*\[/ { x11 = ($0 ~ /^[[:space:]]*\[X11\]/); next }
+				/^[[:space:]]*\[/ { x11 = ($0 ~ /^[[:space:]]*\[X11\][[:space:]]*$/); next }
 				x11 && /^[[:space:]]*DisplayCommand[[:space:]]*=/ {
 					v = $0; sub(/^[^=]*=[[:space:]]*/, "", v); sub(/[[:space:]]+$/, "", v)
 					if (v !~ /nvidia-listo/) ap = v
@@ -179,8 +179,11 @@ case "${1:-}" in
 			[ -n "$ap" ] || ap=/usr/share/sddm/scripts/Xsetup
 		fi
 		[ -n "$ap" ] || ap=/usr/local/libexec/pantalla-inicio/aplicar
+		# Se parte en palabras, sin expandir comodines.
+		set -f
 		# shellcheck disable=SC2086
 		set -- $ap
+		set +f
 		[ ! -x "$1" ] || exec "$@"
 		;;
 	*) echo "uso: $0 montar|desmontar|dispositivos|listo|xorg ARG...|ejecutar PROG ARG..." >&2; exit 2 ;;

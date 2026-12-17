@@ -51,11 +51,13 @@ def _sin_escapes(s):
 
 
 def leer_po(ruta):
-    """{texto original: traducción} de un archivo .po (solo lo traducido)."""
+    """{texto original: traducción} de un archivo .po (solo lo traducido;
+    las dudosas, "#, fuzzy", no cuentan)."""
     tabla, estado, msgid, msgstr = {}, None, "", ""
+    marca = dudosa = False
 
     def cerrar():
-        if estado == "str" and msgid and msgstr:
+        if estado == "str" and msgid and msgstr and not dudosa:
             tabla[msgid] = msgstr
 
     def cadena(linea):
@@ -67,6 +69,7 @@ def leer_po(ruta):
             if linea.startswith("msgid "):
                 cerrar()
                 estado, msgid, msgstr = "id", cadena(linea), ""
+                dudosa, marca = marca, False
             elif linea.startswith("msgstr "):
                 estado, msgstr = "str", cadena(linea)
             elif linea.startswith('"'):
@@ -77,6 +80,8 @@ def leer_po(ruta):
             elif not linea.strip() or linea.startswith("#"):
                 cerrar()
                 estado = None
+                if linea.startswith("#,") and "fuzzy" in linea:
+                    marca = True
     cerrar()
     return tabla
 

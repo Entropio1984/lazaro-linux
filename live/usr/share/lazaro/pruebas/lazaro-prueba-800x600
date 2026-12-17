@@ -25,7 +25,7 @@ if [ -n "$gnome" ]; then
 		"$serie" 2 "[(0, 0, 1.0, 0, true, [('$conector', '$modo', @a{sv} {})])]" "@a{sv} {}"
 	touch /tmp/lazaro-confirmar
 elif [ -n "${WAYLAND_DISPLAY:-}" ]; then
-	o="$(kscreen-doctor -o | sed 's/\x1b\[[0-9;]*m//g')"
+	o="$(kscreen-doctor -o | sed "s/$(printf '\033')\[[0-9;]*m//g")"
 	printf '%s\n' "$o" >&2
 	salida="$(printf '%s\n' "$o" | awk '/Output:/ { for (i = 1; i < NF; i++) if ($i == "Output:") { print $(i + 2); exit } }')"
 	modo="$(printf '%s\n' "$o" | grep -o '[0-9]*: *800x600@[0-9.]*' | head -n 1 | cut -d: -f1)"

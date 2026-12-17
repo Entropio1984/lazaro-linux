@@ -47,6 +47,21 @@ if [ "$arch" = x86_64 ] && [ "$nv_hay" = si ] && [ -f "$S/lazaro-nvidia.desktop"
 else
 	rm -f /usr/share/applications/lazaro-nvidia.desktop
 fi
+# NVIDIA activado: el paquete trae nvidia-raiz y los servicios nuevos en
+# /usr/share/lazaro/nvidia, pero lazaro-nvidia --activar los copió una
+# sola vez a /usr/libexec y /etc/init.d. Se ponen al día con cada versión
+# (antes quedaban los de la instalación). La copia vieja que dejaba el
+# instalador en /usr/local/share/lazaro/nvidia tapaba la del paquete.
+rm -rf /usr/local/share/lazaro/nvidia
+if [ -e /usr/libexec/lazaro/nvidia-raiz ] && [ -x "$S/nvidia/nvidia-raiz" ]; then
+	install -m755 "$S/nvidia/nvidia-raiz" /usr/libexec/lazaro/nvidia-raiz.nuevo &&
+		mv -f /usr/libexec/lazaro/nvidia-raiz.nuevo /usr/libexec/lazaro/nvidia-raiz
+	for nv_s in lazaro-nvidia nvidia-persistenced; do
+		[ -e "/etc/init.d/$nv_s" ] && [ -f "$S/nvidia/$nv_s.initd" ] || continue
+		install -m755 "$S/nvidia/$nv_s.initd" "/etc/init.d/$nv_s.nuevo" &&
+			mv -f "/etc/init.d/$nv_s.nuevo" "/etc/init.d/$nv_s"
+	done
+fi
 # Aviso de disco lleno (Liberar espacio), una vez al día si pasa del 90 %.
 [ -e /etc/lazaro/sin-escritorio ] || [ ! -f "$S/lazaro-espacio-aviso.desktop" ] ||
 	install -Dm644 "$S/lazaro-espacio-aviso.desktop" /etc/xdg/autostart/lazaro-espacio.desktop

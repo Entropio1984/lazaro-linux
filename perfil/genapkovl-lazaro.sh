@@ -144,6 +144,20 @@ textos_32() {
 		"$t3_cal/netinstall.conf"
 	grep -q 'NetSurf, un navegador liviano' "$t3_cal/netinstall.conf" ||
 		{ echo "genapkovl-lazaro: no se pudo cambiar el título de netinstall.conf" >&2; exit 1; }
+	# Presentación del instalador: sin tienda ni Flathub en 32 bits.
+	t3_qml="$tmp/usr/share/calamares/branding/lazaro/show.qml"
+	cambiar_texto "$t3_qml" "Más programas, desde la tienda" "Programas livianos"
+	cambiar_texto "$t3_qml" \
+		"Para instalar otros programas, abre la tienda de aplicaciones desde el menú (Discover en Plasma y LXQt, GNOME Software en los demás escritorios). Con Flathub tienes miles de programas a un clic." \
+		"Trae programas pensados para equipos con poca memoria: NetSurf y Firefox para internet, mpv para videos y música, y lo que marques en Software adicional."
+	awk '
+		/^    SlideLazaro \{/ { bloque = $0; dentro = 1; next }
+		dentro { bloque = bloque "\n" $0; if ($0 ~ /^    \}/) { dentro = 0; if (bloque !~ /Flathub/) print bloque } ; next }
+		{ print }
+	' "$t3_qml" > "$t3_qml.nuevo"
+	mv "$t3_qml.nuevo" "$t3_qml"
+	! grep -q 'Flathub' "$t3_qml" ||
+		{ echo "genapkovl-lazaro: la presentación de 32 bits sigue nombrando Flathub" >&2; exit 1; }
 	# Sin estas herramientas en la live, lazaro-instalar no las copia al
 	# sistema instalado y la Bienvenida no muestra sus botones.
 	rm -f "$tmp/usr/sbin/lazaro-kernel" "$tmp/usr/sbin/lazaro-flatpak" \
@@ -271,8 +285,10 @@ live_icewm() {
 		for f in /etc/xdg/autostart/*.desktop; do
 			[ -f "$f" ] || continue
 			grep -qi '^Hidden=true' "$f" && continue
+			grep -qi '^X-GNOME-Autostart-enabled=false' "$f" && continue
 			solo=$(sed -n 's/^OnlyShowIn=//p' "$f")
 			case "$solo" in ''|*XFCE*|*ICEWM*) ;; *) continue ;; esac
+			case ";$(sed -n 's/^NotShowIn=//p' "$f");" in *';XFCE;'*|*';ICEWM;'*) continue ;; esac
 			prueba=$(sed -n 's/^TryExec=//p' "$f")
 			[ -z "$prueba" ] || command -v "$prueba" >/dev/null 2>&1 || continue
 			orden=$(sed -n 's/^Exec=//p' "$f" | head -n 1 | sed 's/ %[a-zA-Z]//g')

@@ -174,6 +174,7 @@ es "la contraseña nunca va en los argumentos ni en el registro" '! grep -q "sec
 es "con los mismos grupos que el instalador" 'for g in audio video netdev input plugdev lp users; do miembros $g | tr , "\n" | grep -qx laura || exit 1; done'
 es "usuario estándar: sin wheel" '! miembros wheel | tr , "\n" | grep -qx laura'
 es "crea sus carpetas personales como ella" 'grep -q "^su -s /bin/sh laura -c" "$TMP/ordenes.txt"'
+es "carpetas personales en su idioma: sin el LC_ALL=C de las órdenes" 'grep -q "^su -s /bin/sh laura -c unset LC_ALL LC_MESSAGES; HOME=" "$TMP/ordenes.txt"'
 es "queda en el registro" 'grep -q "creada la cuenta laura (estandar)" "$TMP/usuarios.log"'
 limpiar_ordenes
 echo "lpadmin:x:107:" >> "$S/etc/group"

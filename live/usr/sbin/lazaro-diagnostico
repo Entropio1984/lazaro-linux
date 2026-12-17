@@ -118,6 +118,8 @@ if [ "${1:-}" = "--ventana" ]; then
 		zenity --progress --pulsate --auto-close --no-cancel --width=380 --title="$t" \
 			--text="$(_ 'Revisando el equipo…')" >/dev/null 2>>"$registro"
 	rc="$(cat "$sal.rc" 2>/dev/null || echo 1)"
+	# Cerró la ventana de la contraseña (pkexec: 126): sin aviso.
+	if [ "$como" = pkexec ] && [ "$rc" = 126 ]; then rm -rf "$sal_dir"; exit 0; fi
 	# La ruta del informe, del renglón "Listo: RUTA" (que sale traducido):
 	# se busca por el nombre del archivo, no por la palabra.
 	informe="$(sed -n 's|^[^/]*\(/.*/lazaro-diagnostico-[0-9]*-[0-9]*\.txt\)[^/]*$|\1|p' "$sal" | tail -n 1)"
@@ -190,6 +192,19 @@ archivo() { # RUTA [LÍNEAS]
 		if [ -n "${2:-}" ]; then tail -n "$2" "$1"; else cat "$1"; fi
 	else
 		echo "--- $1 (no existe)"
+	fi
+}
+# Un archivo de la carpeta de la persona: lo lee ella (su), no root. Si
+# lo leyera root, un enlace puesto ahí (hacia /etc/shadow) metería en el
+# informe un archivo que ella no puede leer.
+de_la_persona() { # RUTA [LÍNEAS]: entero, o las últimas LÍNEAS
+	# Los argumentos de su no empiezan con "-": el su de util-linux los
+	# tomaría como opciones suyas.
+	dp_leer='[ -r "$1" ] || exit 3; if [ -n "${2:-}" ]; then tail -n "$2" "$1"; else cat "$1"; fi'
+	if [ -n "$usuario" ] && [ "$usuario" != root ]; then
+		su -s /bin/sh "$usuario" -c "$dp_leer" sh "$1" ${2:+"$2"} 2>/dev/null
+	else
+		sh -c "$dp_leer" sh "$1" ${2:+"$2"}
 	fi
 }
 errores() { # RUTA: solo las líneas con errores o avisos (últimas 80)
@@ -270,7 +285,10 @@ _ 'Reuniendo información... (suele tardar menos de un minuto)'; echo
 	archivo /var/log/lazaro-espacio.log 20
 	archivo /var/log/lazaro-usuarios.log 20
 	archivo /var/log/lazaro-usb.log 20
-	[ -z "${casa:-}" ] || archivo "$casa/.cache/lazaro/respaldos.log" 20
+	if [ -n "${casa:-}" ]; then
+		echo "--- $casa/.cache/lazaro/respaldos.log"
+		de_la_persona "$casa/.cache/lazaro/respaldos.log" 20 || echo "(no existe)"
+	fi
 	corre lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL
 	dmesg | grep -iE "not properly unmounted|I/O error|exfat|fat-fs" | tail -n 20
 	archivo /etc/fstab
@@ -324,9 +342,13 @@ _ 'Reuniendo información... (suele tardar menos de un minuto)'; echo
 	if [ -n "$usuario" ] && command -v glxinfo >/dev/null 2>&1; then
 		su "$usuario" -c 'DISPLAY=:0 timeout 15 glxinfo -B' 2>&1 | head -n 25
 	fi
-	for x in /var/log/Xorg.0.log "$casa/.local/share/xorg/Xorg.0.log"; do
-		[ -r "$x" ] && { echo "--- $x"; grep -E '\((EE|WW)\)|Loading|driver' "$x" | tail -n 40; }
-	done
+	x=/var/log/Xorg.0.log
+	[ -r "$x" ] && { echo "--- $x"; grep -E '\((EE|WW)\)|Loading|driver' "$x" | tail -n 40; }
+	x="$casa/.local/share/xorg/Xorg.0.log"
+	if xo="$(de_la_persona "$x")"; then
+		echo "--- $x"
+		printf '%s\n' "$xo" | grep -E '\((EE|WW)\)|Loading|driver' | tail -n 40
+	fi
 
 	# Controlador propietario de NVIDIA (sysroot glibc, lazaro-nvidia).
 	if [ -d /opt/lazaro-nvidia ] || [ -e /var/log/lazaro-nvidia.log ]; then

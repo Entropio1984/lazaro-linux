@@ -74,7 +74,7 @@ if [ -d /etc/gdm ] && command -v gdm >/dev/null 2>&1; then
 		/^AutomaticLogin(Enable)?=/ { next }
 		{ print }
 		/^\[daemon\]/ && u != "" { print "AutomaticLoginEnable=True"; print "AutomaticLogin=" u }
-	' "$c" > "$c.lazaro" && mv "$c.lazaro" "$c"; } || rc=1
+	' "$c" > "$c.lazaro" && chmod 644 "$c.lazaro" && mv "$c.lazaro" "$c"; } || rc=1
 	rm -f "$c.lazaro"
 fi
 
@@ -84,6 +84,8 @@ if [ -f /etc/greetd/config.toml ]; then
 	# sesión vuelve la pantalla de inicio.
 	cmd="$(grep -v -e '^[[:space:]]*$' -e '^#' /etc/greetd/environments 2>/dev/null | tail -n 1)"
 	c=/etc/greetd/config.toml
+	# Entre comillas de TOML: \ y " van escapadas.
+	toml() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
 	if [ -z "$u" ] || [ -n "$cmd" ]; then
 		# Se quita el bloque anterior y las líneas vacías del final.
 		awk '
@@ -93,8 +95,8 @@ if [ -f /etc/greetd/config.toml ]; then
 			/^[[:space:]]*$/ { vacias++; next }
 			{ for (; vacias > 0; vacias--) print ""; print }
 		' "$c" > "$c.lazaro" \
-		&& { [ -z "$u" ] || printf '\n[initial_session]\ncommand = "%s"\nuser = "%s"\n' "$cmd" "$u" >> "$c.lazaro"; } \
-		&& mv "$c.lazaro" "$c" || rc=1
+		&& { [ -z "$u" ] || printf '\n[initial_session]\ncommand = "%s"\nuser = "%s"\n' "$(toml "$cmd")" "$(toml "$u")" >> "$c.lazaro"; } \
+		&& chmod 644 "$c.lazaro" && mv "$c.lazaro" "$c" || rc=1
 		rm -f "$c.lazaro"
 	else
 		# Sin sesión que abrir no se puede entrar solo: se avisa.
