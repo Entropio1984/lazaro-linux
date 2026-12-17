@@ -345,8 +345,9 @@ def raiz_crear(usuario, nombre, tipo):
         if g in hay and g != "wheel":
             correr(["addgroup", usuario, g])
     # Las carpetas personales (Documentos, Descargas...) en su idioma.
+    # correr() pone LC_ALL=C, que su hereda y manda sobre LANG: se quita.
     if shutil.which("xdg-user-dirs-update"):
-        correr(["su", "-s", "/bin/sh", usuario, "-c", "HOME=%s LANG=%s xdg-user-dirs-update"
+        correr(["su", "-s", "/bin/sh", usuario, "-c", "unset LC_ALL LC_MESSAGES; HOME=%s LANG=%s xdg-user-dirs-update"
                 % (shlex.quote("/home/" + usuario), shlex.quote(os.environ.get("LANG", "C")))])
     registrar("creada la cuenta %s (%s)" % (usuario, tipo))
 

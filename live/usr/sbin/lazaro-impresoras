@@ -619,7 +619,8 @@ def leer_lpstat(texto_p, texto_d="", texto_o=""):
     for linea in texto_o.splitlines():
         trabajo = linea.split()[0] if linea.split() else ""
         for i in impresoras:
-            if trabajo.startswith(i["cola"] + "-"):
+            # "HP-15" es de la cola HP; "HP-2-15", de HP-2 (no de HP).
+            if trabajo.rsplit("-", 1)[0] == i["cola"]:
                 i["trabajos"] += 1
     return impresoras
 
@@ -850,9 +851,10 @@ def medios_conectados():
 
 def repos_usb(paquetes=None):
     """Repositorios de un USB de Lázaro conectado (.../apks), de la misma
-    rama de Alpine que este equipo. Con paquetes, solo los que traen todos
-    esos paquetes: el USB de la Ligera no trae los controladores de
-    impresora, el de la Completa sí."""
+    rama de Alpine que este equipo y con la firma de un índice que apk
+    acepta (si no, apk daría error con él). Con paquetes, solo los que
+    traen todos esos paquetes: el USB de la Ligera no trae los
+    controladores de impresora, el de la Completa sí."""
     r = []
     rama = rama_alpine(os.environ.get("LAZARO_ALPINE_RELEASE") or "/etc/alpine-release")
     try:
@@ -867,12 +869,14 @@ def repos_usb(paquetes=None):
             indices = [i for i in indices if os.path.isfile(i)]
             if not indices:
                 continue
+            # Solo los índices que apk aceptaría (firma conocida).
+            indices = [i for i in indices if firma_conocida(i)]
+            if not indices:
+                continue
             if paquetes:
-                # Solo los índices que apk aceptaría (firma conocida).
                 hay = set()
                 for i in indices:
-                    if firma_conocida(i):
-                        hay |= paquetes_del_indice(i)
+                    hay |= paquetes_del_indice(i)
                 if not set(paquetes) <= hay:
                     continue
             r.append(ruta)
@@ -886,14 +890,17 @@ def hay_internet(tiempo=4):
     try:
         with open("/etc/apk/repositories", encoding="utf-8") as f:
             for linea in f:
-                m = re.match(r"\s*https?://([^/\s:]+)", linea)
-                if m and m.group(1) not in hosts:
-                    hosts.append(m.group(1))
+                # El puerto del espejo elegido: 80 si es http:// (Espejos).
+                m = re.match(r"\s*(?:@\S+\s+)?(https?)://([^/\s:]+)(?::(\d+))?", linea)
+                if m:
+                    h = (m.group(2), int(m.group(3) or (443 if m.group(1) == "https" else 80)))
+                    if h not in hosts:
+                        hosts.append(h)
     except OSError:
         pass
-    for h in hosts[:2] or ["dl-cdn.alpinelinux.org"]:
+    for h, puerto in hosts[:2] or [("dl-cdn.alpinelinux.org", 443)]:
         try:
-            socket.create_connection((h, 443), timeout=tiempo).close()
+            socket.create_connection((h, puerto), timeout=tiempo).close()
             return True
         except OSError:
             continue
@@ -922,11 +929,12 @@ def detalle(texto):
         registrar(linea)
 
 
-def apk_turno(argumentos):
+def apk_turno(argumentos, usb=()):
     """apk con el candado de Lázaro: si otro programa de Lázaro está
-    instalando, se espera el turno en vez de chocar."""
+    instalando, se espera el turno en vez de chocar. usb: repositorios
+    del USB (solo para instalar sin internet; con internet no van)."""
     orden = ["apk"] + argumentos
-    for repo in repos_usb():
+    for repo in usb:
         orden[1:1] = ["--repository", repo]
     try:
         import fcntl
@@ -950,11 +958,12 @@ def instalar_paquetes(paquetes):
         detalle("Ya estaba instalado: " + " ".join(paquetes))
         return True
     detalle("Se instala: " + " ".join(falta))
-    if repos_usb(falta):
+    usb = repos_usb(falta)
+    if usb:
         # El USB de la Completa lo trae todo: solo desde el USB. Si el
         # equipo tuvo internet antes, su lista conoce versiones más nuevas
         # que apk querría bajar (y sin internet fallaría).
-        rc, sal = apk_turno(["--no-network", "--repositories-file", "/dev/null", "add"] + falta)
+        rc, sal = apk_turno(["--no-network", "--repositories-file", "/dev/null", "add"] + falta, usb)
         detalle(sal)
         if rc == 0:
             return True

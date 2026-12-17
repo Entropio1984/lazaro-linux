@@ -107,6 +107,9 @@ extraer() {
 	[ -n "$paquetes" ] || { echo "lazaro-traducciones: no hay paquetes que descargar" >&2; return 1; }
 	mkdir -p "$destino"
 	tmp="$(mktemp -d)"
+	# Si se corta a la mitad, sin restos en la RAM.
+	trap 'rm -rf "$tmp"' EXIT
+	trap 'exit 130' INT TERM HUP
 	# De a 10 paquetes: en la sesión de prueba la carpeta temporal está en
 	# la RAM, y así nunca hay más de unos pocos MB descargados a la vez.
 	total=0
@@ -187,6 +190,18 @@ instalar() {
 		if [ -n "${ALPINE_MIRROR:-}" ] && [ -n "${ALPINE_BRANCH:-}" ]; then
 			repos="--repository $ALPINE_MIRROR/$ALPINE_BRANCH/main --repository $ALPINE_MIRROR/$ALPINE_BRANCH/community"
 		fi
+	fi
+	# La Completa: primero solo con el USB, sin internet (sin red, pedir
+	# los repositorios de internet hacía fallar todo). Si no alcanza, con
+	# internet como siempre. La Ligera no trae las traducciones en el USB:
+	# ahí siempre hace falta internet.
+	if [ "${LAZARO_EDICION:-}" = completa ]; then
+		paquetes="$(paquetes_lang --no-network)"
+		# shellcheck disable=SC2086
+		if [ -n "$paquetes" ] && (extraer / "$base" $paquetes -- --no-network); then
+			return 0
+		fi
+		echo "lazaro-traducciones: con el USB solo no alcanzó; se prueba con internet." >&2
 	fi
 	# shellcheck disable=SC2086
 	paquetes="$(paquetes_lang -U $repos)"

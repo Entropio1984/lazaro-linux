@@ -361,7 +361,7 @@ revisar() {
 		case "$f" in
 			b43/*|b43legacy/*|ipw2*|isl38*|nouveau/*) continue ;; # reglas de arriba
 		esac
-		p="$(awk -F'\t' -v f="$f" '$1 == f { print $2; exit }' "$DATOS/firmware-paquetes.tsv" 2>/dev/null)"
+		p="$(paquete_de_firmware "$f")"
 		[ -n "$p" ] && falta alpine "firmware-$p" "$p" "Firmware $f"
 	done
 
@@ -370,6 +370,34 @@ revisar() {
 		falta menu firmware "fwupd fwupd-openrc" "$(_ 'Actualizar el firmware del equipo (BIOS, discos, bases), si el fabricante lo ofrece')"
 		falta menu braille "brltty orca" "$(_ 'Líneas braille y lector de pantalla')"
 	fi
+}
+
+# Paquete de Alpine que trae el firmware F (ruta dentro de /lib/firmware).
+# La tabla nombra archivos y también carpetas que en el paquete son
+# enlaces a otra (nvidia/ad103 -> ad102): si F no está tal cual, se busca
+# la carpeta más cercana que esté en la tabla, o cuyos archivos sean
+# todos de un solo paquete (así sirve también con versiones nuevas del
+# firmware que la tabla todavía no nombra).
+paquete_de_firmware() { # F
+	awk -F'\t' -v f="$1" '
+		{ paq[$1] = $2 }
+		END {
+			if (f in paq) { print paq[f]; exit }
+			n = split(f, c, "/")
+			for (k = n - 1; k >= 1; k--) {
+				pre = c[1]
+				for (i = 2; i <= k; i++) pre = pre "/" c[i]
+				if (pre in paq) { print paq[pre]; exit }
+				unico = ""; varios = 0
+				for (r in paq) {
+					if (index(r, pre "/") != 1) continue
+					if (unico == "") unico = paq[r]
+					else if (paq[r] != unico) { varios = 1; break }
+				}
+				if (unico != "" && !varios) { print unico; exit }
+				if (varios) exit
+			}
+		}' "$DATOS/firmware-paquetes.tsv" 2>/dev/null
 }
 
 # Elimina repeticiones (dos impresoras de la misma marca, etc.).

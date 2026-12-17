@@ -74,7 +74,8 @@ case "\$1" in
 			printf 'P:%s\nV:%s\n\n' "\$p" "\${v%.apk}" >> "$R/lib/apk/db/installed"
 			[ "\$p" != linux-lazaro ] || { mkdir -p "$R/boot"; : > "$R/boot/vmlinuz-lazaro"; }
 		done ;;
-	del) rm -f "$R/boot/vmlinuz-lazaro"; sed -i '/^P:linux-lazaro/d' "$R/lib/apk/db/installed" ;;
+	del) [ ! -e "$TMP/apk-del-falla" ] || exit 1
+		rm -f "$R/boot/vmlinuz-lazaro"; sed -i '/^P:linux-lazaro/d' "$R/lib/apk/db/installed" ;;
 	info) [ "\$2" = -e ] && grep -qx "P:\$3" "$R/lib/apk/db/installed" && exit 0; exit 1 ;;
 esac
 FIN
@@ -307,10 +308,19 @@ lr --sincronizar
 [ ! -e "$L/linux-lazaro-6.18.59-r0.apk" ] && ok "kernel nuevo: borra el viejo" || mal "kernel nuevo: dejó el viejo"
 
 # --- Quitar ---------------------------------------------------------------------
+# Si apk no puede quitar el paquete, no se toca nada más (antes quedaba el
+# kernel en /boot sin GRUB_DEFAULT=saved).
+: > "$TMP/apk-del-falla"
+estado_antes="$(sed -n 's/^ESTADO=//p' "$R/etc/lazaro/kernel.conf")"
+if lk 6.18.60-0-lazaro --quitar >/dev/null 2>&1; then mal "quitar: con apk fallando dijo que quitó"; else ok "quitar: si apk falla, avisa"; fi
+[ -e "$R/boot/vmlinuz-lazaro" ] && grep -q 'GRUB_DEFAULT=saved' "$R/etc/default/grub" &&
+	[ "$(sed -n 's/^ESTADO=//p' "$R/etc/lazaro/kernel.conf")" = "$estado_antes" ] &&
+	ok "quitar: si apk falla, todo queda como estaba" || mal "quitar: con apk fallando cambió la configuración"
+rm -f "$TMP/apk-del-falla"
 : > "$ANOTA"
 salida="$(lk 6.18.60-0-lazaro --quitar 2>&1)" || mal "quitar terminó con error: $salida"
 contiene "quitar: el de Alpine por defecto" "grub-set-default $LTS" "$ANOTA"
-contiene "quitar: desinstala" "apk del linux-lazaro linux-lazaro-dev" "$ANOTA"
+contiene "quitar: desinstala (solo lo instalado)" "apk del linux-lazaro" "$ANOTA"
 espera "quitar: GRUB como estaba" "$(cat "$R/etc/default/grub")" "$(printf 'GRUB_TIMEOUT=2\nGRUB_CMDLINE_LINUX_DEFAULT="quiet"')"
 contiene "quitar: el repositorio sigue (herramientas)" "@lazaro" "$R/etc/apk/repositories"
 [ ! -e "$R/etc/runlevels/default/lazaro-kernel" ] && [ ! -e "$R/etc/apk/commit_hooks.d/lazaro-kernel.hook" ] \

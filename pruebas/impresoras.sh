@@ -80,7 +80,7 @@ elif orden == "lpstat":
     p = ("printer Epson_L3250 is idle.  enabled since Thu\n\tDescription: Epson EcoTank L3250\n\tAlerts: none\n"
          "printer HP_2130 disabled since Thu -\n\tPaused\n\tDescription: HP DeskJet 2130\n\tAlerts: media-empty-error\n"
          "printer Brother now printing Brother-7.  enabled since Thu\n\tDescription: Brother\n\tAlerts: offline-report\n")
-    for i in li.leer_lpstat(p, "system default destination: Epson_L3250\n", "HP_2130-12 ana 1 x\nHP_2130-13 ana 1 x\n"):
+    for i in li.leer_lpstat(p, "system default destination: Epson_L3250\n", "HP_2130-12 ana 1 x\nHP_2130-13 ana 1 x\nBrother-2-5 ana 1 x\n"):
         print("%s|%s|%s|%s|%d" % (i["cola"], i["descripcion"], i["predeterminada"], li.estado_en_palabras(i), i["trabajos"]))
 elif orden == "usb":
     for d in li.detectar_usb(sys.argv[3]):
@@ -166,7 +166,7 @@ es "nombre de cola: sin espacios, sin tildes y sin repetir" \
 f lpstat > "$TMP/lpstat.txt"
 es "estado: lista y predeterminada" 'grep -qx "Epson_L3250|Epson EcoTank L3250|True|Lista|0" "$TMP/lpstat.txt"'
 es "estado: en pausa con 2 trabajos" 'grep -qx "HP_2130|HP DeskJet 2130|False|En pausa: no imprime hasta que la reanudes|2" "$TMP/lpstat.txt"'
-es "estado: apagada o desconectada" 'grep -qx "Brother|Brother|False|Apagada o desconectada|0" "$TMP/lpstat.txt"'
+es "estado: apagada o desconectada (un trabajo de la cola Brother-2 no es de Brother)" 'grep -qx "Brother|Brother|False|Apagada o desconectada|0" "$TMP/lpstat.txt"'
 
 # /sys de mentira: una Epson por USB con su identificación IEEE 1284.
 S="$TMP/sys"
@@ -256,8 +256,8 @@ printf 'P:cups\nV:1\n\nP:epson-inkjet-printer-escpr\nV:1\n\n' > "$TMP/idx-x86/AP
 tar -czf "$TMP/media/ligera/apks/x86/APKINDEX.tar.gz" -C "$TMP/idx-x86" .SIGN.RSA.lazaro.rsa.pub APKINDEX
 es "USB de Lázaro: solo cuenta si trae lo que falta para esta arquitectura (la Ligera no trae controladores)" \
 	'[ "$(LAZARO_MEDIA="$TMP/media" LAZARO_APK_ARCH=x86_64 f usb-repo)" = "1 0 2" ]'
-es "USB de Lázaro: firmado con una llave que este equipo no tiene (la de la ISO), no cuenta" \
-	'[ "$(LAZARO_MEDIA="$TMP/media" LAZARO_APK_ARCH=x86_64 LAZARO_APK_KEYS="$TMP/sin-llaves" f usb-repo)" = "0 0 2" ]'
+es "USB de Lázaro: firmado con una llave que este equipo no tiene (la de la ISO), no cuenta ni para apk" \
+	'[ "$(LAZARO_MEDIA="$TMP/media" LAZARO_APK_ARCH=x86_64 LAZARO_APK_KEYS="$TMP/sin-llaves" f usb-repo)" = "0 0 0" ]'
 mkdir -p "$TMP/media-u/julian" "$TMP/media-v"
 cp -a "$TMP/media/completa" "$TMP/media-u/julian/COMPLETA"
 es "USB montado por el escritorio (/media/USUARIO/USB): también cuenta" \

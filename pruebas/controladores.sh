@@ -171,6 +171,14 @@ cat > "$TMP/dmesg" <<'EOS'
 EOS
 caso "firmware que el kernel no encontró" "alpine:firmware-linux-firmware-intel alpine:firmware-linux-firmware-rtl_bt" "b43"
 
+# NVIDIA: la tabla nombra la carpeta enlazada (nvidia/ad103), no los
+# archivos que pide el kernel adentro.
+nuevo
+cat > "$TMP/dmesg" <<'EOS'
+[    6.1] nouveau 0000:01:00.0: Direct firmware load for nvidia/ad103/gsp/booter_load-570.144.bin failed with error -2
+EOS
+caso "firmware dentro de una carpeta enlazada (NVIDIA)" "alpine:firmware-linux-firmware-nvidia" ""
+
 nuevo
 echo "quiet lazaro.controladores=b43,ipw2200,huellas,tarjetas" > "$TMP/cmdline"
 caso "simulado por parámetro de arranque (QEMU)" "b43 ipw2200 huellas tarjetas" ""

@@ -200,6 +200,15 @@ al_salir() {
 	al_rc=$?
 	avance_parar
 	desmontar_propios
+	# Instalación desde la consola (o automática) que falló después de
+	# particionar: el disco nuevo queda montado en /mnt/lazaro y, al
+	# volver a abrir el instalador, ese disco ya no aparecía en la lista.
+	if [ "$al_rc" != 0 ] && [ -n "${DISCO_MONTADO:-}" ]; then
+		for al_m in "$DISCO_MONTADO/boot/efi" "$DISCO_MONTADO"; do
+			grep -q " $al_m " /proc/mounts 2>/dev/null || continue
+			umount "$al_m" 2>/dev/null || umount -l "$al_m" 2>/dev/null || true
+		done
+	fi
 	[ -z "${orden:-}" ] || hora "fin del paso $orden (código $al_rc)"
 }
 trap al_salir EXIT
@@ -300,21 +309,24 @@ desmontar_propios() {
 }
 
 # en_destino RAIZ [VAR=valor...] COMANDO [ARGS...]
+# Con nombres propios (ed_): sh no tiene variables locales, y con "raiz"
+# y "rc" pisaba las de quien la llama (paso_escritorio miraba el rc de
+# icewm_esta en lugar del de la descarga).
 en_destino() {
-	raiz="$1"
+	ed_raiz="$1"
 	shift
-	if ! montar_destino "$raiz"; then
+	if ! montar_destino "$ed_raiz"; then
 		desmontar_propios
 		return 1
 	fi
-	cp /etc/resolv.conf "$raiz/etc/resolv.conf" 2>/dev/null || true
-	rc=0
-	chroot "$raiz" /usr/bin/env -i \
+	cp /etc/resolv.conf "$ed_raiz/etc/resolv.conf" 2>/dev/null || true
+	ed_rc=0
+	chroot "$ed_raiz" /usr/bin/env -i \
 		PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root TERM=linux \
-		"$@" || rc=$?
-	matar_restos "$raiz"
+		"$@" || ed_rc=$?
+	matar_restos "$ed_raiz"
 	desmontar_propios
-	return $rc
+	return $ed_rc
 }
 
 # Procesos que siguen vivos dentro del sistema instalado (por ejemplo,
@@ -678,6 +690,7 @@ paso_nvidia() { # RAIZ ESCRITORIO
 	# dentro del chroot del instalador); akms lo recompila solo con cada
 	# kernel nuevo en el sistema instalado.
 	nv_ok=""
+	nv_raiz_puesta=no
 	if [ "$nv_rc" = 0 ]; then
 		nv_dev=""
 		for nv_f in "$1"/usr/share/kernel/*/kernel.release; do
@@ -722,6 +735,10 @@ paso_nvidia() { # RAIZ ESCRITORIO
 		[ "$nv_c" != 0 ] || en_destino "$1" sh -c 'rm -rf /opt/lazaro-nvidia/raiz && mkdir -p /opt/lazaro-nvidia/raiz && zstd -dc /tmp/lazaro-nvidia-raiz.tar.zst | tar -xpf - -C /opt/lazaro-nvidia/raiz' </dev/null >>"$LOG" 2>&1 || nv_c=$?
 		rm -f "$1/tmp/lazaro-nvidia-raiz.tar.zst"
 		[ "$nv_c" = 0 ] || { nv_ok=""; log "Aviso: no se pudo copiar el sysroot de NVIDIA (código $nv_c)."; }
+		# Desde aquí, si algo falla, el sysroot se borra (abajo): si no,
+		# la ventana "Controlador NVIDIA" lo vería instalado y ofrecería
+		# Reparar con la versión equivocada (una Kepler sin la 470).
+		nv_raiz_puesta=si
 	fi
 	# La 470: su espacio de usuario reemplaza al del sysroot de la ISO (el
 	# de la rama actual). El .run va en la ISO; si faltara, se descarga de
@@ -737,10 +754,13 @@ paso_nvidia() { # RAIZ ESCRITORIO
 	fi
 	# lazaro-nvidia y sus archivos quedan en el sistema para --desactivar.
 	if [ -n "$nv_ok" ]; then
+		# Sus archivos van en /usr/share/lazaro/nvidia (paso_bienvenida, y
+		# el paquete lazaro-herramientas los pone al día): una copia en
+		# /usr/local/share quedaba vieja y lazaro-nvidia la prefería.
 		install -Dm755 /usr/sbin/lazaro-nvidia "$1/usr/local/sbin/lazaro-nvidia"
-		mkdir -p "$1/usr/local/share/lazaro"
-		rm -rf "$1/usr/local/share/lazaro/nvidia"
-		cp -a "$DATOS/nvidia" "$1/usr/local/share/lazaro/nvidia"
+		mkdir -p "$1/usr/share/lazaro"
+		rm -rf "$1/usr/share/lazaro/nvidia"
+		cp -a "$DATOS/nvidia" "$1/usr/share/lazaro/nvidia"
 		LAZARO_DESTINO="$1" LAZARO_NVIDIA_DATOS="$DATOS/nvidia" sh /usr/sbin/lazaro-nvidia --activar >>"$LOG" 2>&1 || { nv_ok=""; log "Aviso: lazaro-nvidia --activar falló."; }
 	fi
 	if [ -n "$nv_ok" ]; then
@@ -748,6 +768,16 @@ paso_nvidia() { # RAIZ ESCRITORIO
 		for nv_kv in $nv_ok; do
 			en_destino "$1" mkinitfs "$nv_kv" </dev/null >>"$LOG" 2>&1 || log "Aviso: no se pudo rehacer el initramfs de $nv_kv."
 		done
+	fi
+	if [ -z "$nv_ok" ] && [ "${nv_raiz_puesta:-no}" = si ]; then
+		# Como lazaro-nvidia --desde-usb: vuelta a nouveau y sin el sysroot
+		# a medias (si --activar llegó a poner algo, se quita).
+		LAZARO_DESTINO="$1" LAZARO_NVIDIA_DATOS="$DATOS/nvidia" LAZARO_NVIDIA_AUTO=1 \
+			sh /usr/sbin/lazaro-nvidia --desactivar </dev/null >>"$LOG" 2>&1 || true
+		if ! grep -qF " $1/opt/lazaro-nvidia/raiz/" /proc/mounts 2>/dev/null; then
+			rm -rf "$1/opt/lazaro-nvidia/raiz" "$1/opt/lazaro-nvidia/raiz.nuevo"
+			rmdir "$1/opt/lazaro-nvidia" 2>/dev/null || true
+		fi
 	fi
 	repos_volver "$1"
 	avance_parar
@@ -2015,6 +2045,8 @@ PRUEBAS="$DATOS/pruebas"
 # Borra el disco, lo particiona (GPT con partición EFI en UEFI, MBR en
 # BIOS) y monta la raíz en $raiz.
 auto_particionar() { # DISCO
+	# Para soltarlo si la instalación falla (al_salir).
+	DISCO_MONTADO="$raiz"
 	case "$1" in
 		*[0-9]) p="${1}p" ;;
 		*) p="$1" ;;

@@ -267,7 +267,9 @@ quiere() { # PAQUETE
 	fi
 	case "$1" in
 		linux-lazaro) [ "$CON_KERNEL" = si ] || instalado linux-lazaro ;;
-		linux-lazaro-dev) { [ "$CON_KERNEL" = si ] && instalado akms; } || instalado linux-lazaro-dev ;;
+		# Las cabeceras, donde hay módulos que compilar (akms: NVIDIA,
+		# Broadcom): las usan al llegar un kernel Lázaro nuevo y Reparar.
+		linux-lazaro-dev) { { [ "$CON_KERNEL" = si ] || instalado linux-lazaro; } && instalado akms; } || instalado linux-lazaro-dev ;;
 		lazaro-herramientas) [ "$SALTAR_HERRAMIENTAS" != si ] ;;
 		# La barra de Sway (Claudito Shell): solo donde ya está o la dejó
 		# pendiente el instalador de la Ligera. Los Sway instalados antes
@@ -336,6 +338,16 @@ nivel_de() { # APKINDEX.tar.gz
 		awk '/^P:/ { p = ($0 == "P:lazaro-herramientas") } p && /^V:/ { v = substr($0, 3); sub(/.*-r/, "", v); print v; exit }'
 }
 
+# apk; si falla, otra vez con la lista de paquetes de Alpine al día (en
+# un equipo que nunca actualizó, la lista vieja puede pedir versiones de
+# Qt o Python que ya no están en el servidor).
+apk_con_lista() { # ARGUMENTOS DE APK...
+	apk "$@" >>"$LOG" 2>&1 && return 0
+	registrar "apk $* falló; se actualiza la lista de paquetes y se intenta otra vez."
+	apk update -q >>"$LOG" 2>&1 || true
+	apk "$@" >>"$LOG" 2>&1
+}
+
 instalar_herramientas() {
 	apk info -e lazaro-herramientas >/dev/null 2>&1 && return 0
 	# Una ISO en desarrollo trae herramientas más nuevas que la última
@@ -348,7 +360,7 @@ instalar_herramientas() {
 		echo "LAZARO-REPOSITORIO-ESPERA-VERSION"
 		return 0
 	fi
-	if apk add lazaro-herramientas@lazaro >>"$LOG" 2>&1; then
+	if apk_con_lista add lazaro-herramientas@lazaro; then
 		registrar "lazaro-herramientas instalado."
 		echo "LAZARO-REPOSITORIO-HERRAMIENTAS-OK"
 	else
@@ -370,7 +382,7 @@ fijar_claudito() {
 	fi
 	grep -qx 'lazaro-claudito@lazaro' "$RAIZ/etc/apk/world" 2>/dev/null && return 0
 	ls "$DIR/$(arquitectura)"/lazaro-claudito-*.apk >/dev/null 2>&1 || return 0
-	if apk add lazaro-claudito@lazaro quickshell@lazaro >>"$LOG" 2>&1; then
+	if apk_con_lista add lazaro-claudito@lazaro quickshell@lazaro; then
 		rm -f "$pendiente"
 		registrar "Claudito Shell fijado al repositorio de Lázaro."
 	else
