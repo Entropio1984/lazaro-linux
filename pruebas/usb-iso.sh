@@ -14,6 +14,9 @@ DIR="$(cd "$(dirname "$0")/.." && pwd)"
 [ "$#" -gt 0 ] || { echo "uso: $0 ISO..." >&2; exit 2; }
 # Solo lo que falte (y solo como root).
 { command -v xorriso && command -v python3; } >/dev/null 2>&1 || [ "$(id -u)" -ne 0 ] || apk add -q xorriso python3
+for h in xorriso python3; do
+	command -v "$h" >/dev/null 2>&1 || { echo "Falta $h para estas pruebas (como root se instala solo)." >&2; exit 1; }
+done
 
 TODO="$(mktemp -d)"
 trap 'rm -rf "$TODO"' EXIT
