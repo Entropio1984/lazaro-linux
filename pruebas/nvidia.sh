@@ -669,8 +669,14 @@ if command -v flock >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
 	sleep 0.5
 	rc=0; PATH="$AT/bin:$PATH" LAZARO_APK_CANDADO_TOMADO=1 timeout 5 sh "$AT/turno.sh" || rc=$?
 	comprobar "turno de apk: con el candado ya tomado por la ventana, no lo espera" [ "$rc" = 0 ]
+	# (El código de timeout cambia: 124 en GNU, 143 en busybox. Lo que
+	# importa es que apk no llegó a correr.)
+	rm -f "$AT/apk.log"
 	rc=0; PATH="$AT/bin:$PATH" timeout 2 sh "$AT/turno.sh" || rc=$?
-	comprobar "turno de apk: sin eso, espera a quien lo tiene" [ "$rc" = 124 ]
+	comprobar "turno de apk: sin eso, espera a quien lo tiene" sh -c '[ "$1" != 0 ] && [ ! -e "$2" ]' _ "$rc" "$AT/apk.log"
+	# El timeout de busybox solo mata a sh: la subshell que espera el
+	# candado queda; se termina antes de soltarlo.
+	pkill -f "$AT/turno.sh" 2>/dev/null || true
 	kill "$at_pid" 2>/dev/null; wait "$at_pid" 2>/dev/null || true
 fi
 
