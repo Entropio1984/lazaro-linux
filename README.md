@@ -411,6 +411,7 @@ demás escritorios.
 | Windows + Alt + W | Cambia el fondo de pantalla |
 | Windows + Alt + T | Pasa del modo claro al oscuro |
 | Windows + Mayús + X | Menú para apagar, reiniciar o cerrar sesión |
+| Teclas de volumen | Suben, bajan o silencian el sonido (y el micrófono) |
 
 Cómo llega a tu equipo:
 

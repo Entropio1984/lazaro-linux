@@ -52,10 +52,6 @@ msgid "El sistema quedó al día."
 msgstr ""
 
 #: live/usr/sbin/lazaro-actualizador
-msgid "La actualización terminó con errores."
-msgstr ""
-
-#: live/usr/sbin/lazaro-actualizador
 msgid "Hay una versión nueva de Alpine: %s (tienes %s)."
 msgstr ""
 
@@ -71,7 +67,11 @@ msgid ""
 msgstr ""
 
 #: live/usr/sbin/lazaro-actualizador
-msgid "Revisa la conexión a internet y vuelve a intentar. Los detalles quedaron en %s."
+msgid "Ya hay una actualización en curso. Espera a que termine (su ventana puede estar detrás de otras)."
+msgstr ""
+
+#: live/usr/sbin/lazaro-actualizador
+msgid "La actualización terminó con errores."
 msgstr ""
 
 #: live/usr/sbin/lazaro-actualizador
@@ -96,6 +96,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-actualizador
 msgid "Mejoras de Lázaro que se aplicaron:"
+msgstr ""
+
+#: live/usr/sbin/lazaro-actualizador
+msgid "Revisa la conexión a internet y vuelve a intentar. Los detalles quedaron en %s."
 msgstr ""
 
 #: live/usr/sbin/lazaro-actualizador
@@ -754,7 +758,7 @@ msgstr ""
 msgid "No hay nada que limpiar: todo está en orden."
 msgstr ""
 
-#: live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-usb
+#: live/usr/sbin/lazaro-espacio live/usr/sbin/lazaro-impresoras live/usr/sbin/lazaro-nvidia-ventana live/usr/sbin/lazaro-usb
 msgid "Otro programa de Lázaro está instalando: prueba más tarde."
 msgstr ""
 
@@ -1129,6 +1133,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-idioma
 msgid "No se pudo guardar el idioma."
+msgstr ""
+
+#: live/usr/sbin/lazaro-idioma
+msgid "No se pudo reiniciar la sesión. Cierra la sesión y vuelve a entrar para ver el idioma nuevo."
 msgstr ""
 
 #: live/usr/sbin/lazaro-idioma
@@ -3099,6 +3107,10 @@ msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
 msgid "Solo se pueden guardar carpetas de tu carpeta personal: %s"
+msgstr ""
+
+#: live/usr/sbin/lazaro-respaldos
+msgid "Esa carpeta no se guarda en las copias (caché o papelera): %s"
 msgstr ""
 
 #: live/usr/sbin/lazaro-respaldos
