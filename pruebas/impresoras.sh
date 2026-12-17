@@ -21,8 +21,11 @@ PROG="$DIR/live/usr/sbin/lazaro-impresoras"
 export LAZARO_TEXTO_DIR="$DIR/live/usr/share/lazaro"
 export PYTHONDONTWRITEBYTECODE=1
 unset LC_ALL LC_MESSAGES LC_PAPER LANGUAGE
+export LANG=C
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+# Ni las memorias USB ni el candado de apk del equipo donde se prueba.
+export LAZARO_MEDIA="$TMP/sin-media" LAZARO_CANDADO_APK="$TMP/apk.lock"
 
 fallos=0
 n=0

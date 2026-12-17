@@ -688,7 +688,9 @@ modo seguro no impide que el instalador ponga el controlador oficial.
 
 ## Herramientas de Lázaro
 
-Lázaro trae tres herramientas propias para cuidar el equipo. Las tres se
+Lázaro trae sus propias herramientas para cuidar el equipo (las de esta
+sección, más Impresoras, Controladores, Controlador NVIDIA y
+Diagnóstico). Todas se
 abren desde el menú de aplicaciones o desde una **terminal** (búscala como
 "Terminal" en el menú), y **se actualizan solas** con las actualizaciones
 normales del sistema (ver
@@ -1315,6 +1317,11 @@ Los que hay:
   Chrome o Brave todavía no terminaron de bajar, el reintento espera
   internet sin gastar intentos y, si Flathub no responde, vuelve a probar
   cada vez más espaciado en lugar de rendirse a los 20 minutos.
+- **Editor de texto y "Abrir la carpeta"** (006): LXQt y Sway reciben
+  un editor de texto, y los botones "Abrir la carpeta" (por ejemplo, el
+  del Diagnóstico) funcionan en todos los escritorios.
+- **Tienda sin cuelgues** (007): la lista de programas de la tienda ya
+  no se queda esperando para siempre con una conexión lenta.
 - **Capturas y salvapantallas en LXQt** (009): instala ScreenGrab para
   que la tecla Imprimir Pantalla saque capturas, y lo que pedía la
   ventana de ajustes de XScreenSaver. A quien nunca eligió un
@@ -1331,6 +1338,22 @@ Los que hay:
   barrita con deslizador, como en los otros escritorios (clic derecho:
   el mezclador completo). Una barra que la persona cambió a su
   gusto no se toca.
+- **Explorador de archivos en Sway** (013): instala Thunar, que se abre
+  con Windows+E.
+- **Polkit con GNOME y otras pantallas de inicio** (014) y **polkit
+  cuando otro programa lo despierta** (017): el servicio de permisos ya
+  no aparece como "fallido" al encender (con Alpine 3.25).
+- **NVIDIA sin administrador** (015): el servicio de NVIDIA que mantiene
+  lista la tarjeta deja de correr como administrador.
+- **Cerrar sesión en Plasma** (016): vuelve la pantalla de inicio en
+  lugar de quedar en negro (con Alpine 3.25).
+- **NVIDIA con XFCE y MATE** (018): con el controlador oficial de NVIDIA
+  y la pantalla de inicio LightDM el escritorio vuelve a arrancar con
+  Alpine 3.25.
+- **btop y NVIDIA** (019): btop muestra la tarjeta NVIDIA junto al
+  procesador y la memoria.
+- **Por qué volvió al controlador libre** (020): la ventana
+  **Controlador NVIDIA** explica el motivo cuando el oficial no arrancó.
 
 Para ver cuáles se aplicaron: `lazaro-arreglos --listar` en una terminal
 (también sale en el informe del **Diagnóstico**). El detalle queda en
@@ -1879,7 +1902,7 @@ Alpine conviene sacar una versión nueva.
 
 | Alpine | Calamares | Estado |
 |---|---|---|
-| v3.24 | 3.4.3 | Se prueba en QEMU con las pruebas de la tabla de arriba |
+| v3.25 | 3.4.3 | Se prueba en QEMU con las pruebas de la tabla de arriba (desde la versión 0.2; la 0.1 era v3.24) |
 | edge | 3.4.3 | Las mismas pruebas, los lunes y a mano, como aviso temprano (no bloquean) |
 
 ## Pendiente

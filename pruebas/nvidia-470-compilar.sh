@@ -23,7 +23,13 @@ run_nombre="NVIDIA-Linux-x86_64-$pkgver.run"
 suma=$(awk -v f="$run_nombre" '$2 == f { print $1 }' "$APKBUILD")
 [ -n "$suma" ] || { echo "FALLO: no está la suma de $run_nombre en el APKBUILD" >&2; exit 1; }
 
-TRABAJO="${NV_TRABAJO:-$(mktemp -d)}"
+if [ -n "${NV_TRABAJO:-}" ]; then
+	TRABAJO="$NV_TRABAJO"
+else
+	# Carpeta propia: se borra al terminar (la de NV_TRABAJO se deja).
+	TRABAJO="$(mktemp -d)"
+	trap 'rm -rf "$TRABAJO"' EXIT
+fi
 mkdir -p "$TRABAJO"
 
 echo "== Herramientas y encabezados del kernel (linux-lts-dev)"
@@ -32,8 +38,11 @@ apk add -q build-base linux-lts-dev xz tar wget
 run="${NV_RUN:-$TRABAJO/$run_nombre}"
 if ! echo "$suma  $run" | sha512sum -c - >/dev/null 2>&1; then
 	echo "== Descargando $run_nombre"
-	wget -q -T 30 -O "$run" "https://us.download.nvidia.com/XFree86/Linux-x86_64/$pkgver/$run_nombre"
-	echo "$suma  $run" | sha512sum -c - >/dev/null || { echo "FALLO: la suma de $run_nombre no coincide" >&2; exit 1; }
+	# A un temporal: NV_RUN solo se reemplaza con el archivo bueno.
+	rm -f "$run.tmp"
+	wget -q -T 30 -O "$run.tmp" "https://us.download.nvidia.com/XFree86/Linux-x86_64/$pkgver/$run_nombre"
+	echo "$suma  $run.tmp" | sha512sum -c - >/dev/null || { rm -f "$run.tmp"; echo "FALLO: la suma de $run_nombre no coincide" >&2; exit 1; }
+	mv -f "$run.tmp" "$run"
 fi
 
 echo "== Extrayendo y aplicando los parches"

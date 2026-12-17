@@ -16,6 +16,9 @@ n=0
 # prueba (la 470 no vale con IBT activo).
 CPU_SIN_IBT="$(mktemp)"
 CPU_CON_IBT="$(mktemp)"
+TMP="" EU=""
+# Desde ya: lo temporal se borra aunque la prueba se corte antes.
+trap 'rm -rf "$CPU_SIN_IBT" "$CPU_CON_IBT" ${TMP:+"$TMP"} ${EU:+"$EU"}' EXIT
 echo "flags		: fpu vme sse sse2 ssse3" > "$CPU_SIN_IBT"
 echo "flags		: fpu vme sse sse2 ssse3 ibt user_shstk" > "$CPU_CON_IBT"
 export LAZARO_CPUINFO="$CPU_SIN_IBT"
@@ -124,7 +127,6 @@ rm -rf "$EU"
 # --activar y --desactivar en una raíz falsa (LAZARO_DESTINO): qué archivos
 # deja y que desactivar vuelva a nouveau sin borrar el sysroot.
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP" "$CPU_SIN_IBT" "$CPU_CON_IBT"' EXIT
 dest="$TMP/sistema"
 mkdir -p "$TMP/raiz/usr/bin" "$TMP/raiz/etc" "$TMP/raiz/usr/lib/x86_64-linux-gnu"
 : > "$TMP/raiz/usr/bin/Xorg"; chmod +x "$TMP/raiz/usr/bin/Xorg"
@@ -204,7 +206,7 @@ fi
 # Sin lazaro-graficas (sistema instalado) --rama sin generación falla en
 # vez de decir que no hay NVIDIA.
 n=$((n + 1))
-if PATH=/usr/bin:/bin sh "$PROG" --rama >/dev/null 2>&1; then echo "FALLO $n --rama sin lazaro-graficas no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n --rama sin lazaro-graficas: falla"; fi
+if LAZARO_GRAFICAS_PROG= PATH=/usr/bin:/bin sh "$PROG" --rama >/dev/null 2>&1; then echo "FALLO $n --rama sin lazaro-graficas no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n --rama sin lazaro-graficas: falla"; fi
 n=$((n + 1))
 if LAZARO_DESTINO="$TMP/vacio" sh "$PROG" --activar >/dev/null 2>&1; then echo "FALLO $n activar sin sysroot no falla" >&2; fallos=$((fallos + 1)); else echo "ok   $n activar sin sysroot: falla"; fi
 
@@ -522,7 +524,9 @@ if command -v flock >/dev/null 2>&1; then
 	: > "$TMP/candado"
 	mkfifo "$TMP/candado-listo" "$TMP/candado-suelta"
 	( exec 8>>"$TMP/candado"; flock 8; echo > "$TMP/candado-listo"; read -r _ < "$TMP/candado-suelta" ) &
-	read -r _ < "$TMP/candado-listo"
+	# Con tiempo límite: si el que toma el candado falla, la prueba no se
+	# queda esperando para siempre.
+	timeout 60 sh -c 'read -r _ < "$1"' sh "$TMP/candado-listo" || { echo "FALLO: el candado de prueba no se tomó" >&2; exit 1; }
 	desde_usb
 	echo > "$TMP/candado-suelta"
 	wait

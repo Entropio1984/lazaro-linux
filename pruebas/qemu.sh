@@ -55,7 +55,10 @@ mkdir -p "$RES"
 # Los sockets UNIX no admiten rutas de más de 108 bytes, así que el del
 # monitor de QEMU va en una carpeta temporal corta.
 SOCK_DIR="$(mktemp -d /tmp/lzq.XXXXXX)"
-trap 'rm -rf "$SOCK_DIR"' EXIT
+# Al salir (también con Ctrl+C) no queda una máquina virtual corriendo.
+pid=""
+trap 'rm -rf "$SOCK_DIR"; [ -z "$pid" ] || kill "$pid" 2>/dev/null || true' EXIT
+trap 'exit 130' INT TERM
 
 uso() { sed -n '2,/^$/s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 
@@ -164,7 +167,7 @@ esperar() {
 	return 1
 }
 
-terminar() { kill "$1" 2>/dev/null || true; sleep 2; kill -9 "$1" 2>/dev/null || true; }
+terminar() { kill "$1" 2>/dev/null || true; sleep 2; kill -9 "$1" 2>/dev/null || true; [ "$1" != "$pid" ] || pid=""; }
 
 prueba_live() {
 	nombre="live-$MODO-${MEM}mb"

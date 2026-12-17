@@ -12,7 +12,8 @@ set -eu
 
 DIR="$(cd "$(dirname "$0")/.." && pwd)"
 [ "$#" -gt 0 ] || { echo "uso: $0 ISO..." >&2; exit 2; }
-apk add -q xorriso python3
+# Solo lo que falte (y solo como root).
+{ command -v xorriso && command -v python3; } >/dev/null 2>&1 || [ "$(id -u)" -ne 0 ] || apk add -q xorriso python3
 
 TODO="$(mktemp -d)"
 trap 'rm -rf "$TODO"' EXIT

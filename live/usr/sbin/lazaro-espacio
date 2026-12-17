@@ -71,7 +71,9 @@ ID_APP = "io.github.entropio1984.lazaro.Espacio"
 LOG = os.environ.get("LAZARO_ESPACIO_LOG") or "/var/log/lazaro-espacio.log"
 SISTEMA = os.environ.get("LAZARO_ESPACIO_SISTEMA", "")
 PROC = os.environ.get("LAZARO_ESPACIO_PROC", "/proc")
-CANDADO_APK = "/run/lazaro-apk.lock"
+# LAZARO_CANDADO_APK: otro archivo para las pruebas (pkexec y doas no la
+# dejan pasar).
+CANDADO_APK = os.environ.get("LAZARO_CANDADO_APK") or "/run/lazaro-apk.lock"
 RUTA_SISTEMA = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 LOGOS = [
     "/etc/lazaro/bienvenida/logo.png",

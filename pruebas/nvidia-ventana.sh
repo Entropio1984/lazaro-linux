@@ -224,7 +224,9 @@ fcntl.flock(f, fcntl.LOCK_EX)
 open(sys.argv[2], "w").write("tomado\n")
 open(sys.argv[3]).read()
 EOF
-read -r _ < "$TMP/tomado"
+# Con tiempo límite: si el que toma el candado falla, la prueba no se
+# queda esperando para siempre.
+timeout 60 sh -c 'read -r _ < "$1"' sh "$TMP/tomado" || { echo "FALLO: el candado de prueba no se tomó" >&2; exit 1; }
 raiz reparar
 echo > "$TMP/suelta"
 wait

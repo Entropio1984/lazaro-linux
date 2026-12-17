@@ -536,6 +536,11 @@ usuario_persistenced() {
 # Se busca también fuera del PATH: la sesión del escritorio no siempre
 # tiene /usr/local/sbin.
 graficas() {
+	# LAZARO_GRAFICAS_PROG (pruebas): ese programa, o vacío para "no hay".
+	if [ -n "${LAZARO_GRAFICAS_PROG+x}" ]; then
+		[ -n "$LAZARO_GRAFICAS_PROG" ] && echo "$LAZARO_GRAFICAS_PROG"
+		return
+	fi
 	PATH="$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin" command -v lazaro-graficas 2>/dev/null
 }
 

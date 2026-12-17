@@ -180,7 +180,7 @@ capturas() {
 	foto respaldos 15 /tmp/lazaro-respaldos-captura
 	pkill -u prueba -f /usr/local/sbin/lazaro-respaldos 2>/dev/null || true
 	sleep 2
-	sed 's|^\(\s*\)exec|\1LAZARO_RESPALDOS_PAGINA=restaurar exec|' /tmp/lazaro-respaldos-captura > /tmp/lazaro-respaldos-restaurar
+	sed 's|^\([[:space:]]*\)exec|\1LAZARO_RESPALDOS_PAGINA=restaurar exec|' /tmp/lazaro-respaldos-captura > /tmp/lazaro-respaldos-restaurar
 	chmod 755 /tmp/lazaro-respaldos-restaurar
 	foto respaldos-restaurar 15 /tmp/lazaro-respaldos-restaurar
 	pkill -u prueba -f /usr/local/sbin/lazaro-respaldos 2>/dev/null || true

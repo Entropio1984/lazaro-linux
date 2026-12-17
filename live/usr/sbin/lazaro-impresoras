@@ -67,7 +67,9 @@ DATOS = os.environ.get("LAZARO_DATOS", "/usr/share/lazaro")
 CATALOGO = os.environ.get("LAZARO_IMPRESORAS_CATALOGO") or os.path.join(DATOS, "impresoras.tsv")
 LOG = os.environ.get("LAZARO_IMPRESORAS_LOG") or "/var/log/lazaro-impresoras.log"
 SYS = os.environ.get("LAZARO_SYS", "/sys")
-CANDADO_APK = "/run/lazaro-apk.lock"
+# LAZARO_CANDADO_APK: otro archivo para las pruebas (pkexec y doas no la
+# dejan pasar).
+CANDADO_APK = os.environ.get("LAZARO_CANDADO_APK") or "/run/lazaro-apk.lock"
 PAGINA_PRUEBA = "/usr/share/cups/data/testprint"
 CONFIG_AVANZADA = "system-config-printer"
 # lpadmin, cupsenable... están en /usr/sbin, que algunas sesiones gráficas

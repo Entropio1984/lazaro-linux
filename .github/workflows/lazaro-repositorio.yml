@@ -69,7 +69,7 @@ on:
   workflow_dispatch:
     inputs:
       forzar:
-        description: "Compilar el kernel aunque ya esté publicada esta versión"
+        description: "Compilar el kernel y Quickshell aunque ya estén publicados"
         type: boolean
         default: false
 
@@ -206,7 +206,11 @@ jobs:
             fi
             case "$EVENTO" in
               schedule) [ -n "$qs_pub" ] && [ "$qt_pub" != "$qt_hoy" ] && claudito=si ;;
-              workflow_dispatch) claudito=si ;;
+              # A mano: como la diaria (o si no hay nada publicado), salvo
+              # con "forzar".
+              workflow_dispatch)
+                if [ "$FORZAR" = true ] || [ -z "$qs_pub" ] || [ "$qt_pub" != "$qt_hoy" ]; then claudito=si; fi
+                ;;
               push) claudito=no ;;
               *)
                 if [ -n "$ANTES" ] && git cat-file -e "$ANTES" 2>/dev/null; then
