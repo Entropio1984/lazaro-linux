@@ -39,6 +39,7 @@
 import ipaddress
 import json
 import os
+import pwd
 import re
 import shlex
 import shutil
@@ -513,7 +514,7 @@ def impresoras_de_registros(regs):
             e["uri"] = ""
         if "_ipp" in e["servicios"]:
             e["uri_dnssd"] = "dnssd://%s._ipp._tcp.local/%s" % (
-                urllib.parse.quote(e["nombre"]), ("?uuid=" + e["uuid"]) if e["uuid"] else "")
+                urllib.parse.quote(e["nombre"], safe=""), ("?uuid=" + e["uuid"]) if e["uuid"] else "")
         else:
             e["uri_dnssd"] = ""
         if e["uri"]:
@@ -936,10 +937,22 @@ def apk_turno(argumentos, usb=()):
     orden = ["apk"] + argumentos
     for repo in usb:
         orden[1:1] = ["--repository", repo]
+    # Se espera como mucho 15 minutos (como Memorias USB): si otro
+    # programa tiene apk tomado más tiempo, se avisa en vez de quedar
+    # colgado para siempre.
     try:
         import fcntl
         candado = open(CANDADO_APK, "w")
-        fcntl.flock(candado, fcntl.LOCK_EX)
+        fin = time.time() + 900
+        while True:
+            try:
+                fcntl.flock(candado, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() >= fin:
+                    candado.close()
+                    return 75, _("Otro programa de Lázaro está instalando: prueba más tarde.")
+                time.sleep(2)
     except (OSError, ImportError):
         candado = None
     try:
@@ -1025,6 +1038,13 @@ def raiz_configurar(datos):
         detalle("Nombre de cola no válido")
         return 2
     usuario = datos.get("usuario") or ""
+    # Con la ventana de la contraseña, quien la pidió lo dice pkexec (no
+    # lo que diga el pedido).
+    if os.environ.get("PKEXEC_UID", "").isdigit():
+        try:
+            usuario = pwd.getpwuid(int(os.environ["PKEXEC_UID"])).pw_name
+        except KeyError:
+            usuario = ""
     papel = "Letter" if datos.get("papel") == "Letter" else "A4"
     registrar("===== Configurar %s (%s) =====" % (cola, json.dumps(datos, ensure_ascii=False)))
 
@@ -1079,7 +1099,7 @@ def raiz_configurar(datos):
     detalle("Dirección: " + uri)
 
     paso(_("Eligiendo el controlador…"))
-    intento = int(datos.get("intento", 0) or 0)
+    intento = max(0, int(datos.get("intento", 0) or 0))
     if datos.get("sin_controlador") and intento == 0:
         # Imprime sin controlador: se prueba primero así (la ventana sabe
         # que el plan B es el controlador de la marca).

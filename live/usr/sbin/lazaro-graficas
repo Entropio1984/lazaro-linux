@@ -40,17 +40,23 @@ CMDLINE="${LAZARO_CMDLINE:-/proc/cmdline}"
 SALIDA="${LAZARO_GRAFICAS:-/run/lazaro/graficas}"
 
 # Valor de "nombre=valor" en la línea de comandos del kernel.
+# set -f: un "*" en la línea del kernel no se expande con los archivos
+# de la carpeta actual.
 parametro() {
+	set -f
 	for p in $(cat "$CMDLINE" 2>/dev/null); do
-		case "$p" in "$1"=*) echo "${p#*=}"; return 0 ;; esac
+		case "$p" in "$1"=*) set +f; echo "${p#*=}"; return 0 ;; esac
 	done
+	set +f
 	return 1
 }
 
 tiene_parametro() {
+	set -f
 	for p in $(cat "$CMDLINE" 2>/dev/null); do
-		[ "$p" != "$1" ] || return 0
+		[ "$p" != "$1" ] || { set +f; return 0; }
 	done
+	set +f
 	return 1
 }
 
@@ -89,7 +95,7 @@ orden() {
 chip_de() {
 	command -v lspci >/dev/null 2>&1 || return 0
 	lspci -mm -s "$1" 2>/dev/null \
-		| awk -F'"' 'NR == 1 { split($6, p, " "); print p[1] }' || true
+		| awk -F'"' 'NR == 1 { split($6, p, " "); print p[1] }' | tr -cd 'A-Za-z0-9_+-' || true
 }
 
 serie() {

@@ -37,7 +37,8 @@
 #   lazaro-controladores --instalar-alpine [--raiz R]   instala lo de
 #        Alpine que falte (como root; con --raiz, en ese sistema)
 #   lazaro-controladores --instalar CLAVE... [--raiz R]  instala esas
-#        cosas (licencia: solo si ya se aceptó; ver --aceptar)
+#        cosas (licencia: solo si ya se aceptó; ver --aceptar, o
+#        aceptar:CLAVE antes de la clave, en la misma orden)
 #   lazaro-controladores --aceptar CLAVE         anota la licencia aceptada
 #   lazaro-controladores --ventana    ventana para elegir (en la sesión)
 #   lazaro-controladores --vigilar    en la sesión: avisa cuando se
@@ -590,19 +591,25 @@ ventana() {
 		--text="$(_ 'Esto es lo que le falta a tu equipo. Marca lo que quieras instalar.\nLo que se descarga necesita internet.')" \
 		--column="" --column="$(_ 'Clave')" --column="$(_ 'Qué es')" --hide-column=2 --print-column=2 --separator=' ' 2>/dev/null)" || return 0
 	[ -n "$elegidos" ] || return 0
+	# La licencia aceptada va en la misma orden que la instalación
+	# (aceptar:CLAVE): una sola contraseña, no dos.
+	aceptadas=""
 	for c in $elegidos; do
 		case "$c" in
 			ipw2100|ipw2200)
 				if pedir_licencia "$c"; then
-					como_root "$0" --aceptar "$c"
+					aceptadas="$aceptadas aceptar:$c"
 				else
 					elegidos="$(echo " $elegidos " | sed "s/ $c / /")"
 				fi ;;
 		esac
 	done
 	[ -n "$(printf '%s' "$elegidos" | tr -d ' ')" ] || return 0
+	rc=0
 	# shellcheck disable=SC2086
-	salida="$(como_root "$0" --instalar $elegidos 2>&1)" || true
+	salida="$(como_root "$0" --instalar $aceptadas $elegidos 2>&1)" || rc=$?
+	# Cerró la ventana de la contraseña (pkexec: 126): nada que avisar.
+	[ "$rc" != 126 ] || return 0
 	ok="$(printf '%s\n' "$salida" | grep -c 'LAZARO-CONTROLADOR-OK' || true)"
 	no="$(printf '%s\n' "$salida" | grep 'LAZARO-CONTROLADOR-NO' | sed 's/.*-NO //' | tr '\n' ' ')"
 	if [ -n "$no" ]; then
@@ -710,10 +717,20 @@ mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
 
 case "$orden" in
 	--revisar) revisar_sin_repetir ;;
-	--instalar-alpine) instalar_alpine ;;
+	--instalar-alpine) con_turno_apk instalar_alpine ;;
 	--instalar)
+		# Con el turno de apk, como el servicio de arranque: si el primer
+		# arranque o el repositorio están instalando, se espera.
 		err=0
-		for c in $claves; do instalar_una "$c" || err=1; done
+		for c in $claves; do
+			case "$c" in
+				aceptar:ipw2100|aceptar:ipw2200)
+					conf_poner "${c#aceptar:}" aceptado
+					registrar "Licencia aceptada: ${c#aceptar:}"
+					continue ;;
+			esac
+			con_turno_apk instalar_una "$c" || err=1
+		done
 		exit "$err" ;;
 	--aceptar) for c in $claves; do conf_poner "$c" aceptado; registrar "Licencia aceptada: $c"; done ;;
 	--rechazar) for c in $claves; do conf_poner "$c" rechazado; done ;;

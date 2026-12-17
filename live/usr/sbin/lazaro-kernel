@@ -262,7 +262,11 @@ ventana() {
 		no|fallo)
 			zenity --question --width=520 --title="$(_ 'Kernel Lázaro')" --ok-label="$(_ 'Instalar y probar')" --cancel-label="$(_ 'Cerrar')" \
 				--text="$texto\n$(_ 'Al instalarlo, el próximo arranque es de prueba: si algo falla, reinicia y el equipo vuelve solo al kernel de Alpine. Necesita internet.')" >/dev/null 2>&1 || return 0
-			if salida="$(como_root "$0" --instalar 2>&1)"; then
+			rc=0
+			salida="$(como_root "$0" --instalar 2>&1)" || rc=$?
+			# 126: cerró la ventana de la contraseña (pkexec), sin aviso.
+			[ "$rc" != 126 ] || return 0
+			if [ "$rc" = 0 ]; then
 				zenity --question --width=420 --title="$(_ 'Kernel Lázaro')" --ok-label="$(_ 'Reiniciar ahora')" --cancel-label="$(_ 'Después')" \
 					--text="$(_ 'Instalado. El próximo arranque prueba el kernel Lázaro.')" >/dev/null 2>&1 && { loginctl reboot 2>/dev/null || como_root reboot; }
 			else
@@ -271,7 +275,10 @@ ventana() {
 		*)
 			zenity --question --width=520 --title="$(_ 'Kernel Lázaro')" --ok-label="$(_ 'Volver al kernel de Alpine')" --cancel-label="$(_ 'Cerrar')" \
 				--text="$texto" >/dev/null 2>&1 || return 0
-			if salida="$(como_root "$0" --quitar 2>&1)"; then
+			rc=0
+			salida="$(como_root "$0" --quitar 2>&1)" || rc=$?
+			[ "$rc" != 126 ] || return 0
+			if [ "$rc" = 0 ]; then
 				zenity --info --width=380 --title="$(_ 'Kernel Lázaro')" --text="$(_ 'Listo. Al reiniciar se usa el kernel de Alpine.')" >/dev/null 2>&1 || true
 			else
 				zenity --error --width=460 --title="$(_ 'Kernel Lázaro')" --text="$(_ 'No se pudo.')\n\n$(printf '%s' "$salida" | tail -n 3 | sin_marcas)" >/dev/null 2>&1 || true

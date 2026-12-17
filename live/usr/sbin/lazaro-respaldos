@@ -380,9 +380,16 @@ def nombre_no_sirve(nombre):
         bool(RESERVADOS.match(nombre))
 
 
+def sin_anidadas(rels):
+    """Sin las carpetas que ya están dentro de otra elegida (Documentos y
+    Documentos/Trabajo): si no, se contaban dos veces y salía "No cabe"."""
+    return [r for r in rels if not any(o != r and (r + "/").startswith(o + "/") for o in rels)]
+
+
 def analizar(rels, carpeta_copia, formato, parar=None):
     """Cuánto falta copiar (lo que no está o cambió de tamaño o fecha en
     la copia) y qué no se va a poder guardar en ese formato."""
+    rels = sin_anidadas(rels)
     total = falta = 0
     grandes, malos = [], []
     margen = 2 if formato in SIN_PERMISOS else 0
@@ -569,10 +576,15 @@ def respaldar(punto, rels_o_rutas):
         rel = os.path.relpath(os.path.realpath(ruta), os.path.realpath(CASA))
         if not relativa_segura(rel):
             raise Problema(_("Solo se pueden guardar carpetas de tu carpeta personal: %s") % c)
+        # La caché y la papelera no se copian nunca (rsync las saltaría y
+        # quedaría una copia vacía).
+        if any(excluida("/".join(rel.split("/")[:i]), True) for i in range(1, rel.count("/") + 2)):
+            raise Problema(_("Esa carpeta no se guarda en las copias (caché o papelera): %s") % c)
         if rel not in rels:
             rels.append(rel)
     if not rels:
         raise Problema(_("Elige al menos una carpeta."))
+    rels = sin_anidadas(rels)
     programa = rsync()
     cerrojo = candado()
     try:
@@ -1075,7 +1087,7 @@ def ventana_principal():
             if d is None:
                 info_copia.set_text("")
             else:
-                total = sum(estado["pesos"].get(r) or 0 for r in rels)
+                total = sum(estado["pesos"].get(r) or 0 for r in sin_anidadas(rels))
                 partes = [_("Elegido: %s. Libre en el disco: %s.") % (tamano(total), tamano(d["libre"]))]
                 if any(c["propia"] for c in d["copias"]):
                     partes.append(_("Ya hay una copia tuya en este disco: solo se copiará lo nuevo o cambiado."))

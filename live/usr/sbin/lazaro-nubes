@@ -147,6 +147,8 @@ ventana() {
 			zenity --progress --pulsate --auto-close --no-cancel --width=420 --title="$TITULO" \
 				--text="$(_ 'Descargando rclone y lo que necesita…')" >/dev/null 2>&1
 		rc="$(cat "$sal.rc" 2>/dev/null || echo 1)"
+		# Cerró la ventana de la contraseña (pkexec: 126): sin aviso.
+		[ "$rc" != 126 ] || { rm -rf "$sal_dir"; return 1; }
 		if [ "$rc" != 0 ] || faltan_paquetes; then
 			zenity --error --width=460 --title="$TITULO" \
 				--text="$(_ 'No se pudo instalar. Revisa la conexión a internet y vuelve a intentar.')\n\n$(tail -n 3 "$sal" | sed 's/[&<>]/ /g')" >/dev/null 2>&1 || true
@@ -156,7 +158,7 @@ ventana() {
 	fi
 	if ! app > "$sal" 2>&1 || ! app_al_dia; then
 		zenity --error --width=460 --title="$TITULO" \
-			--text="$(_ 'No se pudo instalar la aplicación.')\n\n$(tail -n 3 "$sal" | sed 's/\x1b\[[0-9;]*m//g; s/[&<>]/ /g')" >/dev/null 2>&1 || true
+			--text="$(_ 'No se pudo instalar la aplicación.')\n\n$(tail -n 3 "$sal" | sed "s/$(printf '\033')\[[0-9;]*m//g; s/[&<>]/ /g")" >/dev/null 2>&1 || true
 		rm -rf "$sal_dir"
 		return 1
 	fi

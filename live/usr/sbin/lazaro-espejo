@@ -686,12 +686,30 @@ def ventana():
             barra.show()
 
             def trabajo():
-                espejos = candidatos(estado.get("actual"))
-                resultados = medir(espejos, estado["rama"], arquitectura(), avance, estado["parar"])
+                # Un error inesperado no deja la ventana "buscando" para
+                # siempre: se muestra como "ningún espejo respondió".
+                try:
+                    espejos = candidatos(estado.get("actual"))
+                    resultados = medir(espejos, estado["rama"], arquitectura(), avance, estado["parar"])
+                except Exception:  # noqa: BLE001
+                    resultados = []
                 if not estado["parar"].is_set():
                     GLib.idle_add(mostrar, resultados)
 
             threading.Thread(target=trabajo, daemon=True).start()
+
+        # Elegir otro de la lista (aunque el primero sea el que ya se usa)
+        # muestra «Usar el elegido».
+        def seleccion_cambiada(sel):
+            if estado["trabajando"] or estado.get("aplicando"):
+                return
+            modelo_sel, it = sel.get_selected()
+            if it is not None and modelo_sel[it][0] != estado.get("actual"):
+                b_usar.show()
+            else:
+                b_usar.hide()
+
+        lista.get_selection().connect("changed", seleccion_cambiada)
 
         # Mientras se cambia el espejo: la barra se mueve, dice el paso en
         # curso y cuánto lleva. Con una conexión mala, "apk update" puede

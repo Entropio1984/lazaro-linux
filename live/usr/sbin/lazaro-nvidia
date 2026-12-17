@@ -752,6 +752,17 @@ version_instalada() { # PAQUETE
 # ese); las de los otros kernels instalados (por ejemplo, el Kernel
 # Lázaro junto al LTS) se intentan aparte: sin internet, el USB de la
 # Completa puede no traerlas, y eso no tiene que frenar la instalación.
+# Un programa de Lázaro a la vez instala paquetes (el mismo candado que
+# usan Controladores, el repositorio y el primer arranque): se espera el
+# turno en vez de chocar con "Unable to lock database".
+apk_turno() { # ARGUMENTOS DE APK...
+	if [ -z "$DESTINO" ] && command -v flock >/dev/null 2>&1 && [ -w /run ]; then
+		(exec 8>/run/lazaro-apk.lock && flock 8 && apk "$@" 8>&-)
+	else
+		apk "$@"
+	fi
+}
+
 cabeceras() { # [REPOSITORIO]
 	c_uso=$(uname -r)
 	c_uso=${c_uso##*-}
@@ -779,13 +790,13 @@ cabeceras() { # [REPOSITORIO]
 	# si el equipo ya actualizó su lista de paquetes, apk elegiría
 	# versiones nuevas que el USB no trae. Si no alcanza, con todo.
 	# shellcheck disable=SC2086
-	if [ -z "${1:-}" ] || ! apk add --no-progress --no-network --repositories-file /dev/null \
+	if [ -z "${1:-}" ] || ! apk_turno add --no-progress --no-network --repositories-file /dev/null \
 		--repository "$1" $c_paq </dev/null 2>/dev/null; then
 		# shellcheck disable=SC2086
-		apk add --no-progress ${1:+--repository "$1"} $c_paq </dev/null || return 1
+		apk_turno add --no-progress ${1:+--repository "$1"} $c_paq </dev/null || return 1
 	fi
 	for c_p in $c_otros; do
-		apk add --no-progress ${1:+--repository "$1"} "$c_p" </dev/null \
+		apk_turno add --no-progress ${1:+--repository "$1"} "$c_p" </dev/null \
 			|| echo "aviso: no se pudieron instalar $c_p (ese kernel queda sin el controlador hasta Reparar con internet)" >&2
 	done
 	return 0
@@ -943,9 +954,9 @@ instalar_desde() { # CARPETA TAR RUN
 	paso paquetes
 	cabeceras "$1/apks" || falla cabeceras "no se pudieron instalar las cabeceras del kernel $(uname -r) (si actualizaste el kernel, conecta internet)"
 	# Primero solo con el USB (sin internet), como las cabeceras.
-	apk add --no-progress --no-network --repositories-file /dev/null --repository "$1/apks" \
+	apk_turno add --no-progress --no-network --repositories-file /dev/null --repository "$1/apks" \
 		"$PAQUETE~$VERSION" zstd </dev/null 2>/dev/null \
-		|| apk add --no-progress --repository "$1/apks" "$PAQUETE~$VERSION" zstd </dev/null \
+		|| apk_turno add --no-progress --repository "$1/apks" "$PAQUETE~$VERSION" zstd </dev/null \
 		|| falla paquetes "no se pudo instalar $PAQUETE $VERSION desde el USB"
 	paso compilar
 	compilar_modulo "$PAQUETE" "$VERSION"
@@ -1022,7 +1033,7 @@ quitar_todo() {
 		# Si falla, el initramfs igual tiene que quedar sin la lista
 		# negra de nouveau (desactivar no lo rehízo: SIN_INITRAMFS).
 		# shellcheck disable=SC2086
-		apk del --no-progress $quitar </dev/null \
+		apk_turno del --no-progress $quitar </dev/null \
 			|| { rehacer_initramfs_todos; falla quitar "no se pudieron quitar los paquetes$quitar: el controlador queda desactivado (nouveau) y sus archivos siguen ahí"; }
 	fi
 	# Los módulos que compiló el instalador (akms no podía en el chroot).

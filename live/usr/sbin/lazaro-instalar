@@ -1510,7 +1510,9 @@ paso_ajustes() {
 		log "NVIDIA con el controlador propietario: Firefox se instala de Flathub, con aceleración de video y 3D."
 	fi
 
-	if [ -e "$raiz/usr/share/zoneinfo/$zona" ]; then
+	# Una zona de verdad (America/Bogota): un archivo de zoneinfo, sin "..".
+	case "$zona" in *..* | /* | "") zona=UTC_no_valida ;; esac
+	if [ -f "$raiz/usr/share/zoneinfo/$zona" ]; then
 		ln -sf "/usr/share/zoneinfo/$zona" "$raiz/etc/localtime"
 		echo "$zona" > "$raiz/etc/timezone"
 	else

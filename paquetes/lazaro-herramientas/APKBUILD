@@ -9,7 +9,7 @@ pkgrel=${LAZARO_REL:-0}
 pkgdesc="Herramientas de Lázaro Linux: bienvenida, afinador, controladores, diagnóstico, kernel Lázaro y repositorio"
 url="https://github.com/Entropio1984/lazaro-linux"
 arch="noarch"
-license="custom"
+license="GPL-3.0-or-later"
 # La Bienvenida y el Actualizador son programas de Python con GTK 3 (GTK
 # ya viene con el escritorio y con Firefox; se nombra igual por si acaso).
 # rsync: Copias de seguridad (lazaro-respaldos).

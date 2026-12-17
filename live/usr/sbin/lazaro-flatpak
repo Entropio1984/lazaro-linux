@@ -353,6 +353,8 @@ ventana() {
 		zenity --progress --pulsate --auto-close --no-cancel --width=420 --title="$TITULO" \
 			--text="$(_ 'Activando Flatpak y Flathub…')" >/dev/null 2>&1
 	rc="$(cat "$sal.rc" 2>/dev/null || echo 1)"
+	# Cerró la ventana de la contraseña (pkexec: 126): nada que avisar.
+	[ "$rc" != 126 ] || { rm -rf "$sal_dir"; return 0; }
 	brave_origin
 	if [ "$rc" = 0 ]; then
 		zenity --info --width=440 --title="$TITULO" \

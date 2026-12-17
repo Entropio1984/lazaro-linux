@@ -48,7 +48,7 @@ CMDLINE="${LAZARO_CMDLINE:-/proc/cmdline}"
 ESCRITORIOS_PESADOS="gnome plasma sway xfce-wayland"
 # 32 GB tal como lo anuncia el fabricante (un disco "de 32 GB" trae algo
 # menos de 32 000 000 000 bytes); se deja margen.
-DISCO_PEQUENO=34000000000
+DISCO_PEQUENO_MB=32425
 
 serie() {
 	[ -c /dev/ttyS0 ] || return 0
@@ -90,9 +90,9 @@ tiene_3d() {
 	echo no
 }
 
-# Tamaño en bytes del disco interno más grande: sin contar los
+# Tamaño en MB del disco interno más grande: sin contar los
 # extraíbles ni el que tiene algo montado (el USB de la live).
-disco_bytes() {
+disco_mb() {
 	mayor=0
 	for b in "$SYS"/block/*; do
 		[ -r "$b/size" ] || continue
@@ -104,14 +104,18 @@ disco_bytes() {
 		if awk -v d="/dev/$n" 'index($1, d) == 1 && substr($1, length(d) + 1) ~ /^(p?[0-9]+)?$/ { f = 1 } END { exit !f }' "$MOUNTS" 2>/dev/null; then
 			continue
 		fi
-		bytes=$(( $(cat "$b/size") * 512 ))
+		# En MB (sectores de 512 bytes): las cuentas quedan chicas también
+		# en 32 bits.
+		sectores="$(cat "$b/size" 2>/dev/null || true)"
+		case "$sectores" in ""|*[!0-9]*) continue ;; esac
+		bytes=$(( sectores / 2048 ))
 		[ "$bytes" -le "$mayor" ] || mayor="$bytes"
 	done
 	echo "$mayor"
 }
 
 disco_texto() {
-	awk -v b="$1" 'BEGIN { printf "%d GB", int(b / 1000000000 + 0.5) }'
+	awk -v b="$1" 'BEGIN { printf "%d GB", int(b * 1048576 / 1000000000 + 0.5) }'
 }
 
 # Copia intacta de las configuraciones, para poder repetir sin acumular
@@ -178,7 +182,7 @@ escribir_programas() { # DISCO_PEQUENO(si/no) TEXTO_DISCO
 mb="$(memoria_mb)"
 ram="$(memoria_texto "$mb")"
 acel="$(tiene_3d)"
-disco="$(disco_bytes)"
+disco="$(disco_mb)"
 
 # Memoria: 1600 y 3300 MB dejan pasar equipos de 2 y 4 GB, cuyo MemTotal
 # queda por debajo: el núcleo y la gráfica integrada (hasta 256 MB, o más
@@ -245,7 +249,8 @@ ocultos=""
 nv_aviso=""
 if [ "$nv_decision" = seguro ]; then
 	ocultos="$ESCRITORIOS_PESADOS"
-	frase="$frase Con tu NVIDIA en modo gráfico seguro no se ofrecen GNOME, Plasma, Sway ni XFCE Wayland: irían a baja resolución y muy lentos."
+	# La ISO de 32 bits solo trae IceWM: no se nombran los que no tiene.
+	[ "$escritorio" = icewm ] || frase="$frase Con tu NVIDIA en modo gráfico seguro no se ofrecen GNOME, Plasma, Sway ni XFCE Wayland: irían a baja resolución y muy lentos."
 	[ "$nv_oficial" = no ] || frase="$frase Con XFCE, MATE o LXQt se instala el controlador oficial de NVIDIA."
 elif [ "$nv_ctl" = propietario ]; then
 	case "$nv_rama" in
@@ -264,7 +269,7 @@ pequeno=no
 disco_txt=desconocido
 if [ "$disco" -gt 0 ]; then
 	disco_txt="$(disco_texto "$disco")"
-	[ "$disco" -ge "$DISCO_PEQUENO" ] || pequeno=si
+	[ "$disco" -ge "$DISCO_PEQUENO_MB" ] || pequeno=si
 fi
 
 escribir_escritorios "$escritorio" "$frase" "$pesada" "$ocultos"

@@ -58,16 +58,18 @@ _() {
 		}
 		function cadena(l) { sub(/^[^"]*"/, "", l); sub(/"[ \t]*$/, "", l); return sin_escapes(l) }
 		function cerrar() {
-			if (hallado == "" && estado == "str" && id == clave && str != "") hallado = str
+			# Las dudosas ("#, fuzzy") no se usan: sale el original.
+			if (hallado == "" && estado == "str" && id == clave && str != "" && !dudosa) hallado = str
 			return hallado != ""
 		}
 		BEGIN {
 			clave = ENVIRON["LT_CLAVE"]
 			gsub(/\\n/, "\n", clave)
 		}
-		/^msgid / { if (cerrar()) exit; estado = "id"; id = cadena($0); str = ""; next }
+		/^msgid / { if (cerrar()) exit; estado = "id"; id = cadena($0); str = ""; dudosa = marca; marca = 0; next }
 		/^msgstr / { estado = "str"; str = cadena($0); next }
 		/^"/ { if (estado == "id") id = id cadena($0); else if (estado == "str") str = str cadena($0); next }
+		/^#,.*fuzzy/ { if (cerrar()) exit; estado = ""; marca = 1; next }
 		/^[ \t]*(#|$)/ { if (cerrar()) exit; estado = ""; next }
 		END {
 			# Con "exit" se llega aquí ya con el texto hallado.

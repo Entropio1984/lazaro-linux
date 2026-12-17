@@ -333,6 +333,13 @@ sys.exit(g["orden_cli"](["--respaldar", sys.argv[2], "Documentos"]))
 EOF
 es "un error del sistema se explica sin mostrar el error de Python" '[ "$rc" = 1 ] && grep -q "No se pudo terminar" "$TMP/sal.txt" && ! grep -q Traceback "$TMP/sal.txt"'
 
+es "carpetas anidadas se cuentan una vez (Documentos y Documentos/sub)" \
+	'python3 -c "import runpy,sys; g=runpy.run_path(sys.argv[1]); sys.exit(g[\"sin_anidadas\"]([\"Documentos\", \"Documentos/sub\", \"Imágenes\", \"Doc\"]) != [\"Documentos\", \"Imágenes\", \"Doc\"])" "$PROG"'
+rc=0
+mkdir -p "$C/.cache"
+respaldar "$M/ana/EXT4" .cache > "$TMP/sal.txt" 2>&1 || rc=$?
+es "la caché no se puede elegir para copiar" '[ "$rc" != 0 ] && grep -q "caché o papelera" "$TMP/sal.txt"'
+
 # 8. Llega a la ISO, al instalador y a los equipos instalados.
 es "va en lazaro-herramientas" 'grep -qw "lazaro-respaldos" "$DIR/repo/herramientas.sh"'
 es "el paquete pide rsync" 'grep -q "^depends=.*rsync" "$DIR/paquetes/lazaro-herramientas/APKBUILD"'
