@@ -54,6 +54,9 @@ mb "$S/var/log/messages.0" 1
 mb "$S/var/log/rc.log.1.gz" 1
 echo intento > "$S/var/log/lightdm/lightdm.log.old"
 echo intento > "$S/var/log/lightdm/x-0.log.old"
+# Samba: un registro por equipo, en uso, que termina en la dirección.
+mkdir -p "$S/var/log/samba"
+echo conexion > "$S/var/log/samba/log.192.168.1.20"
 echo activo > "$S/var/log/lazaro-instalar.log"
 
 export LAZARO_ESPACIO_CASA="$C" LAZARO_ESPACIO_SISTEMA="$S" LAZARO_ESPACIO_PROC="$TMP/proc"
@@ -190,6 +193,7 @@ raiz --idioma 'es;rm' limpiar registros > /dev/null 2>&1 || rc=$?
 es "--raiz con un idioma raro sigue en español y no rompe" '[ "$rc" = 0 ]'
 es "registros rotados borrados" '[ ! -e "$S/var/log/messages.0" ] && [ ! -e "$S/var/log/rc.log.1.gz" ]'
 es "registros activos y los .old del diagnóstico quedan" '[ -f "$S/var/log/messages" ] && [ -f "$S/var/log/lazaro-instalar.log" ] && [ -f "$S/var/log/lightdm/lightdm.log.old" ] && [ -f "$S/var/log/lightdm/x-0.log.old" ]'
+es "el registro de Samba en uso (log.192.168.1.20) queda" '[ -f "$S/var/log/samba/log.192.168.1.20" ]'
 es "queda escrito en el registro" 'grep -q "borrado .*messages.0" "$TMP/espacio.log"'
 # Otro programa tiene el candado de apk: no se espera para siempre.
 # Solo si se puede tomar el candado (si existe y es de otro, no se prueba).

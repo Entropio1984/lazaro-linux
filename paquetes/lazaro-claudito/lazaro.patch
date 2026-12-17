@@ -134,7 +134,7 @@ diff -ruN a/.config/quickshell/sway-bar/modules/KeybindsPopup.qml b/.config/quic
 +            "f=\"$HOME/.config/sway/config\"; [ -r \"$f\" ] || f=/etc/sway/config\n" +
 +            "grep -v '^[[:space:]]*include[[:space:]]' \"$f\"\n" +
 +            "sed -n 's/^[[:space:]]*include[[:space:]][[:space:]]*//p' \"$f\" | while IFS= read -r g; do\n" +
-+            "  eval \"set -- $g\"\n" +
++            "  g=${g%%#*}; g=$(printf '%s' \"$g\" | tr -d '\\042\\047' | sed \"s|^~/|$HOME/|; s|[$]{\\{0,1\\}HOME}\\{0,1\\}|$HOME|g\"); set -- $g\n" +
 +            "  for x in \"$@\"; do [ -f \"$x\" ] && grep -v '^[[:space:]]*include[[:space:]]' \"$x\"; done\n" +
 +            "done\n" +
 +            "true"]

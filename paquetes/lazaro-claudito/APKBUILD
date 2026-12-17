@@ -30,7 +30,8 @@ arch="noarch"
 license="GPL-3.0-only"
 # Lo que usan los módulos de la barra (README de sway-bar): Quickshell, la
 # fuente de los iconos, red (nmcli), batería (UPower), bloqueo (swaylock),
-# brillo, música, notificaciones, portapapeles, el tema claro/oscuro
+# brillo, música, notificaciones, portapapeles, las teclas de volumen
+# (pactl), el tema claro/oscuro
 # (claudito-theme es de bash y usa adw-gtk3 y gsettings) y waybar, que
 # queda por si Quickshell no arranca.
 depends="
@@ -46,6 +47,7 @@ depends="
 	playerctl
 	libnotify
 	wl-clipboard
+	pulseaudio-utils
 	waybar
 	"
 options="!check"
@@ -113,7 +115,7 @@ da0b92bd075cf0e907366d8971ca9528b13819bc8bac54b10dc8f9f7455997a979fc240976b76ab6
 b7f5f41d633f8125449d57b6fb855ed97c2fad416102edd59051c37dcbe73a4d1e7e15977a0edac2dbc8547de97319c2ae8ac624801c456ef687dce847578f49  claudito-fondos-20261120.tar.gz
 9f0a1de507da32634c3c50672a550b4abb59baa424655b1a1e9b90e7a45b88a340e34cbad2b3c59357453be765c29590603fba0f1170d6ea5e1c710a40f6984d  claudito-programas-20261120.tar.gz
 142b2495ea0be0efed3679d2814da54915ac9836aeea8530fa5e41d268c1863e31f34bbb4e6d4742bb171b13fe8b9179773b4ddf342d1d1be0d38674fe624751  claudito-paleta-20261120.tar.gz
-82c901ee05e4358f257104119cb3917e773cecbb8cfb6b91ee1d6cd7f9b159fe0605a91e4009a2a2c2db4096d8387e0bdd1b53e35c26edc26eefe5f08b3a13bf  lazaro.patch
-50f02838b66bcc959dd7170805bc44b142497ba476ae43a429e63456ada2dc75f94cc33b8061db76d17feb6bca5b265b9823375c394c5d1ad650ca395e43f63c  lazaro-claudito
-8ff76e5c89173de551213fc900d9d1a687f3f257ddca80ca3aa917242a0bdc725cddd54fa720de9b49a21a4021e0067d16a95294804a5b12208754f790509135  60-lazaro-claudito.conf
+24846ef64fc3c1a7367aa2dc845acc0548546b5b4b565b66b9957e9906d1d1bc1fdee303811a69a1be104823da37ae33d8efcc50433ba12579e0a5bf52f6a63a  lazaro.patch
+ee83677c181219e5420defe95299af9abd506ad238963c8e59009b491e57f550ecc1a0475cacabe29284f85e3be4f79d457cd4200b945753a4ec98b31d796bb3  lazaro-claudito
+844ef210762209d2811ad8e9a5509513487ec68299f5acfa63da6f516c184760627e0cce2b2e31feb5739038c6cc39b72c827be8673c28b33804d4c6eb39c2fc  60-lazaro-claudito.conf
 "

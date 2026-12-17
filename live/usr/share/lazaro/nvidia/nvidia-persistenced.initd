@@ -58,6 +58,21 @@ start() {
 
 stop() {
 	ebegin "Parando nvidia-persistenced"
+	# La carpeta del PID es del usuario del demonio: antes de matar como
+	# root se mira que ese número sea de verdad nvidia-persistenced del
+	# sysroot (un archivo cambiado no hace matar otro programa).
+	pid=$(cat "$pidfile" 2>/dev/null)
+	case "$pid" in
+		"" | *[!0-9]*) rm -f "$pidfile"; eend 0; return 0 ;;
+	esac
+	[ -d "/proc/$pid" ] || { rm -f "$pidfile"; eend 0; return 0; }
+	exe=$(readlink "/proc/$pid/exe" 2>/dev/null)
+	if [ "${exe% (deleted)}" != "$raiz/usr/bin/nvidia-persistenced" ]; then
+		ewarn "El PID de $pidfile no es nvidia-persistenced: no se toca."
+		rm -f "$pidfile"
+		eend 0
+		return 0
+	fi
 	start-stop-daemon --stop --pidfile "$pidfile" --retry TERM/10/KILL/5
 	eend $?
 }

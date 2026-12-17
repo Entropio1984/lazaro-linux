@@ -376,6 +376,16 @@ cp "$PUB"/APKINDEX.tar.gz "$PUB"/lazaro-herramientas-*.apk "$TMP/releases/repo-v
 rv --sincronizar 2>/dev/null && [ -s "$LV/APKINDEX.tar.gz" ] &&
 	ok "versión: si repo-v3.25 todavía no está, usa la de la ISO" || mal "versión: no usó repo-v3.24 de respaldo"
 contiene "versión: lo anota en el registro" "se prueba con repo-v3.24" "$RV/var/log/lazaro-repositorio.log"
+# Con la Release de respaldo (otra versión de Alpine) solo sirven las
+# herramientas: el kernel Lázaro de 3.24 no se baja en un sistema 3.25,
+# aunque esté instalado, y --con-kernel no sigue.
+printf 'P:linux-lazaro\nV:6.18.50-r0\n\n' >> "$RV/lib/apk/db/installed"
+rv --sincronizar 2>/dev/null && [ ! -e "$LV/linux-lazaro-6.18.59-r0.apk" ] &&
+	ok "versión: con la de respaldo no baja el kernel de otra versión de Alpine" || mal "versión: con la de respaldo bajó el kernel de otra versión"
+rc=0
+rv --sincronizar --con-kernel 2>/dev/null || rc=$?
+espera "versión: con la de respaldo, --con-kernel avisa que falta publicarlo" "$rc" 3
+: > "$RV/lib/apk/db/installed"
 mkdir -p "$TMP/releases/repo-v3.25"
 (cd "$TMP/indice" && printf 'C:Q1abc=\nP:lazaro-herramientas\nV:0.2-r1\n\n' > APKINDEX && tar -czf "$TMP/releases/repo-v3.25/APKINDEX.tar.gz" APKINDEX)
 echo "lazaro-herramientas 0.2-r1" > "$TMP/releases/repo-v3.25/lazaro-herramientas-0.2-r1.apk"

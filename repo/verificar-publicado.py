@@ -23,9 +23,11 @@ Sale con 0 si lo que queda en CARPETA es de confianza.
 
 import base64
 import hashlib
+import io
 import os
 import subprocess
 import sys
+import tarfile
 import tempfile
 import zlib
 
@@ -54,17 +56,20 @@ def miembros(datos):
 
 def tar_archivos(suelto):
     """Nombre y contenido de cada archivo de un tar (aunque le falte el
-    final, como el de la firma de abuild-sign)."""
+    final, como el de la firma de abuild-sign). Con tarfile, que entiende
+    las cabeceras PAX (./PaxHeaders/...) y no se cae con una cabecera
+    dañada: eso es una Falla."""
     archivos = {}
-    pos = 0
-    while pos + 512 <= len(suelto):
-        cab = suelto[pos:pos + 512]
-        if cab == b"\0" * 512:
-            break
-        nombre = cab[:100].split(b"\0")[0].decode("utf-8", "replace")
-        tam = int(cab[124:136].split(b"\0")[0].strip() or b"0", 8)
-        archivos[nombre] = suelto[pos + 512:pos + 512 + tam]
-        pos += 512 + (tam + 511) // 512 * 512
+    try:
+        with tarfile.open(fileobj=io.BytesIO(suelto + b"\0" * 1024), mode="r:") as t:
+            for m in t:
+                if not m.isfile():
+                    continue
+                f = t.extractfile(m)
+                nombre = m.name[2:] if m.name.startswith("./") else m.name
+                archivos[nombre] = f.read() if f else b""
+    except (tarfile.TarError, ValueError, EOFError, OSError) as e:
+        raise Falla(f"tar dañado: {e}")
     return archivos
 
 
@@ -120,7 +125,7 @@ def revisar_apk(ruta, suma):
     if "Q1" + base64.b64encode(hashlib.sha1(control[0]).digest()).decode() != suma:
         raise Falla("su parte de control no es la del índice")
     pkginfo = tar_archivos(control[1]).get(".PKGINFO", b"").decode("utf-8", "replace")
-    datahash = [l.split("=", 1)[1].strip() for l in pkginfo.split("\n") if l.startswith("datahash")]
+    datahash = [l.split("=", 1)[1].strip() for l in pkginfo.split("\n") if l.replace(" ", "").startswith("datahash=")]
     if len(datahash) != 1:
         raise Falla("sin datahash")
     if hashlib.sha256(datos[0]).hexdigest() != datahash[0]:

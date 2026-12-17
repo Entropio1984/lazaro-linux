@@ -224,8 +224,18 @@ brave_origin() { # [RAIZ]
 	fi
 	[ -d "$bo_r/var/lib/flatpak/app/com.brave.Browser" ] || return 0
 	brave_origin_en "$bo_r/etc/skel"
+	# En un sistema en uso (sin RAIZ), cada carpeta la escribe su dueño
+	# (su): como administrador, un enlace que la persona dejó en su
+	# carpeta (~/.config hacia /etc) haría escribir en otro lado. Con
+	# RAIZ (el instalador) las cuentas son recién creadas.
+	bo_prog="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 	awk -F: '$3 >= 1000 && $3 < 60000 && $6 ~ /^\/home\// { print $1 ":" $6 }' "$bo_r/etc/passwd" 2>/dev/null |
 		while IFS=: read -r bo_u bo_h; do
+			if [ -z "$bo_r" ]; then
+				[ -d "$bo_h" ] || continue
+				su -s /bin/sh "$bo_u" -c 'HOME="$1" sh "$2" --brave-origin' sh "$bo_h" "$bo_prog" </dev/null >/dev/null 2>&1 || true
+				continue
+			fi
 			bo_uid="$(awk -F: -v u="$bo_u" '$1 == u { print $3 ":" $4 }' "$bo_r/etc/passwd")"
 			brave_origin_en "$bo_r$bo_h" "$bo_uid"
 		done
@@ -242,8 +252,17 @@ brave_origin() { # [RAIZ]
 discover_escondido() {
 	de_pids="$(pgrep -u "$(id -u)" -x plasma-discover 2>/dev/null)" || return 0
 	# apk o flatpak trabajando: puede ser una instalación de esa tienda.
+	# Discover no lanza apk ni flatpak: instala con sus ayudantes
+	# (apk-polkit para Alpine, flatpak-system-helper para Flathub), o
+	# toma el candado de apk. Si alguno está, no se toca.
 	if pgrep -x apk >/dev/null 2>&1 ||
-		pgrep -f 'flatpak (install|update|uninstall)' >/dev/null 2>&1; then
+		pgrep -f 'flatpak (install|update|uninstall)' >/dev/null 2>&1 ||
+		pgrep -f 'apk-polkit' >/dev/null 2>&1 ||
+		pgrep -f 'flatpak-system-helper' >/dev/null 2>&1; then
+		return 0
+	fi
+	if [ -r /lib/apk/db/lock ] && command -v flock >/dev/null 2>&1 &&
+		! flock -n /lib/apk/db/lock true 2>/dev/null; then
 		return 0
 	fi
 	# shellcheck disable=SC2086 # una lista de números

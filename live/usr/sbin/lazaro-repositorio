@@ -169,6 +169,7 @@ sincronizar() {
 	trap 'rm -rf "$t"' EXIT
 	trap 'exit 130' INT TERM HUP
 	RAMA="$(rama)"
+	RESPALDO=no
 	ok_indice=no
 	e_indice=0
 	if bajar "$(url_base)/$(indice)" "$t/APKINDEX.tar.gz"; then
@@ -179,6 +180,7 @@ sincronizar() {
 		if [ -z "${LAZARO_REPO_URL:-}" ] && [ -n "$r" ]; then
 			registrar "No se pudo bajar repo-$RAMA; se prueba con repo-$r (la de la ISO)."
 			RAMA="$r"
+			RESPALDO=si
 			rm -f "$t/APKINDEX.tar.gz"
 			e_indice=0
 			bajar "$(url_base)/$(indice)" "$t/APKINDEX.tar.gz" && ok_indice=si || e_indice=$?
@@ -224,6 +226,16 @@ sincronizar() {
 	if [ -n "$n_sis" ] && [ -n "$n_pub" ] && [ "$n_pub" -lt "$n_sis" ]; then
 		SALTAR_HERRAMIENTAS=si
 	fi
+	# Con la Release de la ISO (otra versión de Alpine) solo sirven las
+	# herramientas, que no dependen de la versión de Alpine. El kernel
+	# Lázaro y Quickshell se compilaron para la versión anterior: en este
+	# sistema no se bajan ni se instalan hasta que se publique la Release
+	# de su versión.
+	if [ "$RESPALDO" = si ] && [ "$CON_KERNEL" = si ]; then
+		rm -rf "$t"
+		aviso "El kernel Lázaro para Alpine $(rama | sed 's/^v//') todavía no está publicado; llega con la próxima versión de Lázaro."
+		return 3
+	fi
 	# Solo lo que este equipo usa: el kernel (decenas de MB) solo si está
 	# instalado o se va a instalar.
 	paquetes="$(printf '%s\n' "$todos" | while IFS='	' read -r n a; do
@@ -248,6 +260,11 @@ sincronizar() {
 
 instalado() { grep -qx "P:$1" "$RAIZ/lib/apk/db/installed" 2>/dev/null; }
 quiere() { # PAQUETE
+	# Release de respaldo (otra versión de Alpine): solo las herramientas.
+	if [ "$RESPALDO" = si ]; then
+		[ "$1" = lazaro-herramientas ] && [ "$SALTAR_HERRAMIENTAS" != si ]
+		return
+	fi
 	case "$1" in
 		linux-lazaro) [ "$CON_KERNEL" = si ] || instalado linux-lazaro ;;
 		linux-lazaro-dev) { [ "$CON_KERNEL" = si ] && instalado akms; } || instalado linux-lazaro-dev ;;
@@ -370,7 +387,12 @@ activar() {
 		echo "LAZARO-REPOSITORIO-PREPARADO"
 		return 0
 	fi
-	sincronizar_con_candado || die "Sin el repositorio no se puede seguir. Revisa la conexión a internet y vuelve a intentarlo."
+	rc=0
+	sincronizar_con_candado || rc=$?
+	# 3: la Release de esta versión de Alpine todavía no está publicada
+	# (ya lo explicó el aviso); no es culpa de la conexión.
+	[ "$rc" != 3 ] || die "Todavía no se puede: hay que esperar a la próxima versión de Lázaro."
+	[ "$rc" = 0 ] || die "Sin el repositorio no se puede seguir. Revisa la conexión a internet y vuelve a intentarlo."
 	con_turno_apk instalar_herramientas || exit 1
 	con_turno_apk fijar_claudito || true
 	echo "LAZARO-REPOSITORIO-ACTIVO"
@@ -433,6 +455,7 @@ arranque() {
 orden=""
 CON_KERNEL=no
 SALTAR_HERRAMIENTAS=no
+RESPALDO=no
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--raiz) RAIZ="${2%/}"; shift; ajustar_rutas ;;

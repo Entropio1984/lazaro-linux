@@ -106,6 +106,14 @@ CACHES_NAVEGADOR = [".cache/mozilla", ".cache/chromium", ".cache/google-chrome",
 # Los .old no: el diagnóstico lee lightdm.log.old y x-0.log.old (el
 # intento fallido de la pantalla de inicio queda ahí).
 REGISTRO_VIEJO = re.compile(r".+\.(gz|xz|bz2|zst|[0-9]+|[0-9]+\.(gz|xz|bz2|zst))$")
+# Samba (Carpetas en red) escribe un registro por equipo con su dirección
+# al final (/var/log/samba/log.192.168.1.20): termina en número pero está
+# en uso. Esos no son viejos.
+REGISTRO_CON_IP = re.compile(r".*\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}")
+
+
+def registro_viejo(nombre):
+    return bool(REGISTRO_VIEJO.fullmatch(nombre)) and not REGISTRO_CON_IP.fullmatch(nombre)
 
 
 def casa():
@@ -362,7 +370,7 @@ def registros_viejos():
     for d, carpetas, archivos in os.walk(base):
         for a in archivos:
             ruta = os.path.join(d, a)
-            if REGISTRO_VIEJO.fullmatch(a):
+            if registro_viejo(a):
                 try:
                     if stat.S_ISREG(os.lstat(ruta).st_mode):
                         r.append(ruta)
@@ -553,7 +561,7 @@ def raiz_limpiar(categorias):
             base = en_sistema("/var/log")
             for d, _c, archivos, dfd in os.fwalk(base):
                 for a in archivos:
-                    if not REGISTRO_VIEJO.fullmatch(a):
+                    if not registro_viejo(a):
                         continue
                     ruta = os.path.join(d, a)
                     try:
