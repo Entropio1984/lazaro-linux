@@ -392,7 +392,7 @@ def desmontar_iso(carpeta):
         pass
 
 
-def correr_motor(argumentos, entorno_extra=None):
+def correr_motor(argumentos, entorno_extra=None, con_apk=False):
     """El motor, línea por línea: sus PASO= y ERROR= se traducen para la
     ventana; lo demás queda en el registro (y como detalle si falla)."""
     entorno = dict(os.environ)
@@ -400,6 +400,10 @@ def correr_motor(argumentos, entorno_extra=None):
     # La ventana ya tiene el candado del controlador (raiz()): el motor no
     # lo vuelve a pedir.
     entorno["LAZARO_NVIDIA_CANDADO_TOMADO"] = "1"
+    # con_apk: la ventana también tiene el candado de apk; si el motor lo
+    # pidiera otra vez se quedaría esperándose a sí mismo.
+    if con_apk:
+        entorno["LAZARO_APK_CANDADO_TOMADO"] = "1"
     orden = [motor()] + argumentos
     registrar("$ " + " ".join(shlex.quote(o) for o in orden))
     error = ""
@@ -552,7 +556,7 @@ def raiz_instalar(ruta, sesion):
         medio_valido(carpeta)
         candado_apk = abrir_candado(CANDADO_APK, ESPERA_CANDADO)
         try:
-            correr_motor(["--desde-usb", carpeta], sesion)
+            correr_motor(["--desde-usb", carpeta], sesion, con_apk=True)
         finally:
             candado_apk.close()
         gl_nvidia()
@@ -566,7 +570,7 @@ def raiz_instalar(ruta, sesion):
 def raiz_reparar(sesion):
     candado_apk = abrir_candado(CANDADO_APK, ESPERA_CANDADO)
     try:
-        correr_motor(["--reparar"], sesion)
+        correr_motor(["--reparar"], sesion, con_apk=True)
     finally:
         candado_apk.close()
     gl_nvidia()
@@ -595,7 +599,7 @@ def raiz_quitar(borrar):
     if borrar:
         candado_apk = abrir_candado(CANDADO_APK, ESPERA_CANDADO)
         try:
-            correr_motor(["--quitar-todo"])
+            correr_motor(["--quitar-todo"], con_apk=True)
         finally:
             candado_apk.close()
     else:

@@ -70,6 +70,7 @@ cat > "$TMP/motor" <<'EOF'
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 echo "$* | $XDG_SESSION_TYPE:$XDG_CURRENT_DESKTOP:$DESKTOP_SESSION" >> "$T/motor.log"
 echo "candado=${LAZARO_NVIDIA_CANDADO_TOMADO:-}" >> "$T/motor-candado.log"
+echo "$1 apk=${LAZARO_APK_CANDADO_TOMADO:-}" >> "$T/motor-apk.log"
 [ "$1" != --desde-usb ] || [ -d "$2/apks" ] || { echo "ERROR=usb"; exit 1; }
 echo "PASO=paquetes"
 echo "una línea del motor"
@@ -192,6 +193,11 @@ raiz quitar
 es "volver al libre: --desactivar (los archivos se quedan)" '[ "$rc" = 0 ] && grep -q "^--desactivar |" "$TMP/motor.log"'
 raiz quitar --borrar
 es "volver al libre y borrar: --quitar-todo" '[ "$rc" = 0 ] && grep -q "^--quitar-todo |" "$TMP/motor.log"'
+# Con el candado de apk en la mano, la ventana se lo dice al motor (si no,
+# el motor lo pediría otra vez y se quedarían esperándose).
+es "instalar, reparar y borrar: el motor sabe que la ventana tiene el turno de apk" \
+	'grep -qx -- "--desde-usb apk=1" "$TMP/motor-apk.log" && grep -qx -- "--reparar apk=1" "$TMP/motor-apk.log" && grep -qx -- "--quitar-todo apk=1" "$TMP/motor-apk.log"'
+es "desactivar no toma el turno de apk" 'grep -qx -- "--desactivar apk=" "$TMP/motor-apk.log"'
 # Solo la pieza para Flatpak (al instalar no había internet).
 raiz flatpak
 es "flatpak: instala GL.nvidia sin tocar el motor" '[ "$rc" = 0 ] && grep -q "^install --system .*GL.nvidia-620-73-04/" "$TMP/flatpak.log" && [ ! -e "$TMP/motor.log" ]'
