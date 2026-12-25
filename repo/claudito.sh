@@ -1,6 +1,9 @@
 #!/bin/sh
-# Arma Quickshell y lazaro-claudito (Claudito Shell Fusion, la barra de
-# Sway) para el repositorio de Lázaro, firmados como el resto.
+# Arma los paquetes de escritorio que compila Lázaro (solo 64 bits) para
+# su repositorio, firmados como el resto:
+#   - quickshell y lazaro-claudito: Claudito Shell Fusion, la barra de Sway;
+#   - lazaro-nubes-dolphin: los íconos de estado de Lázaro Nubes en Dolphin,
+#     el explorador de archivos de Plasma.
 #
 #   ./repo/claudito.sh            En cualquier Linux con Docker.
 #   ./repo/claudito.sh --dentro   Lo que corre dentro del contenedor.
@@ -36,13 +39,14 @@ if [ "${1:-}" != "--dentro" ]; then
 fi
 
 [ "$(id -u)" -eq 0 ] || die "--dentro debe ejecutarse como root"
-[ "$ALPINE_ARCH" = x86_64 ] || die "Quickshell y Claudito son solo de 64 bits"
+[ "$ALPINE_ARCH" = x86_64 ] || die "estos paquetes son solo de 64 bits"
 printf '%s\n%s\n' "$ALPINE_REPO_MAIN" "$ALPINE_REPO_COMMUNITY" > /etc/apk/repositories
 apk update -q
 . "$LAZARO_DIR/repo/firma.sh"
 
 REPO="$CASA/repo-claudito"
-for pq in quickshell lazaro-claudito; do
+PAQUETES="quickshell lazaro-claudito lazaro-nubes-dolphin"
+for pq in $PAQUETES; do
 	T="$CASA/$pq"
 	rm -rf "$T"
 	cp -r "$LAZARO_DIR/paquetes/$pq" "$T"
@@ -66,7 +70,9 @@ done
 
 rm -rf "${SALIDA:?}/$ALPINE_ARCH"
 mkdir -p "$SALIDA/$ALPINE_ARCH"
-cp "$REPO"/*/"$ALPINE_ARCH"/quickshell-[0-9]*.apk "$REPO"/*/"$ALPINE_ARCH"/lazaro-claudito-[0-9]*.apk "$SALIDA/$ALPINE_ARCH/"
+for pq in $PAQUETES; do
+	cp "$REPO"/*/"$ALPINE_ARCH/$pq"-[0-9]*.apk "$SALIDA/$ALPINE_ARCH/"
+done
 firmar_indice "$SALIDA/$ALPINE_ARCH"
 
 QS_APK="$(ls "$SALIDA/$ALPINE_ARCH"/quickshell-[0-9]*.apk)"
@@ -81,6 +87,14 @@ apk add -q --repository "$SALIDA" lazaro-claudito
 qs --version
 [ -x /usr/bin/lazaro-claudito ] && [ -f /etc/sway/config.d/60-lazaro-claudito.conf ] ||
 	die "lazaro-claudito no dejó su programa o su configuración de Sway"
+# El complemento queda donde lo busca Dolphin y no echa nada en falta (el
+# ldd de musl también resuelve las funciones, no solo las bibliotecas).
+apk add -q --repository "$SALIDA" lazaro-nubes-dolphin
+COMPLEMENTO=/usr/lib/qt6/plugins/kf6/overlayicon/nubes_dolphin.so
+[ -f "$COMPLEMENTO" ] || die "lazaro-nubes-dolphin no dejó $COMPLEMENTO"
+if ldd "$COMPLEMENTO" 2>&1 | grep -iE 'not found|error'; then
+	die "al complemento de Dolphin le falta algo (ver arriba)"
+fi
 
 {
 	echo "FIRMA=$FIRMA"

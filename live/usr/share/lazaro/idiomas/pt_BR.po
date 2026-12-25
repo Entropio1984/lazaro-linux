@@ -3549,3 +3549,6 @@ msgstr "Não foi possível reiniciar a sessão. Saia da sessão e entre de novo 
 
 msgid "Esa carpeta no se guarda en las copias (caché o papelera): %s"
 msgstr "Essa pasta não entra nas cópias (cache ou lixeira): %s"
+
+msgid "Con Lázaro Nubes, Dolphin muestra si cada archivo está sincronizado, en la nube o solo en el equipo"
+msgstr "Com o Lázaro Nubes, o Dolphin mostra se cada arquivo está sincronizado, na nuvem ou só no computador"

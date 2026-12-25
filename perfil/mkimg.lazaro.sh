@@ -276,6 +276,12 @@ fi
 LAZARO_CLAUDITO="lazaro-claudito"
 [ "$LAZARO_ARCH" != x86 ] || LAZARO_CLAUDITO=""
 
+# Los íconos de estado de Lázaro Nubes en Dolphin (los compila build.sh;
+# pesan 40 KB). En la Ligera, que descarga Plasma, llegan en el primer
+# arranque con internet (arreglos/021-dolphin-nubes.sh).
+LAZARO_DOLPHIN="lazaro-nubes-dolphin"
+[ "$LAZARO_ARCH" != x86 ] || LAZARO_DOLPHIN=""
+
 # Controlador propietario de NVIDIA (docs/nvidia/ARQUITECTURA.md): el
 # código del módulo abierto y su firmware GSP (paquetes/nvidia-open), el
 # del módulo 470 para las Kepler (paquetes/nvidia-470; lo
@@ -294,6 +300,7 @@ LAZARO_COMPLETA="gnome gnome-apps-core gdm
 	linux-lts-dev build-base
 	$LAZARO_HARDWARE_COMPLETA
 	$LAZARO_CLAUDITO
+	$LAZARO_DOLPHIN
 	$LAZARO_NVIDIA"
 
 profile_lazaro() {

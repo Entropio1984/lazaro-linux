@@ -29,7 +29,8 @@
 #   lazaro-arreglos --listar    número, estado y título de cada uno
 #   lazaro-arreglos --marcar [--raiz R]   los anota todos como hechos sin
 #        correrlos: lo usa el instalador, porque un sistema recién
-#        instalado ya trae todas las mejoras de su ISO
+#        instalado ya trae todas las mejoras de su ISO (menos los que
+#        dicen "# Instalacion: pendiente")
 #
 # Lo aplicado queda en /var/lib/lazaro/arreglos y el detalle en
 # /var/log/lazaro-arreglos.log.
@@ -84,10 +85,14 @@ listar() {
 
 marcar() {
 	arreglos | while read -r a; do
+		# "# Instalacion: pendiente": también le hace falta a un sistema
+		# recién instalado (necesita el repositorio de Lázaro, que llega con
+		# internet). Corre solo en el primer arranque con red.
+		! grep -q '^# Instalacion: pendiente' "$a" || continue
 		n="$(basename "$a" .sh)"
 		[ -n "$(estado "$n")" ] || anotar "$n" instalacion
 	done
-	echo "LAZARO-ARREGLOS-MARCADOS $(arreglos | wc -l)"
+	echo "LAZARO-ARREGLOS-MARCADOS $(wc -l < "$ESTADO")"
 }
 
 aplicar() {
