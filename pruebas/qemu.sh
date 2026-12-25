@@ -614,6 +614,12 @@ prueba_instalar() {
 			grep -i 'firefox' "$serie" | tail -n 10 >&2 || true
 			return 1
 		fi
+		if [ "$de" = plasma ] && ! grep -q '^\[lazaro\] LAZARO-DOLPHIN-NUBES-INSTALADO' "$serie"; then
+			terminar "$pid"
+			echo "FALLO: en la Completa, Dolphin quedó sin los íconos de estado de Lázaro Nubes (paquete lazaro-nubes-dolphin, $red)." >&2
+			grep -i 'dolphin' "$serie" | tail -n 10 >&2 || true
+			return 1
+		fi
 		echo "OK: Completa ($red): sistema base, controladores y configuración final desde el USB, sin descargar nada; Firefox con sus idiomas."
 	fi
 	if [ "$completa" = si ] && [ "$de" != ninguno ]; then

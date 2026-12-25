@@ -3549,3 +3549,6 @@ msgstr "Could not restart the session. Log out and log back in to see the new la
 
 msgid "Esa carpeta no se guarda en las copias (caché o papelera): %s"
 msgstr "That folder is not included in backups (cache or trash): %s"
+
+msgid "Con Lázaro Nubes, Dolphin muestra si cada archivo está sincronizado, en la nube o solo en el equipo"
+msgstr "With Lázaro Nubes, Dolphin shows whether each file is synced, in the cloud or only on this computer"

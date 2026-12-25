@@ -108,6 +108,11 @@ igual "--marcar con --raiz" "$(sh "$PROG" --marcar --raiz "$R")" "LAZARO-ARREGLO
 es "al instalar no corre ninguno y quedan anotados" '[ ! -s "$TMP/corridos" ] && [ "$(grep -c " instalacion " "$R/var/lib/lazaro/arreglos")" = 5 ]'
 sh "$PROG" --marcar --raiz "$R" > /dev/null
 es "marcar dos veces no repite" '[ "$(wc -l < "$R/var/lib/lazaro/arreglos")" = 5 ]'
+# Con "# Instalacion: pendiente" el sistema nuevo también lo necesita: no se
+# anota y corre en el primer arranque con internet.
+printf '#!/bin/sh\n# Titulo: Del repositorio\n# Instalacion: pendiente\nexit 0\n' > "$R/usr/share/lazaro/arreglos/090-repositorio.sh"
+igual "--marcar deja pendiente el que también es para sistemas nuevos" \
+	"$(sh "$PROG" --marcar --raiz "$R") $(sh "$PROG" --listar --raiz "$R" | grep pendiente | cut -f1)" "LAZARO-ARREGLOS-MARCADOS 5 090-repositorio"
 rc=0; sh "$PROG" --otra 2>/dev/null || rc=$?
 igual "una orden desconocida se rechaza" "$rc" 2
 unset LAZARO_ARREGLOS_CANDADO
@@ -732,6 +737,39 @@ swaythunar
 es "Sway Thunar: instala Thunar, Super+E, carpetas y lista de atajos" '[ "$rc" = 0 ] && grep -qx "P:thunar" "$ST/lib/apk/db/installed" && grep -qx "P:gvfs" "$ST/lib/apk/db/installed" && grep -qx "bindsym --no-warn \$mod+e exec thunar" "$ST/etc/sway/config.d/50-lazaro-barra.conf" && grep -qx "inode/directory=thunar.desktop" "$ST/etc/xdg/sway-mimeapps.list" && grep -q "Abrir el explorador de archivos" "$ST/usr/local/bin/sway-atajos"'
 swaythunar
 es "Sway Thunar: ya está, no hace falta" '[ "$rc" = 10 ] && [ "$(grep -c "exec thunar" "$ST/etc/sway/config.d/50-lazaro-barra.conf")" = 1 ] && [ "$(grep -c "explorador de archivos" "$ST/usr/local/bin/sway-atajos")" = 1 ]'
+
+# 021-dolphin-nubes: el complemento de Dolphin, del repositorio de Lázaro.
+DN="$TMP/dolphin"
+RL="$DN/var/lib/lazaro-repositorio/x86_64"
+mkdir -p "$TMP/bin-dolphin" "$DN/lib/apk/db" "$DN/etc/apk" "$RL"
+cat > "$TMP/bin-dolphin/apk" <<EOF2
+#!/bin/sh
+echo "apk \$*" >> "$TMP/llamadas"
+[ ! -e "$TMP/apk-falla" ] || exit 1
+[ "\$*" != "add lazaro-nubes-dolphin@lazaro" ] || echo "lazaro-nubes-dolphin@lazaro" >> "$DN/etc/apk/world"
+EOF2
+chmod 755 "$TMP/bin-dolphin/apk"
+dolphin() { rc=0; : > "$TMP/llamadas"; PATH="$TMP/bin-dolphin:$PATH" LAZARO_ARREGLO_RAIZ="$DN" sh "$REALES/021-dolphin-nubes.sh" > /dev/null 2>&1 || rc=$?; }
+echo "P:thunar" > "$DN/lib/apk/db/installed"
+: > "$RL/lazaro-nubes-dolphin-0.20261225-r0.apk"
+dolphin
+es "Dolphin: sin Dolphin se vuelve a mirar" '[ "$rc" = 11 ] && [ ! -s "$TMP/llamadas" ]'
+# Como lo deja la Completa: puesto desde el USB, sin @lazaro.
+printf 'P:dolphin\nP:lazaro-nubes-dolphin\n' > "$DN/lib/apk/db/installed"
+echo lazaro-nubes-dolphin > "$DN/etc/apk/world"
+rm "$RL"/*.apk
+dolphin
+es "Dolphin: si todavía no está publicado se vuelve a mirar" '[ "$rc" = 11 ] && [ ! -s "$TMP/llamadas" ]'
+: > "$RL/lazaro-nubes-dolphin-0.20261225-r0.apk"
+: > "$TMP/apk-falla"
+dolphin
+es "Dolphin: si apk falla queda pendiente" '[ "$rc" = 1 ]'
+rm "$TMP/apk-falla"
+dolphin
+es "Dolphin: lo pide al repositorio de Lázaro" '[ "$rc" = 0 ] && grep -qx "apk add lazaro-nubes-dolphin@lazaro" "$TMP/llamadas"'
+dolphin
+es "Dolphin: ya está, no hace falta" '[ "$rc" = 10 ] && [ ! -s "$TMP/llamadas" ]'
+es "Dolphin: también corre en un sistema recién instalado" 'grep -q "^# Instalacion: pendiente" "$REALES/021-dolphin-nubes.sh"'
 
 # --- Lo que va al paquete y al sistema instalado ----------------------------
 for p in lazaro-arreglos lazaro-actualizar-raiz; do

@@ -23,6 +23,8 @@
 # Quickshell usa partes internas de Qt, así que la revisión diaria también
 # mira si Alpine cambió Qt y, si es así, lo recompila (con la receta de la
 # última versión publicada) y lo publica.
+# Con ellos se arma lazaro-nubes-dolphin (los íconos de estado de Lázaro
+# Nubes en Dolphin, para Plasma), que no hay que recompilar con cada Qt.
 # Para volver a publicar una versión a mano: Actions → "Repositorio
 # Lázaro" → Run workflow, eligiendo la etiqueta (por ejemplo v0.2) en
 # lugar de main.
@@ -37,6 +39,7 @@ on:
       - "paquetes/lazaro-herramientas/**"
       - "paquetes/quickshell/**"
       - "paquetes/lazaro-claudito/**"
+      - "paquetes/lazaro-nubes-dolphin/**"
       - "repo/claudito.sh"
       - "live/usr/sbin/**"
       - "live/usr/share/lazaro/**"
@@ -54,6 +57,7 @@ on:
       - "paquetes/lazaro-herramientas/**"
       - "paquetes/quickshell/**"
       - "paquetes/lazaro-claudito/**"
+      - "paquetes/lazaro-nubes-dolphin/**"
       - "repo/claudito.sh"
       - "live/usr/sbin/**"
       - "live/usr/share/lazaro/**"
@@ -214,7 +218,7 @@ jobs:
               push) claudito=no ;;
               *)
                 if [ -n "$ANTES" ] && git cat-file -e "$ANTES" 2>/dev/null; then
-                  git diff --name-only "$ANTES" HEAD | grep -qE '^(paquetes/(quickshell|lazaro-claudito)/|repo/(claudito|firma)\.sh$)' && claudito=si
+                  git diff --name-only "$ANTES" HEAD | grep -qE '^(paquetes/(quickshell|lazaro-claudito|lazaro-nubes-dolphin)/|repo/(claudito|firma)\.sh$)' && claudito=si
                 else
                   claudito=si
                 fi

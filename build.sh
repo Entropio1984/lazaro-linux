@@ -295,6 +295,8 @@ fi
 # Ligera, y Sway no está en la de 32.
 # Quickshell usa partes internas de Qt: el de la caché sirve solo si se
 # compiló con el Qt que tiene hoy Alpine.
+# También lazaro-nubes-dolphin, los íconos de estado de Lázaro Nubes en
+# Dolphin (Plasma, que la Ligera tampoco trae en el USB).
 if [ "$ALPINE_ARCH" != x86 ] && [ "$LAZARO_EDICION" = completa ]; then
 	QS_VER=$(sed -n 's/^pkgver=//p' "$LAZARO_DIR/paquetes/quickshell/APKBUILD")
 	QS_REL=$(sed -n 's/^pkgrel=//p' "$LAZARO_DIR/paquetes/quickshell/APKBUILD")
@@ -305,7 +307,7 @@ if [ "$ALPINE_ARCH" != x86 ] && [ "$LAZARO_EDICION" = completa ]; then
 		msg "El Quickshell de la caché es de otro Qt (hoy: $QT_HOY); se recompila"
 		rm -f "$REPO_PROPIO/paquetes/$ALPINE_ARCH"/quickshell-*.apk
 	fi
-	for pq in quickshell lazaro-claudito; do
+	for pq in quickshell lazaro-claudito lazaro-nubes-dolphin; do
 		PQ_VER=$(sed -n 's/^pkgver=//p' "$LAZARO_DIR/paquetes/$pq/APKBUILD" | sed "s/\$_fecha/$(sed -n 's/^_fecha=//p' "$LAZARO_DIR/paquetes/$pq/APKBUILD")/")
 		PQ_REL=$(sed -n 's/^pkgrel=//p' "$LAZARO_DIR/paquetes/$pq/APKBUILD")
 		# lazaro-claudito lleva el nivel de esta ISO (cuántos cambios tiene

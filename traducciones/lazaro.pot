@@ -4196,3 +4196,7 @@ msgstr ""
 #: live/usr/share/lazaro/arreglos/020-nvidia-motivo.sh
 msgid "La ventana del controlador NVIDIA explica por qué volvió al controlador libre"
 msgstr ""
+
+#: live/usr/share/lazaro/arreglos/021-dolphin-nubes.sh
+msgid "Con Lázaro Nubes, Dolphin muestra si cada archivo está sincronizado, en la nube o solo en el equipo"
+msgstr ""
