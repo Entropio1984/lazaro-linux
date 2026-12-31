@@ -1160,6 +1160,7 @@ preinstalar_extras() { # RAIZ IDIOMA EXTRAS
 		log "Aviso: no se pudieron instalar desde el USB (código $pe_rc); se descargarán."
 	fi
 	paso_claudito "$1"
+	paso_dolphin_nubes "$1"
 }
 
 # Sway: su barra es Claudito Shell Fusion (paquete lazaro-claudito, con
@@ -1186,6 +1187,21 @@ paso_claudito() { # RAIZ
 		log "LAZARO-CLAUDITO-INSTALADO"
 	else
 		log "Aviso: no se pudo instalar Claudito Shell (código $pc_rc); Sway queda con waybar."
+	fi
+}
+
+# Plasma: Dolphin necesita un complemento para mostrar los íconos de estado
+# de Lázaro Nubes (sincronizado, en la nube, en local); los demás
+# exploradores no. La Completa lo trae en el USB; en la Ligera lo pone el
+# arreglo 021 en el primer arranque con internet. Sin Lázaro Nubes no hace
+# nada.
+paso_dolphin_nubes() { # RAIZ
+	[ "$BITS32" = no ] && [ "$LAZARO_EDICION" = completa ] || return 0
+	en_destino "$1" apk info -e dolphin >/dev/null 2>&1 || return 0
+	if en_destino "$1" apk add --no-network lazaro-nubes-dolphin </dev/null >>"$LOG" 2>&1; then
+		log "LAZARO-DOLPHIN-NUBES-INSTALADO"
+	else
+		log "Aviso: no se pudo instalar el complemento de Lázaro Nubes para Dolphin; llega con internet."
 	fi
 }
 

@@ -1,0 +1,44 @@
+# Maintainer: Julián <173747797+Entropio1984@users.noreply.github.com>
+#
+# Complemento de Lázaro Nubes para Dolphin, el explorador de archivos de
+# Plasma: muestra sobre cada archivo si está sincronizado, en la nube o en
+# local. Los demás exploradores no lo necesitan: leen los emblemas de gvfs
+# que pone la propia aplicación. Sin Lázaro Nubes en marcha no hace nada.
+#
+# El código está en la carpeta dolphin del repositorio de Lázaro Nubes. La
+# aplicación se toma siempre de su última versión (perfil/traer-nubes.sh),
+# pero esto se compila junto a la llave que firma los paquetes: va una
+# versión fija (_commit), con su suma. Cuando cambie esa carpeta, cambiar
+# _commit y _fecha y dejar sha512sums="" (build.sh muestra la suma nueva).
+#
+# Solo usa la parte pública de Qt 6 y de KIO: no hay que recompilarlo cada
+# vez que Alpine cambia Qt, como a Quickshell. No pide el paquete dolphin,
+# para que se pueda desinstalar Dolphin.
+pkgname=lazaro-nubes-dolphin
+_commit=d08d8c8e0c01ea4a149ba1c749f472d7e41431cb
+_fecha=20261225
+pkgver=0.$_fecha
+pkgrel=0
+pkgdesc="Íconos de estado de Lázaro Nubes en Dolphin (KDE Plasma)"
+url="https://github.com/Entropio1984/lazaro-nubes"
+arch="x86_64"
+license="GPL-3.0-or-later"
+makedepends="cmake samurai qt6-qtbase-dev kio-dev"
+options="!check"
+source="lazaro-nubes-$_commit.tar.gz::https://github.com/Entropio1984/lazaro-nubes/archive/$_commit.tar.gz"
+builddir="$srcdir/lazaro-nubes-$_commit/dolphin"
+
+build() {
+	cmake -B build -G Ninja \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_BUILD_TYPE=MinSizeRel
+	cmake --build build
+}
+
+package() {
+	DESTDIR="$pkgdir" cmake --install build
+}
+
+sha512sums="
+f94f56f97106a011bd3e58005fc556a96943d0f55c42bbb5d5b5300191cc39dbe3c54d61d7aaf2efcc9aad0c7502954e6cb8915405a72d753fd57df1822cfa23  lazaro-nubes-d08d8c8e0c01ea4a149ba1c749f472d7e41431cb.tar.gz
+"

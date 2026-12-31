@@ -276,6 +276,11 @@ if [ "$(id -u)" != 0 ]; then
 	echo "# cambio" >> "$NU/app/nubes_rclone.py"
 	es "nubes: si Lázaro trae otra versión, no está al día" '[ "$(nu --estado)" = falta-app ]'
 	es "nubes: se pone al día" 'nu --app > "$TMP/nu2.txt" 2>&1 && [ "$(nu --estado)" = lista ]'
+	# Los íconos de estado sobre los archivos.
+	if [ -e "$NU/app/nubes_iconos.py" ]; then
+		echo "# cambio" >> "$NU/app/nubes_iconos.py"
+		es "nubes: los íconos de estado también se ponen al día" '[ "$(nu --estado)" = falta-app ] && nu --app > "$TMP/nu3.txt" 2>&1 && [ "$(nu --estado)" = lista ]'
+	fi
 else
 	echo "(como administrador no se prueba instalar Lázaro Nubes: su instalador no corre como root)"
 fi

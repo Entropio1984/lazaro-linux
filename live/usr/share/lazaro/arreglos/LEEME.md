@@ -52,6 +52,11 @@ Reglas:
 - **Primero la instalación.** El arreglo se agrega después (o junto con)
   el cambio en `desktop-postinstall.sh` o en la ISO. Un sistema recién
   instalado anota todos los arreglos de su ISO como hechos, sin correrlos.
+  La excepción es un arreglo que instala algo del repositorio de Lázaro:
+  al instalar, ese repositorio todavía no existe. Con la línea
+  `# Instalacion: pendiente` debajo del título, el instalador no lo anota y
+  corre también en el sistema nuevo, en el primer arranque con internet
+  (por ejemplo `021-dolphin-nubes.sh`).
 - **Que pueda correr dos veces** sin romper nada, y que no dependa de
   otro arreglo.
 - **Solo reparaciones.** Nada de gustos (fondos, temas, paneles): lo que

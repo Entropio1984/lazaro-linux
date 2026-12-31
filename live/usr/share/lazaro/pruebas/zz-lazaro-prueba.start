@@ -678,15 +678,20 @@ idioma_sesion() {
 			echo "LAZARO-BIENVENIDA-NO $(printf '%s' "$bien" | tail -n 2 | tr '\n' ' ')"
 	fi
 	# Mejoras para equipos ya instalados: un sistema recién instalado las
-	# trae todas anotadas (ninguna pendiente) y "Actualizar el sistema"
-	# pasa por lazaro-actualizar-raiz.
+	# trae todas anotadas y "Actualizar el sistema" pasa por
+	# lazaro-actualizar-raiz. Solo quedan pendientes las que también son
+	# para sistemas nuevos ("# Instalacion: pendiente").
 	arr_rc=0
 	arr="$(/usr/local/sbin/lazaro-arreglos --listar 2>&1)" || arr_rc=$?
-	if [ "$arr_rc" = 0 ] && printf '%s\n' "$arr" | grep -q '^001-tienda	' && ! printf '%s\n' "$arr" | grep -q '	pendiente	' &&
+	arr_faltan=""
+	for a in $(printf '%s\n' "$arr" | awk -F '\t' '$2 == "pendiente" { print $1 }'); do
+		grep -q '^# Instalacion: pendiente' "/usr/share/lazaro/arreglos/$a.sh" || arr_faltan="$arr_faltan $a"
+	done
+	if [ "$arr_rc" = 0 ] && printf '%s\n' "$arr" | grep -q '^001-tienda	' && [ -z "$arr_faltan" ] &&
 		[ -x /usr/local/sbin/lazaro-actualizar-raiz ]; then
 		echo "LAZARO-ARREGLOS-OK $(printf '%s\n' "$arr" | wc -l)"
 	else
-		echo "LAZARO-ARREGLOS-NO $(printf '%s' "$arr" | tail -n 3 | tr '\n' ' ')"
+		echo "LAZARO-ARREGLOS-NO pendientes:$arr_faltan $(printf '%s' "$arr" | tail -n 3 | tr '\n' ' ')"
 	fi
 	# doas: la regla de administradores es válida, se aplica al usuario
 	# y conserva el idioma (LANG). doas -C lee el archivo como el

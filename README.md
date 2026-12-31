@@ -81,7 +81,8 @@ imprimir.
 - **Tus nubes como carpetas.** Con
   [Lázaro Nubes](#lázaro-nubes-google-drive-onedrive-y-dropbox), tus
   archivos de Google Drive, OneDrive o Dropbox aparecen como una carpeta
-  más, y se instala con un botón de la Bienvenida.
+  más, con un icono que dice si cada uno está sincronizado, en la nube o
+  solo en tu equipo. Se instala con un botón de la Bienvenida.
 - **Sway con una barra moderna.** Quien elige Sway recibe
   [Claudito Shell Fusion](#sway-con-claudito-shell-fusion): barra, menú
   de programas, wifi, volumen, avisos y fondos en un solo lugar.
@@ -797,6 +798,26 @@ rclone y lo que necesita (unos 25 MB, **necesita internet**); después el
 mismo botón, o **Lázaro Nubes** en el menú, la abre directamente. Si
 una versión nueva de Lázaro trae una versión nueva de la aplicación, el
 botón la pone al día sola. Funciona en la de 64 y en la de **32 bits**.
+
+**Cada archivo dice cómo está.** Dentro de tus nubes, el explorador de
+archivos pone un icono pequeño sobre cada archivo y cada carpeta:
+
+| Icono | Qué quiere decir |
+|---|---|
+| Visto bueno verde | **Sincronizado:** está en este equipo y en la nube, iguales |
+| Nube azul | **En la nube:** se descarga cuando lo abres, así que hace falta internet |
+| Computador naranja | **En local:** solo está en este equipo, todavía no se ha subido |
+
+<img src="docs/imagenes/nubes-iconos.png" alt="El explorador de archivos en una carpeta de Google Drive: cada archivo y cada carpeta lleva un visto bueno verde, una nube azul o un computador naranja" width="720">
+
+El icono cambia solo a medida que los archivos suben o bajan. Si uno dice
+**en local**, espera a que cambie antes de apagar el equipo o de desmontar
+la nube. Funciona con el explorador de archivos de todos los escritorios
+de Lázaro. En Plasma, Dolphin necesita un complemento pequeño: con la
+Completa queda puesto al instalar, y a los demás equipos llega con
+**Actualizar el sistema** a partir de la versión 0.3. Si no quieres los
+iconos, haz clic derecho en el icono junto al reloj y desmarca **Íconos
+en los archivos**.
 
 La aplicación tiene su propio repositorio,
 [lazaro-nubes](https://github.com/Entropio1984/lazaro-nubes): Lázaro no
@@ -1586,6 +1607,7 @@ prueban y publican solas en cada cambio de la rama principal.
 | Versión de Alpine y de Calamares | `config.env` | Un solo lugar para cambiar de versión |
 | Origen de `desktop-postinstall.sh` | `config.env` (`POSTINSTALL_URL`) | Se descarga en cada compilación |
 | Origen de Lázaro Nubes | `config.env` (`NUBES_REPO`, `NUBES_RAMA`) + `perfil/traer-nubes.sh` | Se descarga en cada compilación (ISO y paquete de herramientas) y queda en `/usr/share/lazaro/nubes-rclone` |
+| Complemento de Dolphin para Lázaro Nubes | `paquetes/lazaro-nubes-dolphin/APKBUILD` | Dolphin no lee los iconos de estado que Lázaro Nubes pone sobre los archivos: necesita un complemento compilado. Va en el USB de la Completa (se instala con Plasma) y en el repositorio de Lázaro (arreglo `021-dolphin-nubes.sh`). A diferencia de la aplicación, sale de un commit fijo de lazaro-nubes con su suma, porque se compila junto a la llave que firma los paquetes: para ponerlo al día se cambia `_commit` |
 | Calamares | `paquetes/calamares/APKBUILD` | Alpine no lo empaqueta, así que se compila |
 | Perfil de la ISO | `perfil/mkimg.lazaro.sh` | Lo usa `mkimage.sh` de aports |
 | Sesión live | `perfil/genapkovl-lazaro.sh` + `live/` | Usuario `lazaro`, inicio automático, Calamares |

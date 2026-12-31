@@ -331,6 +331,14 @@ lr --sincronizar
 	ok "quitar: la tarea diaria ya no baja el kernel" || mal "quitar: el kernel sigue en el repositorio local"
 grep -q lazaro "$R/boot/grub/grub.cfg" && mal "quitar: el menú sigue con el Lázaro" || ok "quitar: el menú solo tiene el de Alpine"
 
+# --- Repositorio: el complemento de Dolphin, solo donde está Dolphin -----------------
+publicar "lazaro-herramientas 0.1-r501" "linux-lazaro 6.18.60-r0" "linux-lazaro-dev 6.18.60-r0" "lazaro-nubes-dolphin 0.20261225-r0"
+lr --sincronizar
+[ ! -e "$L/lazaro-nubes-dolphin-0.20261225-r0.apk" ] && ok "Dolphin: sin él, el complemento de Lázaro Nubes no se baja" || mal "Dolphin: bajó el complemento sin Dolphin"
+printf 'P:dolphin\nV:26.08.3-r0\n\n' >> "$R/lib/apk/db/installed"
+lr --sincronizar
+[ -s "$L/lazaro-nubes-dolphin-0.20261225-r0.apk" ] && ok "Dolphin: con él, se baja" || mal "Dolphin: no bajó el complemento de Lázaro Nubes"
+
 # --- Repositorio: 32 bits (x86) lee su propio índice --------------------------------
 # Una Release no tiene carpetas: el índice de x86 se publica aparte, como
 # APKINDEX-x86.tar.gz, con las mismas herramientas y sin el kernel.

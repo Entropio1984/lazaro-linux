@@ -275,6 +275,9 @@ quiere() { # PAQUETE
 		# pendiente el instalador de la Ligera. Los Sway instalados antes
 		# siguen con waybar (decisión de Julián, 2026-11-24).
 		quickshell|lazaro-claudito) instalado lazaro-claudito || [ -e "$RAIZ/etc/lazaro/claudito-pendiente" ] ;;
+		# Los íconos de Lázaro Nubes en Dolphin: donde está Dolphin (lo
+		# instala el arreglo 021).
+		lazaro-nubes-dolphin) instalado dolphin ;;
 		*) return 0 ;;
 	esac
 }
